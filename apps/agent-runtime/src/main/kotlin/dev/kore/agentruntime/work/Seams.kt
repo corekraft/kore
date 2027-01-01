@@ -101,11 +101,13 @@ interface TicketWork {
         files: Boolean = false,
     ): WorkStatus
 
-    fun resultBytes(sandbox: String): ByteArray
+    fun resultBytes(sandbox: String, admit: (Int) -> Unit = {}): ByteArray
 
     fun state(sandbox: String, ticket: Int): WorkStatus
 
     fun currentTicket(sandbox: String): Int? = null
+
+    fun storedStatus(sandbox: String): WorkStatus? = null
 }
 
 class SandboxRefusesWork : RuntimeException()

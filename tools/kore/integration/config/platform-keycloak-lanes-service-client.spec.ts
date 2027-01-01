@@ -68,6 +68,10 @@ test.each(["local", "nonprod"])("with the flag off, %s renders no object of the 
   assert.deepEqual(await resources(name, false), []);
 });
 
+test("with the flag off, an empty issuer fails the render, because the test clients still need the identity provider", async () => {
+  await assert.rejects(render("local", false, { "lanesServiceClient.issuer": "" }), /The Lanes service client has no issuer\. Set lanesServiceClient\.issuer/);
+});
+
 test("with the flag on, the render names the four objects of the Lanes service client and no other object of that name", async () => {
   assert.deepEqual((await localOn()).map((resource) => resource.kind).sort(), ownedKinds);
 });

@@ -27,6 +27,7 @@ secretsApiTestClient:
   clients:
     - name: made-up-secrets-api-client
     - name: made-up-secrets-api-client-2
+allowTestClients: false
 agentClients:
   enabled: false
   clients: []
@@ -40,6 +41,13 @@ lanesServiceClient:
   clientId: ""
   issuer: ""
   suborg: ""
+agentRuntimeServiceClient:
+  disabled: false
+  clientId: ""
+  suborg: ""
+credentialProviderServiceClient:
+  disabled: false
+  clientId: ""
 cliClient:
   enabled: false
   clientId: kore-cli

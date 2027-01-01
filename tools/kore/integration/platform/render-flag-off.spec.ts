@@ -51,7 +51,11 @@ function renderedByMain(
   environment: Repository["environment"],
   components: readonly Component[],
 ): Component[] {
-  const flagDark = ["kore-platform-canary", "kore-agent-runtime"];
+  const flagDark = [
+    "kore-platform-canary",
+    "kore-agent-runtime",
+    "kore-grants-certificate",
+  ];
   return components.filter(
     (component) =>
       !(
@@ -111,6 +115,26 @@ test("the nonprod render with the overlay's render-skips-flag-off false writes e
   );
   assert.equal(skipFlag, false, "the nonprod overlay declares the flag false");
   assert.deepEqual(files, fileNames(renderedByMain(environment, components)));
+});
+
+test("every environment with grants-service off renders the components main renders", async () => {
+  for (const environment of [
+    "local",
+    "managed-example",
+    "nonprod",
+    "prod",
+    "vps",
+  ]) {
+    const { environment: loaded, components, files } = await renderOffline(
+      environment,
+      (overlay) => ({ ...overlay, "grants-service": false }),
+    );
+    assert.deepEqual(
+      files,
+      fileNames(renderedByMain(loaded, components)),
+      environment,
+    );
+  }
 });
 
 test("the prod render with the overlay's render-skips-flag-off false writes every component main renders", async () => {

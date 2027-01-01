@@ -137,6 +137,7 @@ function skippedByRender(
 const flagDarkComponents = new Set<string>([
   "kore-platform-canary",
   "kore-agent-runtime",
+  "kore-grants-certificate",
 ]);
 
 function omittedFromRender(

@@ -91,6 +91,16 @@ const everyClientOn = [
   "--set-string",
   "lanesServiceClient.suborg=factory",
   "--set",
+  "features.agent-runtime-service-client=true",
+  "--set-string",
+  "agentRuntimeServiceClient.clientId=spiffe://cluster.local/ns/agent-runtime--nonprod/sa/agent-runtime",
+  "--set-string",
+  "agentRuntimeServiceClient.suborg=acme",
+  "--set",
+  "features.credential-provider-service-client=true",
+  "--set-string",
+  "credentialProviderServiceClient.clientId=spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider",
+  "--set",
   "cliClient.enabled=true",
   "--set",
   "flagServiceClients.enabled=true",
@@ -242,8 +252,8 @@ test("each provider object of the render with every client on has no unknown fie
   );
   assert.equal(
     objects.length,
-    40,
-    "the render holds 40 provider objects: 39 managed objects and the ClusterProviderConfig",
+    45,
+    "the render holds 45 provider objects: 44 managed objects and the ClusterProviderConfig",
   );
   assert.deepEqual(
     objects.flatMap((object) => objectProblems(object, fixture)),

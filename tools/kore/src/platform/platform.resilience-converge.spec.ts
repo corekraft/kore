@@ -42,7 +42,7 @@ class FlakyCluster implements Runner {
   async run(command: string, args: readonly string[]): Promise<RunResult> {
     this.calls.push(`${command} ${args.join(" ")}`);
     if (command === "helm" && args[0] === "upgrade") {
-      if (args.includes(this.flaky) && !this.failed) {
+      if (args[2] === this.flaky && !this.failed) {
         this.failed = true;
         throw new CommandError(command, args, {
           stdout: "",

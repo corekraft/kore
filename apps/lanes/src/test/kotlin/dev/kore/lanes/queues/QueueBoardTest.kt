@@ -2,8 +2,10 @@ package dev.kore.lanes.queues
 
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.OpenLeaf
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.FakeAuthorizer
 import org.assertj.core.api.Assertions.assertThat
@@ -60,6 +62,12 @@ class QueueBoardTest {
         authorizer.grant("token", "alpha-envoy/lead", setOf("order-queue", "read"))
         val queuedController = QueuesController(
             board = board,
+            queueView = QueueView(
+                object : QueueOrder {
+                    override fun orderedLeaves(product: String): List<Int> = board.readQueue(product).leaves
+                },
+                FakeGitHubPort(),
+            ),
             envoys = EnvoyOf(mapOf("alpha" to "alpha-envoy/lead")),
             gate = BearerGate(authorizer),
             flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
@@ -67,8 +75,8 @@ class QueueBoardTest {
 
         val empty = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(empty.statusCode).isEqualTo(HttpStatus.OK)
-        val emptyQueue = empty.body as ProductQueue
-        assertThat(emptyQueue).isEqualTo(ProductQueue("alpha", emptyList(), 0))
+        val emptyQueue = empty.body as QueueReadResponse
+        assertThat(emptyQueue).isEqualTo(QueueReadResponse("alpha", emptyList(), 0, emptyList(), 0L))
 
         val first = queuedController.orderQueue(
             product = "alpha",
@@ -81,8 +89,10 @@ class QueueBoardTest {
 
         val read = queuedController.readQueue(product = "alpha", authorization = "Bearer token")
         assertThat(read.statusCode).isEqualTo(HttpStatus.OK)
-        val current = read.body as ProductQueue
-        assertThat(current).isEqualTo(ProductQueue("alpha", listOf(12, 11), 1))
+        val current = read.body as QueueReadResponse
+        assertThat(current).usingRecursiveComparison().ignoringFields("roundAgeSeconds")
+            .isEqualTo(QueueReadResponse("alpha", listOf(12, 11), 1, emptyList(), 0L))
+        assertThat(current.roundAgeSeconds).isBetween(0L, 300L)
 
         val second = queuedController.orderQueue(
             product = "alpha",
@@ -325,6 +335,39 @@ class QueueBoardTest {
         assertThat(nextSteps[4]).contains("blockers").contains("leaf 11")
     }
 
+    @Test
+    fun `a caller without a credential cannot push out the kept round of a product with a credential`() {
+        val fake = FakeGitHubPort()
+        fake.hold(41, labels = listOf("product-alpha", "shape:impl", "rank:now"))
+        var openLeavesReads = 0
+        val github = object : GitHubPort by fake {
+            override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
+                openLeavesReads += 1
+                return fake.openLeaves(productSlug)
+            }
+        }
+        val authorizer = FakeAuthorizer()
+        authorizer.grant("token", "alpha-envoy/lead", setOf("read"))
+        val readController = QueuesController(
+            board = board,
+            queueView = QueueView(FakeQueueOrder(), github),
+            envoys = EnvoyOf(emptyMap()),
+            gate = BearerGate(authorizer),
+            flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
+        )
+
+        readController.readQueue(product = "alpha", authorization = "Bearer token")
+        assertThat(openLeavesReads).isEqualTo(1)
+
+        for (index in 1..QueueView.MAX_KEPT_ROUNDS + 5) {
+            val refused = readController.readQueue(product = "probe-$index", authorization = null)
+            assertThat(refused.statusCode).isEqualTo(HttpStatus.UNAUTHORIZED)
+        }
+
+        readController.readQueue(product = "alpha", authorization = "Bearer token")
+        assertThat(openLeavesReads).isEqualTo(1)
+    }
+
     private fun controller(
         queueBoard: QueueBoard = board,
         flags: FlagSource = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
@@ -333,6 +376,12 @@ class QueueBoardTest {
         authorizer.grant("token", "alpha-envoy/lead", setOf("order-queue"))
         return QueuesController(
             board = queueBoard,
+            queueView = QueueView(
+                object : QueueOrder {
+                    override fun orderedLeaves(product: String): List<Int> = queueBoard.readQueue(product).leaves
+                },
+                FakeGitHubPort(),
+            ),
             envoys = EnvoyOf(mapOf("alpha" to "alpha-envoy/lead")),
             gate = BearerGate(authorizer),
             flags = flags,

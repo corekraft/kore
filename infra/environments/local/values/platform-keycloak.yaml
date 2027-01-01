@@ -1,6 +1,37 @@
+allowTestClients: true
 agentRuntimeOperatorClient:
   clientId: spiffe://cluster.local/ns/agents--local/sa/agent-runtime-operator
+agentClients:
+  enabled: true
+  clients:
+    - name: test-lanes-session
+      clientId: spiffe://cluster.local/ns/keycloak/sa/test-lanes-session
+      credential: federated-jwt
+      displayName: Test client for a Lanes session
+      audience: lanes
+      suborg: factory
+      product: lanes
+      scopes:
+        - read
+        - make-claim
+        - read-lane-record
+        - write-lane-record
+    - name: test-lanes-envoy
+      clientId: spiffe://cluster.local/ns/keycloak/sa/test-lanes-envoy
+      credential: federated-jwt
+      displayName: Test client for a Lanes envoy
+      audience: lanes
+      suborg: factory
+      product: lanes
+      scopes:
+        - order-queue
+        - read
 lanesServiceClient:
   clientId: spiffe://cluster.local/ns/lanes--local/sa/lanes
   issuer: https://kubernetes.default.svc.cluster.local
   suborg: factory
+agentRuntimeServiceClient:
+  clientId: spiffe://cluster.local/ns/agent-runtime--nonprod/sa/agent-runtime
+  suborg: acme
+credentialProviderServiceClient:
+  clientId: spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider

@@ -15,6 +15,11 @@ export { assertManagedCluster } from "./empty-target.js";
 export { purgeRetainedResources, retainedResources } from "./retained.js";
 export { exportRetainedData } from "./export.js";
 export { restoreRetainedData } from "./restore.js";
+export {
+  kubectlRestoreObjectReader,
+  refuseIfRestoreObjectsAbsent,
+} from "./restore-openbao-objects.js";
+export type { RestoreObjectReader } from "./restore-openbao-objects.js";
 export { restoreFromTarget } from "./restore-target.js";
 export type {
   TargetRestoreOptions,
@@ -115,3 +120,6 @@ export type {
   CanaryProbeOptions,
   CanaryProbeResponse,
 } from "./canary-probe.js";
+export { openbaoDumpSigner } from "./backup-dump-signing.js";
+export { verifySignedManifest } from "./backup-signature.js";
+export type { SigningKeyList } from "./backup-signature.js";

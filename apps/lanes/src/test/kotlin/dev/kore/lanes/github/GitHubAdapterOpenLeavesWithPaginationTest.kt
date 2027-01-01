@@ -28,15 +28,15 @@ class GitHubAdapterOpenLeavesWithPaginationTest {
 
     @Test
     fun `lists open leaves across multiple pages`() {
-        val result = port().openLeaves("alpha")
+        val result = port().openLeaves("alpha") as GitHubResult.Done<List<OpenLeaf>>
 
-        assertThat(result).isEqualTo(GitHubResult.Done(listOf(21, 22, 25, 26, 31)))
+        assertThat(result.value.map { it.number }).containsExactly(21, 22, 25, 26, 31)
     }
 
     @Test
     fun `excludes issues with sub-issues when listing leaves across pages`() {
-        val result = port().openLeaves("alpha") as GitHubResult.Done<List<Int>>
+        val result = port().openLeaves("alpha") as GitHubResult.Done<List<OpenLeaf>>
 
-        assertThat(result.value).doesNotContain(32)
+        assertThat(result.value.map { it.number }).doesNotContain(32)
     }
 }

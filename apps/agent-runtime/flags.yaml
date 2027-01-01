@@ -2,6 +2,21 @@
   "service": "agent-runtime",
   "flags": [
     {
+      "name": "agent-runtime.grants",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one marked agent sandbox with the grant made-up-payments; a command in it calls the test receiver and prints only its answer, which says match, other or absent; the answer is match, and no output, log or run record holds the value of the grant",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.sandbox-api",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -59,6 +74,21 @@
       }
     },
     {
+      "name": "agent-runtime.unknown-flags-warn",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod: the service starts with a flag file that names one unknown flag, logs one warning, and the way back to the image before works with the same flag file",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.start-waits",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -66,19 +96,10 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-local starts an agent sandbox that takes its first command after the start answers"],
-        "soakHours": 24
-      }
-    },
-    {
-      "name": "agent-runtime.resume-waits",
-      "default": false,
-      "owner": "agent-runtime-lead",
-      "safetyPattern": "feature-flagged",
-      "expiry": "2027-06-30",
-      "rollout": {
-        "kind": "flag",
-        "criteria": ["a live run on kore-local resumes a suspended agent sandbox that takes its first command after the resume answers"],
+        "criteria": [
+          "a live run on kore-local starts an agent sandbox that takes its first command after the start answers",
+          "a live run on kore-local resumes a suspended agent sandbox that takes its first command after the resume answers"
+        ],
         "soakHours": 24
       }
     },
@@ -162,6 +183,20 @@
       }
     },
     {
+      "name": "agent-runtime.sandbox-reports",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local starts one agent sandbox and a registration report of its state shows in Undercurrent within 5 minutes, and the end of the sandbox shows in the same time"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.start-with-work",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -186,6 +221,21 @@
         "criteria": [
           "a live run on kore-local starts an agent sandbox with no mark, the sandbox answers a command, and the operator client reads its transcript",
           "a live run on kore-nonprod starts an agent sandbox with no mark, the sandbox answers a command, and the operator client reads its transcript"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.transcript-deletion",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-02-26",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local ends an agent sandbox with no mark, and its transcript and its confirmation are still there 13 days after the end",
+          "a live run on kore-local deletes the transcript and its confirmation of an agent sandbox with no mark 14 days after its end, and deletes no transcript of an agent sandbox that still runs"
         ],
         "soakHours": 24
       }

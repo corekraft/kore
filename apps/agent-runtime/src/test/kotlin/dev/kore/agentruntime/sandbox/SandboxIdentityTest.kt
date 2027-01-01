@@ -12,6 +12,7 @@ import dev.kore.agentruntime.identity.FakeWorkerIdentityPort
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.WorkerIdentityPort
+import dev.kore.agentruntime.identity.WorkerIdentityUnavailable
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
 import java.time.Clock
 import java.time.Instant
@@ -28,11 +29,13 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delet
 private class RecordingIdentity(private val steps: MutableList<String>) : WorkerIdentityPort {
     val asked = mutableListOf<IdentityRequest>()
     var refusal: IdentityAnswer.Refused? = null
+    var unanswered = false
     var revokeFails = false
     var failingWorkers = emptySet<String>()
 
     override fun issue(request: IdentityRequest): IdentityAnswer {
         asked.add(request)
+        if (unanswered) throw WorkerIdentityUnavailable("Grants did not answer. Send the start again.")
         return refusal ?: IdentityAnswer.Issued("worker-${request.sandboxId}", emptyList(), emptyList(), request.expiresAt)
     }
 
@@ -148,11 +151,35 @@ class SandboxIdentityTest {
     }
 
     @Test
+    fun `a failed start with no answer from Identity creates nothing and releases the admission`() {
+        identity.unanswered = true
+
+        assertThrows(WorkerIdentityUnavailable::class.java) { service().start(request) }
+
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+        assertEquals(listOf(identity.asked.single().sandboxId), places.released)
+    }
+
+    @Test
     fun `the API answers 422 with the code of Identity`() {
         identity.refusal = IdentityAnswer.Refused("GRANT_NOT_APPROVED", "Ask for the approval.")
 
         withApi(identity = identity) {
             start(requestKey = "key-a").refuses(422, "GRANT_NOT_APPROVED", "Ask for the approval.")
+        }
+    }
+
+    @Test
+    fun `the API answers 503 with the code of a failed start, so the caller sends it again`() {
+        identity.unanswered = true
+
+        withApi(identity = identity) {
+            start(requestKey = "key-b").refuses(
+                503,
+                "IDENTITY_UNAVAILABLE",
+                "Grants did not answer. Send the start again.",
+                retry = true,
+            )
         }
     }
 

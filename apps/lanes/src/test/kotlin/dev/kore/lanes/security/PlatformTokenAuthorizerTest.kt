@@ -70,6 +70,50 @@ class PlatformTokenAuthorizerTest {
         assertThat(result).isNotNull
         assertThat(result!!.identity).isEqualTo("agent-role-1/person-1")
         assertThat(result.scopes).containsExactlyInAnyOrder("read", "write")
+        assertThat(result.productClaim).isEqualTo(ProductClaim.Missing)
+    }
+
+    @Test
+    fun `takes the kore_product claim as the one product of the token`() {
+        val token = createToken(
+            issuer = issuer,
+            audience = "lanes",
+            azp = "lanes-alpha",
+            sub = "service-account-lanes-alpha",
+            scopes = "read-lane-record write-lane-record",
+            expiresIn = 3600,
+            productClaim = "alpha",
+        )
+
+        val result = authorizer.authorize(token)
+
+        assertThat(result).isNotNull
+        assertThat(result!!.productClaim).isEqualTo(ProductClaim.One("alpha"))
+    }
+
+    @Test
+    fun `takes no product from a kore_product claim that is not one string`() {
+        val listToken = createToken(
+            issuer = issuer,
+            audience = "lanes",
+            azp = "lanes-alpha",
+            sub = "service-account-lanes-alpha",
+            scopes = "read-lane-record",
+            expiresIn = 3600,
+            productClaim = listOf("alpha"),
+        )
+        val numberToken = createToken(
+            issuer = issuer,
+            audience = "lanes",
+            azp = "lanes-alpha",
+            sub = "service-account-lanes-alpha",
+            scopes = "read-lane-record",
+            expiresIn = 3600,
+            productClaim = 7,
+        )
+
+        assertThat(authorizer.authorize(listToken)!!.productClaim).isEqualTo(ProductClaim.NotOneString)
+        assertThat(authorizer.authorize(numberToken)!!.productClaim).isEqualTo(ProductClaim.NotOneString)
     }
 
     @Test
@@ -356,6 +400,7 @@ class PlatformTokenAuthorizerTest {
         sub: String?,
         scopes: String,
         expiresIn: Long?,
+        productClaim: Any? = null,
     ): String {
         val builder = JWTClaimsSet.Builder()
             .issuer(issuer)
@@ -368,6 +413,9 @@ class PlatformTokenAuthorizerTest {
         }
         if (scopes.isNotEmpty()) {
             builder.claim("scope", scopes)
+        }
+        if (productClaim != null) {
+            builder.claim("kore_product", productClaim)
         }
 
         if (audience != null) {

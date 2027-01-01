@@ -11,6 +11,8 @@ Source: [`infra/plans/19-capability-tiers.md` § Tier 6 queue](../../../../infra
 
 Refines: [Security and quality scans](../../../decisions/0030-security-and-quality-scans.md)
 
+Refined by: [An image scan ignore entry names the image it is for](0491-an-image-scan-ignore-entry-names-the-image-it-is-for.md), [The release job scans each image it builds in audit mode, and its report stays private](0499-the-release-job-scans-each-image-it-builds-in-audit-mode-and-its-report-stays-private.md).
+
 ## Context
 
 [Security and quality scans](../../../decisions/0030-security-and-quality-scans.md) scans the repository and not the container images. That ADR says an image scan needs image pulls. Kore now needs image scanning, and it needs one tool to own the image findings.

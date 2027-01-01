@@ -79,6 +79,16 @@ class BearerGateTest {
     }
 
     @Test
+    fun `carries the kore_product claim of an admitted token to the route`() {
+        given(authorizer.authorize(token)).willReturn(
+            AuthorizedToken("caller", setOf("read-lane-record"), ProductClaim.One("alpha")),
+        )
+
+        assertThat(gate.check("Bearer $token", "read-lane-record"))
+            .isEqualTo(GateVerdict.Admitted("caller", ProductClaim.One("alpha")))
+    }
+
+    @Test
     fun `reads the bearer scheme in any letter case`() {
         given(authorizer.authorize(token)).willReturn(AuthorizedToken("caller", setOf("read")))
 

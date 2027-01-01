@@ -1,6 +1,9 @@
 package dev.kore.lanes.queues
 
+import dev.kore.lanes.claims.FakeGitHubPortSeam
+import dev.kore.lanes.github.FakeGitHubPort
 import dev.kore.lanes.probe.FakeAuthorizerSeam
+import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.FakeAuthorizer
 import java.net.URI
 import java.net.http.HttpClient
@@ -15,10 +18,11 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment.RANDOM_PORT
 import org.springframework.boot.test.web.server.LocalServerPort
 import org.springframework.context.annotation.Import
+import org.springframework.http.HttpStatus
 import org.springframework.test.context.TestPropertySource
 
 @SpringBootTest(webEnvironment = RANDOM_PORT)
-@Import(FakeAuthorizerSeam::class, QueuesFlagOnSeam::class, QueueLeafProductsSeam::class)
+@Import(FakeAuthorizerSeam::class, QueuesFlagOnSeam::class, QueueLeafProductsSeam::class, FakeGitHubPortSeam::class)
 @TestPropertySource(
     properties = [
         "lanes.envoy-of.queue-alpha=alpha-envoy/lead",
@@ -34,6 +38,7 @@ import org.springframework.test.context.TestPropertySource
         "lanes.envoy-of.queue-alpha-blank-reason=alpha-envoy/lead",
         "lanes.envoy-of.queue-alpha-bad-leaf=alpha-envoy/lead",
         "lanes.envoy-of.queue-alpha-bad-version=alpha-envoy/lead",
+        "lanes.envoy-of.queue-alpha-view=alpha-envoy/lead",
     ],
 )
 class QueuesRouteTest {
@@ -49,6 +54,9 @@ class QueuesRouteTest {
     @Autowired
     private lateinit var store: QueueStore
 
+    @Autowired
+    private lateinit var github: FakeGitHubPort
+
     private val alphaWriteToken = listOf("queues", "alpha", "write").joinToString("-")
     private val betaWriteToken = listOf("queues", "beta", "write").joinToString("-")
     private val foreignWriteToken = listOf("queues", "foreign", "write").joinToString("-")
@@ -59,6 +67,7 @@ class QueuesRouteTest {
     fun grantTheTokensOfEachTest() {
         flags.weightsOn = true
         flags.claimsOn = true
+        github.reset()
         authorizer.clear()
         authorizer.grant(alphaWriteToken, "alpha-envoy/lead", setOf("order-queue"))
         authorizer.grant(betaWriteToken, "beta-envoy/lead", setOf("order-queue"))
@@ -75,7 +84,85 @@ class QueuesRouteTest {
         assertThat(order.statusCode()).isEqualTo(200)
         assertThat(order.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
         assertThat(read.statusCode()).isEqualTo(200)
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1}""")
+        assertThat(read.body())
+            .isEqualTo("""{"product":"queue-alpha","leaves":[12,11],"version":1,"missingLabels":[],"roundAgeSeconds":0}""")
+    }
+
+    @Test
+    fun `shows an ordered queue with a new open leaf last and names its missing labels`() {
+        val product = "queue-alpha-view"
+        github.hold(13, labels = listOf("product-$product", "rank:now"))
+
+        val order = put("/queues/$product", alphaWriteToken, """{"leaves":[12,11],"reason":"order alpha","version":0}""")
+        val read = get("/queues/$product", readToken)
+
+        assertThat(order.statusCode()).isEqualTo(200)
+        assertThat(read.statusCode()).isEqualTo(200)
+        assertThat(read.body()).isEqualTo(
+            """{"product":"$product","leaves":[12,11,13],"version":1,"missingLabels":[{"issue":13,"missing":["shape"]}],"roundAgeSeconds":0}""",
+        )
+    }
+
+    @Test
+    fun `GET uses the leaves and version of the stored queue without reading the order again`() {
+        val storedStore = InMemoryQueueStore()
+        val storedBoard = QueueBoard(storedStore, LeafProducts { LeafProduct.NoLabel })
+        storedBoard.orderQueue("key-first", "alpha-race", listOf(12, 11), "first", 0)
+        val orderThatFailsWhenRead = object : QueueOrder {
+            override fun orderedLeaves(product: String): List<Int> =
+                error("GET must use the leaves of the stored queue, not read the order again")
+        }
+        val reader = FakeAuthorizer().apply { grant("race-token", "racer", setOf("read")) }
+        val controller = QueuesController(
+            board = storedBoard,
+            queueView = QueueView(orderThatFailsWhenRead, FakeGitHubPort()),
+            envoys = EnvoyOf(emptyMap()),
+            gate = BearerGate(reader),
+            flags = { flagName -> flagName == "lanes-weights" || flagName == "lanes-claims" },
+        )
+
+        val response = controller.readQueue(product = "alpha-race", authorization = "Bearer race-token")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isEqualTo(QueueReadResponse("alpha-race", listOf(12, 11), 1, emptyList(), 0L))
+    }
+
+    @Test
+    fun `answers 400 bad-request for a product that is not a slug and reads nothing from GitHub`() {
+        github.hold(41, labels = listOf("product-a b", "shape:impl", "rank:now"))
+
+        val response = get("/queues/a%20b", readToken)
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"", "slug")
+        assertThat(github.calls).isEmpty()
+    }
+
+    @Test
+    fun `answers 503 with the refusal code when GitHub refuses the read of the open leaves`() {
+        val product = "queue-alpha-refusal"
+        github.refuseOpenLeaves("github-unavailable")
+
+        val read = get("/queues/$product", readToken)
+
+        assertThat(read.statusCode()).isEqualTo(503)
+        assertThat(read.body()).contains("\"code\":\"github-unavailable\"")
+        assertThat(read.body()).doesNotContain("\"leaves\"")
+    }
+
+    @Test
+    fun `answers 503 not-enabled on GET while lanes-claims is off`() {
+        flags.claimsOn = false
+        try {
+            val read = get("/queues/queue-alpha", readToken)
+
+            assertThat(read.statusCode()).isEqualTo(503)
+            assertThat(read.statusCode()).isNotEqualTo(200)
+            assertThat(read.body()).contains("\"code\":\"not-enabled\"")
+            assertThat(read.body()).contains("lanes-claims").contains("harness flag activate")
+        } finally {
+            flags.claimsOn = true
+        }
     }
 
     @Test
@@ -105,7 +192,7 @@ class QueuesRouteTest {
         assertThat(refused.statusCode()).isEqualTo(403)
         assertThat(refused.body()).contains("\"code\":\"forbidden\"")
         assertThat(store.entries().filter { it.product == "queue-alpha-auth" }).isEmpty()
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-auth","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-auth","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -115,7 +202,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(403)
         assertThat(refused.body()).contains("\"code\":\"forbidden\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-forbidden","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-forbidden","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -125,7 +212,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(422)
         assertThat(refused.body()).contains("\"code\":\"queue-foreign-leaf\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-foreign","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-foreign","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -137,7 +224,7 @@ class QueuesRouteTest {
         assertThat(first.statusCode()).isEqualTo(200)
         assertThat(stale.statusCode()).isEqualTo(409)
         assertThat(stale.body()).contains("\"code\":\"version-stale\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11],"version":1}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-stale","leaves":[12,11],"version":1,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -157,17 +244,21 @@ class QueuesRouteTest {
                 """{"leaves":[11],"reason":"new order while off","version":1}""",
                 key = "retry-key-2",
             )
-            val read = get("/queues/$product", readToken)
+            val readWhileOff = get("/queues/$product", readToken)
 
             assertThat(repeat.statusCode()).isEqualTo(200)
             assertThat(repeat.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1}""")
             assertThat(fresh.statusCode()).isEqualTo(503)
             assertThat(fresh.body()).contains("\"code\":\"not-enabled\"")
             assertThat(store.entries()).hasSize(storedRows)
-            assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1}""")
+            assertThat(readWhileOff.statusCode()).isEqualTo(503)
+            assertThat(readWhileOff.body()).contains("\"code\":\"not-enabled\"")
         } finally {
             flags.claimsOn = true
         }
+        val read = get("/queues/$product", readToken)
+        assertThat(read.statusCode()).isEqualTo(200)
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-retry","leaves":[12,11],"version":1,"missingLabels":[],"roundAgeSeconds":0}""")
     }
 
     @Test
@@ -197,7 +288,7 @@ class QueuesRouteTest {
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
         assertThat(refused.body()).contains("token-shape")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-token","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-token","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -211,7 +302,7 @@ class QueuesRouteTest {
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
         assertThat(refused.body()).contains("private-path")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-path","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-path","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -224,7 +315,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-key","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-key","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -237,7 +328,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-reason","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-long-reason","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -249,7 +340,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-blank-reason","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-blank-reason","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -261,7 +352,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-leaf","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-leaf","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 
@@ -273,7 +364,7 @@ class QueuesRouteTest {
 
         assertThat(refused.statusCode()).isEqualTo(400)
         assertThat(refused.body()).contains("\"code\":\"bad-request\"")
-        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-version","leaves":[],"version":0}""")
+        assertThat(read.body()).isEqualTo("""{"product":"queue-alpha-bad-version","leaves":[],"version":0,"missingLabels":[],"roundAgeSeconds":0}""")
         assertThat(store.entries().filter { it.product == product }).isEmpty()
     }
 

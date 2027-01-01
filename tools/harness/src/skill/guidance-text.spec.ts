@@ -28,9 +28,7 @@ describe("the pull request template", () => {
     const closes = template
       .split("\n")
       .filter((line) => line.includes("Closes #<number>"));
-    for (const line of closes) {
-      expect(line).toMatch(/\bonly (when|if)\b/);
-    }
+    expect(closes.every((line) => /\bonly (when|if)\b/.test(line))).toBe(true);
   });
 
   it("asks for Refs by default and names the outcome-issue ADR for when Closes applies", () => {
@@ -324,9 +322,11 @@ describe("the spawn-session skill's retirement", () => {
 describe("the principles-review agent", () => {
   const agent = read(".claude/agents/principles-review.md");
 
-  it("names the exact review post command, not a hand-written gh comment", () => {
+  it("names the exact review post command with the head the reviewer read", () => {
     expect(agent).toContain("node skills/bin/harness.mjs review post <pr>");
     expect(agent).toContain("never a hand-written `gh pr comment`");
+    expect(agent).toContain("review post <pr> --head <40 hex>");
+    expect(agent).toContain("Give the 40 hex head that you read");
   });
 
   it("keys the live-run rule on the declared safety pattern", () => {

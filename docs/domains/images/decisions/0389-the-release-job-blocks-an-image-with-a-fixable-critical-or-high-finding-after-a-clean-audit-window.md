@@ -11,6 +11,8 @@ Source: [Decide when a vulnerability blocks a newly built Kore image](https://gi
 
 Refines: [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md)
 
+Refined by: [An image scan ignore entry names the image it is for](0491-an-image-scan-ignore-entry-names-the-image-it-is-for.md), [The release job scans each image it builds in audit mode, and its report stays private](0499-the-release-job-scans-each-image-it-builds-in-audit-mode-and-its-report-stays-private.md).
+
 ## Context
 
 [Image scanning uses Syft and Grype, audit first](0258-image-scanning-uses-syft-and-grype-audit-first.md) puts the image findings in audit mode. No vulnerability scan blocks an image yet. That record leaves the move to enforce for a later decision. This record decides when a finding blocks a newly built Kore image.

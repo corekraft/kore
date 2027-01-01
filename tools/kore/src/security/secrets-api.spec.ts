@@ -1,5 +1,8 @@
 import { expect, test, vi } from "vitest";
-import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import {
+  noFirstValueFacts,
+  type FailedRead,
+} from "./secrets-first-value-gate.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import {
   handleSecretsRequest,
@@ -41,7 +44,11 @@ const allFacts = {
 };
 
 function dependencies(
-  options: { flagOn?: boolean; facts?: Record<string, boolean> } = {},
+  options: {
+    flagOn?: boolean;
+    facts?: Record<string, boolean>;
+    failedReads?: readonly FailedRead[];
+  } = {},
 ) {
   const write = vi.fn(async () => ({ version: 3 }));
   const listed = vi.fn(async () => [
@@ -49,7 +56,12 @@ function dependencies(
   ]);
   const log = vi.fn();
   const verifier = { verify: async (token: string) => tokens[token] };
-  const firstValue = { read: async () => options.facts ?? allFacts };
+  const firstValue = {
+    read: async () => ({
+      facts: options.facts ?? allFacts,
+      failedReads: options.failedReads ?? [],
+    }),
+  };
   return {
     deps: {
       verifier,
@@ -61,6 +73,7 @@ function dependencies(
       },
       log,
       flagOn: () => options.flagOn ?? true,
+      environment: "kore-nonprod",
       firstValue,
       restorableBackup: refusesEveryRestorableBackup,
     },
@@ -235,6 +248,33 @@ test("accepts the first value once all three facts hold", async () => {
   expect(response.status).toBe(200);
   expect(write).toHaveBeenCalledWith("acme/billing/api-key", value);
 });
+
+const failedDrillRecordsText =
+  'This API could not read the drill records, so it cannot tell whether these facts are recorded. Find the line "The read of the drill records failed" in the log of the secrets API, repair that source, then send the request again.';
+
+const failedCurrentKeyText =
+  'This API could not read the current key, so it cannot tell whether these facts are recorded. Find the line "The read of the current key failed" in the log of the secrets API, repair that source, then send the request again.';
+
+const failedBothReadsText =
+  'This API could not read the drill records and the current key, so it cannot tell whether these facts are recorded. Find the lines "The read of the drill records failed" and "The read of the current key failed" in the log of the secrets API, repair those sources, then send the request again.';
+
+test.each([
+  ["the drill records read fails", ["drill records"], failedDrillRecordsText],
+  ["the current key read fails", ["current key"], failedCurrentKeyText],
+  ["both reads fail", ["drill records", "current key"], failedBothReadsText],
+] as const)(
+  "refuses a write with 409 and the failed-read text when %s",
+  async (_name, failedReads, expected) => {
+    const { deps, write } = dependencies({ failedReads });
+    const response = await handleSecretsRequest(put("token-acme-writer"), deps);
+    expect(response.status).toBe(409);
+    expect(response.body).toEqual({ error: expected });
+    expect(JSON.stringify(response.body)).not.toContain(
+      "No source of these facts exists yet",
+    );
+    expect(write).not.toHaveBeenCalled();
+  },
+);
 
 test("with the stub, which gives no fact, refuses the first value and names all three facts", async () => {
   const { deps, write } = dependencies();
