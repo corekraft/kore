@@ -191,6 +191,35 @@ test("reports no changed published app when only an unrelated folder changes", a
   expectApps(result.output, "");
 });
 
+test("runs the fixture and steps when the caller environment sets GIT_ variables", async () => {
+  const names = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_CONFIG_GLOBAL",
+  ];
+  const saved = Object.fromEntries(names.map((name) => [name, process.env[name]]));
+  for (const name of names) {
+    process.env[name] = `/nonexistent/${name}`;
+  }
+  try {
+    const workspace = await fixture({ "apps/lanes/index.ts": "one\n" });
+    const result = await runChangedStep(workspace);
+    expect(result.status).toBe(0);
+    expectApps(result.output, "apps/lanes");
+  } finally {
+    for (const name of names) {
+      const value = saved[name];
+      if (value === undefined) {
+        delete process.env[name];
+      } else {
+        process.env[name] = value;
+      }
+    }
+  }
+});
+
 test("reports apps/lanes when only apps/lanes changes", async () => {
   const workspace = await fixture({ "apps/lanes/index.ts": "one\n" });
   const result = await runChangedStep(workspace);
