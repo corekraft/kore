@@ -82,7 +82,7 @@ class AgentRuntimeWorkRestClient(
         return WorkAnswer.Refused(
             code = code ?: "work-state-$state",
             message = "agent-runtime reports the ticket as $state with code ${code ?: "absent"}.",
-            next = "Read the message, fix the cause, then send the give again with a new Idempotency-Key.",
+            next = "Read the message and fix the cause. Then send the same give again with the same Idempotency-Key.",
         )
     }
 
@@ -125,7 +125,7 @@ class AgentRuntimeWorkRestClient(
 
     companion object {
         val SHOWN_STATES = setOf("working", "waiting", "checked")
-        private const val GIVE_RETRY = "Send the give again with the same Idempotency-Key. A new key could give a second ticket and count the consent twice."
+        private const val GIVE_RETRY = "Send the same give again with the same Idempotency-Key. agent-runtime counts it once."
         private const val RESULT_RETRY = "Take the result again."
         private val MAPPER: JsonMapper = JsonMapper.builder().build()
     }

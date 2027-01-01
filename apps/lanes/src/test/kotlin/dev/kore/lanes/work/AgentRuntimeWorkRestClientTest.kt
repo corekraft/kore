@@ -56,6 +56,8 @@ class AgentRuntimeWorkRestClientTest {
         val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
 
         assertThat(result.code).isEqualTo("RESULT_PATH")
+        assertThat(result.next)
+            .isEqualTo("Read the message and fix the cause. Then send the same give again with the same Idempotency-Key.")
     }
 
     @Test
@@ -85,7 +87,10 @@ class AgentRuntimeWorkRestClientTest {
         val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
 
         assertThat(result.code).isEqualTo("ticket-work-unavailable")
-        assertThat(result.next).contains("Send the give again with the same Idempotency-Key")
+        assertThat(result.next)
+            .isEqualTo(
+                "Check the base URL and the service. Send the same give again with the same Idempotency-Key. agent-runtime counts it once.",
+            )
     }
 
     @Test
@@ -95,7 +100,8 @@ class AgentRuntimeWorkRestClientTest {
         try {
             val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
 
-            assertThat(result.next).contains("same Idempotency-Key")
+            assertThat(result.next)
+                .isEqualTo("Send the same give again with the same Idempotency-Key. agent-runtime counts it once.")
         } finally {
             Thread.interrupted()
         }
