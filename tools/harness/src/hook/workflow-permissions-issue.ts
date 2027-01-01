@@ -6,10 +6,10 @@ const ISSUE_JOB = {
   permissions: { issues: "write", actions: "read", contents: "read" },
 } as const;
 
-type Node = { [key: string]: string | Node };
+type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const needsOf = (value: unknown): string[] | undefined => {
   if (Array.isArray(value)) {

@@ -86,7 +86,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, or signIn is true while an archive or results adapter is set and either no credential filter is wired or the flag agent-runtime.credential-filter is off for the suborg, and nothing is created.",
+            "description": "SHAPE_OVER_LIMIT, BAD_GRANT_NAME, TOO_MANY_GRANTS, UNKNOWN_GRANT, NO_IDENTITY_PORT, UNKNOWN_PRESET, PRESET_AND_SHAPE or SHAPE_FIELD_NOT_APPLIED: the preset or the shape is refused, and nothing is created. bad-request, shape-conflict or shape-too-large: the admission of Lanes refuses the sandbox, and nothing is created. A code of Identity, such as GRANT_NOT_APPROVED: Identity refuses the worker identity, and nothing is created. ACTION_NOT_AVAILABLE: signIn is true and the history of the marked agent sandboxes is damaged, or signIn is false and no archive adapter is set, or signIn is true while an archive or results adapter is set and either no credential filter is wired or the flag agent-runtime.credential-filter is off for the suborg, and nothing is created.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "429": {
@@ -813,7 +813,7 @@
           "secrets": {
             "type": "array",
             "items": { "type": "string" },
-            "description": "Secret names. The start refuses a list that is not empty, until the service applies this field."
+            "description": "The grant name of the one grant that the agent sandbox gets, as a name in sandbox-grants.yaml: at most one grant name. While the flag agent-runtime.grants is off, the start refuses a list that is not empty. A name that the list does not name is refused with 422 UNKNOWN_GRANT, and two or more names with 422 TOO_MANY_GRANTS. The caller names no host, port, header or address: the service takes them from the list."
           },
           "timeLimitHours": {
             "type": "integer",

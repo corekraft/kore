@@ -73,6 +73,15 @@ class GitHubRefusalsTest {
     }
 
     @Test
+    fun `tells the caller to turn on lanes-claims after its proof when the flag is off`() {
+        val error = githubRefusalBody(GitHubResult.Refused("not-enabled", "The flag lanes-claims is off."))
+
+        assertThat(error.code).isEqualTo("not-enabled")
+        assertThat(error.next).contains("lanes-claims").contains("proof")
+        assertThat(error.next).contains("harness flag activate")
+    }
+
+    @Test
     fun `tells the caller to set spring datasource url and restart when the claim database is absent`() {
         val error = githubRefusalBody(GitHubResult.Refused("no-durable-store", "This Lanes install has no claim database"))
 

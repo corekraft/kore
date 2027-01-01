@@ -1,3 +1,5 @@
+import { scalarText, unreadableOn } from "./workflow-permissions-on.js";
+
 const GATE =
   "github.ref == 'refs/heads/main' && vars.COCKPIT_PUBLISH == 'true'";
 
@@ -47,12 +49,10 @@ const COCKPIT_ENTRIES: readonly CockpitEntry[] = [
   COCKPIT_FACTORY_POST,
 ];
 
-const PUSH_BRANCHES = /^\[\s*(main|"main"|'main')\s*\]$/;
-
-type Node = { [key: string]: string | Node };
+type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 function scopeProblems(entry: CockpitEntry, job: Node): string[] {
   const requested = isMap(job["permissions"]) ? job["permissions"] : {};
@@ -98,18 +98,32 @@ export function cockpitJobProblems(
   return problems;
 }
 
-function triggerNames(on: string | Node | undefined): string[] {
+function triggerNames(on: unknown): string[] | null {
   if (isMap(on)) {
     return Object.keys(on);
   }
-  return String(on ?? "")
+  if (Array.isArray(on)) {
+    const names = on.map(scalarText);
+    if (names.some((trigger) => trigger === undefined)) {
+      return null;
+    }
+    return names
+      .filter((trigger): trigger is string => trigger !== undefined)
+      .map((trigger) => trigger.trim())
+      .filter(Boolean);
+  }
+  const text = scalarText(on);
+  if (text === undefined) {
+    return null;
+  }
+  return text
     .replace(/[[\]]/g, "")
     .split(",")
     .map((t) => t.trim())
     .filter(Boolean);
 }
 
-function pushOnlyOnMain(on: string | Node | undefined): boolean {
+function pushOnlyOnMain(on: unknown): boolean {
   if (!isMap(on)) {
     return false;
   }
@@ -118,18 +132,24 @@ function pushOnlyOnMain(on: string | Node | undefined): boolean {
     return false;
   }
   const branches = push["branches"];
-  return typeof branches === "string" && PUSH_BRANCHES.test(branches);
+  return (
+    Array.isArray(branches) && branches.length === 1 && branches[0] === "main"
+  );
 }
 
 export function cockpitTriggerProblems(
   file: string,
-  on: string | Node | undefined,
+  on: unknown,
+  line = "on",
 ): string[] {
   const entry = COCKPIT_ENTRIES.find((candidate) => candidate.file === file);
   if (entry === undefined) {
     return [];
   }
   const names = triggerNames(on);
+  if (names === null) {
+    return [unreadableOn(file, line)];
+  }
   const problems = names
     .filter((trigger) => !entry.triggers.includes(trigger))
     .map(
