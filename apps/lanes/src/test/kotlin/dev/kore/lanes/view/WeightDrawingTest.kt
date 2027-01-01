@@ -11,20 +11,29 @@ class WeightDrawingTest {
     private val drawing = WeightDrawing(weights)
 
     @Test
-    fun `shows the weight and the real share of the product from the weights call`() {
+    fun `shows the weight, the share and the real share of the product from the weights call`() {
         given(weights.read()).willReturn(
             WeightsRead.Done(
                 listOf(
                     ProductWeight(product = "beta", weight = 1, share = 0.25, realShare = 0.25, version = 1),
-                    ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.5, version = 1),
+                    ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 1.0 / 3.0, version = 1),
                 ),
             ),
         )
 
         assertThat(drawing.render("alpha")).isEqualTo(
             "<section class=\"weight\"><p class=\"weight-value\">Weight: 3</p>" +
-                "<p class=\"real-share\">Real share: 0.5</p></section>",
+                "<p class=\"share\">Share: 75 %</p>" +
+                "<p class=\"real-share\">Real share: 33 %</p></section>",
         )
+    }
+
+    @Test
+    fun `shows Weights are off when the weights call is off`() {
+        given(weights.read()).willReturn(WeightsRead.Off)
+
+        assertThat(drawing.render("alpha"))
+            .isEqualTo("<section class=\"weight\"><p class=\"off\">Weights are off</p></section>")
     }
 
     @Test

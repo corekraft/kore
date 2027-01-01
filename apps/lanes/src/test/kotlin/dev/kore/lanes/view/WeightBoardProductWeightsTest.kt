@@ -8,17 +8,26 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 
 class WeightBoardProductWeightsTest {
     private val board = mock(WeightBoard::class.java)
-    private val weights = WeightBoardProductWeights(board)
+    private val weights = WeightBoardProductWeights(board) { flagName -> flagName == "lanes-weights" }
 
     @Test
-    fun `reads the products with their weight and real share from the weights call`() {
+    fun `reads the products with their weight, share and real share from the weights call`() {
         val listed = listOf(ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.5, version = 1))
         given(board.listWeights()).willReturn(ListWeightsOutcome.Done(listed))
 
         assertThat(weights.read()).isEqualTo(WeightsRead.Done(listed))
+    }
+
+    @Test
+    fun `reads nothing from the weights call while lanes-weights is off`() {
+        val offWeights = WeightBoardProductWeights(board) { false }
+
+        assertThat(offWeights.read()).isEqualTo(WeightsRead.Off)
+        verifyNoInteractions(board)
     }
 
     @Test

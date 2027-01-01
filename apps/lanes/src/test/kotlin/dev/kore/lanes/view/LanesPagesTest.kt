@@ -198,7 +198,7 @@ class LanesPagesTest {
     }
 
     @Test
-    fun `shows the weight and the real share of the product on its page`() {
+    fun `shows the weight, the share and the real share of the product on its page`() {
         weights.hold(ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.5, version = 1))
 
         val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
@@ -206,7 +206,8 @@ class LanesPagesTest {
         assertThat(response.status).isEqualTo(200)
         assertThat(response.contentAsString).contains(
             "<section class=\"weight\"><p class=\"weight-value\">Weight: 3</p>" +
-                "<p class=\"real-share\">Real share: 0.5</p></section>",
+                "<p class=\"share\">Share: 75 %</p>" +
+                "<p class=\"real-share\">Real share: 50 %</p></section>",
         )
     }
 

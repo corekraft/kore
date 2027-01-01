@@ -22,7 +22,7 @@ class ViewConfiguration {
     fun lineDrawing(source: RequestSource, clock: Clock): LineDrawing = LineDrawing(source, clock)
 
     @Bean
-    fun productWeights(board: WeightBoard): ProductWeights = WeightBoardProductWeights(board)
+    fun productWeights(board: WeightBoard, flags: FlagSource): ProductWeights = WeightBoardProductWeights(board, flags)
 
     @Bean
     fun weightDrawing(weights: ProductWeights): WeightDrawing = WeightDrawing(weights)

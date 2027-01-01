@@ -19,8 +19,13 @@ class WeightDrawing(
                     "<section class=\"weight\"><p class=\"empty\">No weight yet.</p></section>"
                 } else {
                     "<section class=\"weight\"><p class=\"weight-value\">Weight: ${weight.weight}</p>" +
-                        "<p class=\"real-share\">Real share: ${weight.realShare}</p></section>"
+                        "<p class=\"share\">Share: ${wholePercent(weight.share)}</p>" +
+                        "<p class=\"real-share\">Real share: ${wholePercent(weight.realShare)}</p></section>"
                 }
             }
+
+            is WeightsRead.Off -> "<section class=\"weight\"><p class=\"off\">Weights are off</p></section>"
         }
+
+    private fun wholePercent(share: Double): String = "${Math.round(share * 100)} %"
 }

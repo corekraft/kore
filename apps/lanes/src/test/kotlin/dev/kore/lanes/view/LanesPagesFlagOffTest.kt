@@ -123,3 +123,47 @@ class LanesPagesFlagOffTest {
             .doesNotContain("grill-on-entry")
     }
 }
+
+@SpringBootTest
+@Import(ViewFlagOnWeightsOffSeam::class)
+class LanesPagesWeightsOffTest {
+    @Autowired
+    private lateinit var context: WebApplicationContext
+
+    @Autowired
+    @Qualifier("springSecurityFilterChain")
+    private lateinit var securityFilter: Filter
+
+    @Autowired
+    private lateinit var catalog: FakeProductCatalog
+
+    @Autowired
+    private lateinit var store: CountingWeightStore
+
+    @Autowired
+    private lateinit var github: CountingGitHubPort
+
+    private lateinit var mvc: MockMvc
+
+    @BeforeEach
+    fun buildTheMvcThroughTheSecurityChain() {
+        mvc = MockMvcBuilders.webAppContextSetup(context)
+            .addFilters<DefaultMockMvcBuilder>(securityFilter)
+            .build()
+        catalog.hold("alpha")
+        store.reads = 0
+        github.calls = 0
+    }
+
+    @Test
+    fun `shows Weights are off, reads no weight and calls no GitHub while lanes-weights is off`() {
+        val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
+
+        assertThat(response.status).isEqualTo(200)
+        assertThat(response.contentAsString).contains(
+            "<section class=\"weight\"><p class=\"off\">Weights are off</p></section>",
+        )
+        assertThat(store.reads).isZero()
+        assertThat(github.calls).isZero()
+    }
+}
