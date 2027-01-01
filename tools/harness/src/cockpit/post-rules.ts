@@ -58,24 +58,29 @@ const refused = (line: string): Extract<Outcome, { ok: false }> => ({
   stderr: [`${line}\n`],
 });
 
+export type HoldAnswer =
+  | Extract<Outcome, { ok: false }>
+  | { readonly ok: true; readonly looked: readonly string[] };
+
 function lanesDirectoryOf(input: PostRuleInput): string | undefined {
   if (input.lanesDir !== undefined) {
     return input.lanesDir;
   }
-  return input.env.HOME === undefined
-    ? undefined
-    : join(input.env.HOME, "lanes");
+  const home = input.env.HOME;
+  return home === undefined || home === "" ? undefined : join(home, "lanes");
 }
 
-export async function holdRefusal(
-  input: PostRuleInput,
-): Promise<Outcome | undefined> {
+export async function holdRefusal(input: PostRuleInput): Promise<HoldAnswer> {
   const directory = lanesDirectoryOf(input);
   if (directory === undefined) {
-    return undefined;
+    return refused(
+      "Nothing is dispatched: HOME is not set, so the hold files cannot be checked. Set HOME to the home folder of the agent user, then run the command again.",
+    );
   }
+  const looked: string[] = [];
   for (const name of HOLD_FILES) {
     const path = join(directory, name);
+    looked.push(path);
     if (await input.fs.exists(path)) {
       const advice =
         name === "merge.hold"
@@ -86,7 +91,7 @@ export async function holdRefusal(
       );
     }
   }
-  return undefined;
+  return { ok: true, looked };
 }
 
 export function lastPostOf(runs: Run[]): { at: number; run: Run } | undefined {

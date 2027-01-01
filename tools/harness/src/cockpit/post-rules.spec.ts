@@ -71,8 +71,11 @@ describe("the hold file of a post", () => {
     );
   });
 
-  it("lets a post continue when no hold file is in the lanes folder", async () => {
-    expect(await holdRefusal(input(() => false))).toBeUndefined();
+  it("lets a post continue when no hold file is in the lanes folder, after looking for both", async () => {
+    expect(await holdRefusal(input(() => false))).toEqual({
+      ok: true,
+      looked: ["/lanes/cockpit-post.hold", "/lanes/merge.hold"],
+    });
   });
 });
 

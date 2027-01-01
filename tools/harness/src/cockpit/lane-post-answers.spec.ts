@@ -113,6 +113,25 @@ describe("a hold file of the lanes folder", () => {
     expect(outcome.ok ? "" : outcome.stderr.join("")).toContain(hold);
     expect(lane.dispatches()).toEqual([]);
   });
+
+  it.each([
+    ["unset", {}],
+    ["empty", { HOME: "" }],
+  ])(
+    "dispatches nothing when HOME is %s and no lanes folder is named",
+    async (_case, env) => {
+      const lane = posting({ env });
+      const outcome = await lane.publish();
+
+      expect(outcome).toEqual({
+        ok: false,
+        stderr: [
+          "Nothing is dispatched: HOME is not set, so the hold files cannot be checked. Set HOME to the home folder of the agent user, then run the command again.\n",
+        ],
+      });
+      expect(lane.dispatches()).toEqual([]);
+    },
+  );
 });
 
 describe("the least gap of 4 minutes across hosts", () => {
@@ -140,6 +159,7 @@ describe("the least gap of 4 minutes across hosts", () => {
 
     expect(await lane.publish()).toMatchObject({ ok: false });
     expect(lane.files.get(STAMP)).toBeUndefined();
+    expect(lane.dispatches()).toEqual([]);
   });
 });
 

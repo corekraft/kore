@@ -137,7 +137,7 @@ async function dispatchOf(
 ): Promise<Outcome | undefined> {
   await input.clock.sleep(CALL_GAP_MS);
   const held = await holdRefusal(input);
-  if (held !== undefined) {
+  if (!held.ok) {
     return held;
   }
   const run = await input.runner.run(
@@ -248,7 +248,7 @@ export async function dispatchedOf(
   target: PostTarget,
 ): Promise<Outcome> {
   const held = await holdRefusal(input);
-  if (held !== undefined) {
+  if (!held.ok) {
     return held;
   }
   const off = await offRefusal(input, target);

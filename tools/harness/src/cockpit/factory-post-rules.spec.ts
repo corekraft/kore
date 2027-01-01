@@ -19,6 +19,7 @@ interface Fake {
   runAnswer?: string;
   dispatchedAnswer?: string;
   acceptRun?: number;
+  env?: Record<string, string | undefined>;
 }
 
 function posting({ here = flags(true), main = flags(true), ...fake }: Fake) {
@@ -70,7 +71,7 @@ function posting({ here = flags(true), main = flags(true), ...fake }: Fake) {
     },
     runner: { run },
     clock: { now: () => new Date(NOW), sleep: async () => undefined },
-    env: { HOME: "/host" },
+    env: fake.env ?? { HOME: "/host" },
     root: "/repo",
     acceptRun: fake.acceptRun,
   } as unknown as PostInput;
@@ -238,4 +239,23 @@ describe("the answers and the hold of the factory post", () => {
     expect(outcome.stderr?.join("")).toContain(hold);
     expect(sender.dispatches()).toEqual([]);
   });
+
+  it.each([
+    ["unset", {}],
+    ["empty", { HOME: "" }],
+  ])(
+    "dispatches nothing when HOME is %s and no lanes folder is named",
+    async (_case, env) => {
+      const sender = posting({ env });
+      const outcome = await sender.post();
+
+      expect(outcome).toEqual({
+        ok: false,
+        stderr: [
+          "Nothing is dispatched: HOME is not set, so the hold files cannot be checked. Set HOME to the home folder of the agent user, then run the command again.\n",
+        ],
+      });
+      expect(sender.dispatches()).toEqual([]);
+    },
+  );
 });

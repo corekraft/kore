@@ -47,6 +47,7 @@ export interface Fake {
   acceptRun?: number;
   viewLog?: string;
   holds?: string[];
+  env?: Record<string, string | undefined>;
   onList?: (files: Map<string, string>) => void;
   onSleep?: (files: Map<string, string>) => void;
 }
@@ -157,7 +158,7 @@ export function posting(fake: Fake = {}) {
     fs: fsOf(files),
     runner: { run },
     clock: { now: () => new Date(NOW), sleep },
-    env: { HOME: "/host" },
+    env: fake.env ?? { HOME: "/host" },
     root: "/repo",
     dryRun: fake.dryRun ?? false,
     staleMs: fake.staleMs,

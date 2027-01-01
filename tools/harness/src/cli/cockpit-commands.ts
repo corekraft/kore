@@ -202,7 +202,6 @@ const factoryPublish: Command = {
   options: { "dry-run": "boolean", "accept-run": "string" },
   help: factoryPublishHelp,
   async run({ options, deps }) {
-    const home = deps.env.HOME;
     const acceptRun = acceptRunOf(
       options["accept-run"],
       "cockpit-factory-post.yml",
@@ -223,7 +222,6 @@ const factoryPublish: Command = {
         localHost: hostname(),
         root: await deps.root(),
         env: deps.env,
-        ...(home === undefined ? {} : { lanesDir: join(home, "lanes") }),
         dryRun: options["dry-run"] === true,
         ...(acceptRun === undefined ? {} : { acceptRun }),
       }),
