@@ -9,6 +9,7 @@ vi.mock("./output.js", () => ({
 vi.mock("./proof.js", () => ({
   missingCommandOf: vi.fn(),
 }));
+vi.mock("./run-facts.js", () => ({ actionsRunOf: vi.fn() }));
 
 const FENCED_SECTION = [
   "## Evidence",

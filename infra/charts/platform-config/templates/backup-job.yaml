@@ -66,6 +66,8 @@ spec:
                 - {name: KORE_BACKUP_REGION, value: {{ $job.target.region | quote }}}
                 - {name: KORE_BACKUP_PATH_STYLE, value: {{ $job.target.pathStyle | quote }}}
                 - {name: KORE_BACKUP_KIND, value: {{ $job.target.kind | quote }}}
+                - {name: KORE_OPENBAO_ADDR, value: {{ .Values.backupJobs.openbaoAddress | quote }}}
+                - {name: KORE_OPENBAO_TOKEN_PATH, value: "/var/run/secrets/openbao/token"}
                 - {name: AWS_ACCESS_KEY_ID, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_ACCESS_KEY_ID}}}
                 - {name: AWS_SECRET_ACCESS_KEY, valueFrom: {secretKeyRef: {name: {{ $credentialSecret | quote }}, key: AWS_SECRET_ACCESS_KEY}}}
               resources:
@@ -75,15 +77,23 @@ spec:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
                 capabilities: {drop: [ALL]}
-              {{- if $databases }}
               volumeMounts:
+                - {name: openbao-token, mountPath: /var/run/secrets/openbao, readOnly: true}
+                {{- if $databases }}
                 - {name: passwords, mountPath: {{ $passwords | quote }}, readOnly: true}
                 {{- if $ownTargets }}
                 - {name: credentials, mountPath: {{ $credentials | quote }}, readOnly: true}
                 {{- end }}
-              {{- end }}
-          {{- if $databases }}
+                {{- end }}
           volumes:
+            - name: openbao-token
+              projected:
+                sources:
+                  - serviceAccountToken:
+                      audience: {{ .Values.backupJobs.openbaoBackupSignAudience | quote }}
+                      expirationSeconds: 3600
+                      path: token
+            {{- if $databases }}
             - name: passwords
               projected:
                 sources:
@@ -107,5 +117,5 @@ spec:
                       optional: true
                   {{- end }}
             {{- end }}
-          {{- end }}
+            {{- end }}
 {{- end }}

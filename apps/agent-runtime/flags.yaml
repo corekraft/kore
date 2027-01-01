@@ -10,7 +10,8 @@
       "rollout": {
         "kind": "flag",
         "criteria": [
-          "a live run on kore-nonprod starts one marked agent sandbox with the grant made-up-payments, and a command in it reads the Bearer header of the grant from the test receiver"
+          "a live run on kore-nonprod starts one marked agent sandbox with the grant made-up-payments, and a command in it reads the Bearer header of the grant from the test receiver",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
         ],
         "soakHours": 24
       }

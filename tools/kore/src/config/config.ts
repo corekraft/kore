@@ -16,6 +16,7 @@ import {
   loadSopsRecipients,
   loadSuborgNames,
   withBackstageAfterConfig,
+  withOpenbaoListenerAfterConfig,
 } from "./overlay-files.js";
 import {
   loadForeignNames,
@@ -128,7 +129,10 @@ export async function loadRepository(
     seeds,
     readiness,
     approved,
-    catalog: withBackstageAfterConfig(catalog, environment),
+    catalog: withOpenbaoListenerAfterConfig(
+      withBackstageAfterConfig(catalog, environment),
+      environment,
+    ),
     flags,
     environment,
     imageTrustValues,

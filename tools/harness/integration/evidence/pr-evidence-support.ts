@@ -36,6 +36,7 @@ export interface Status {
   context: string;
   state: string;
   description: string;
+  targetUrl?: string;
 }
 
 export class FakeGh {
@@ -82,11 +83,13 @@ export class FakeGh {
           fields.set(field.slice(0, at), field.slice(at + 1));
         }
       }
+      const targetUrl = fields.get("target_url");
       this.statuses.push({
         sha: path.split("/").at(-1) ?? "",
         context: fields.get("context") ?? "",
         state: fields.get("state") ?? "",
         description: fields.get("description") ?? "",
+        ...(targetUrl === undefined ? {} : { targetUrl }),
       });
       return done(0);
     }
@@ -248,6 +251,9 @@ export function depsFor(
   fixture: Fixture,
   out: string[],
   err: string[],
+  env: Readonly<Record<string, string | undefined>> = {
+    PATH: process.env["PATH"] ?? "",
+  },
 ): CliDeps {
   return {
     runner,
@@ -257,7 +263,7 @@ export function depsFor(
     root: () => Promise.resolve(fixture.root),
     bundleUrl: pathToFileURL(join(fixture.root, "skills", "bin", "harness.mjs"))
       .href,
-    env: { PATH: process.env["PATH"] ?? "" },
+    env,
     cwd: fixture.root,
     stdin: () => Promise.resolve(""),
     stdout: (text) => {
