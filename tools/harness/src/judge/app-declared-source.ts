@@ -84,9 +84,12 @@ export const relaxedFormOf = (name: string): string =>
 export const lineCommentsOut = (text: string): string =>
   text.replace(LINE_COMMENT, "").replace(YAML_COMMENT, "");
 
+export const withoutComments = (text: string): string =>
+  stripComments(text).code;
+
 export function codeOf(text: string): string {
-  return stripComments(text)
-    .code.split("\n")
+  return withoutComments(text)
+    .split("\n")
     .map((line) => (IMPORT.test(line) ? "" : line))
     .join("\n");
 }

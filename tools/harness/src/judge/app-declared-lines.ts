@@ -1,4 +1,4 @@
-import { unclosedCommentAt } from "./app-declared-source.js";
+import { unclosedCommentAt, withoutComments } from "./app-declared-source.js";
 
 export const FULL_ANNOTATION = /^\s*@[\w.:]+(?:\((?:[^()]|\([^()]*\))*\))?\s*$/;
 export const PACKAGE = /^\s*package\s/;
@@ -13,13 +13,15 @@ export const FRAMEWORK_NAMES = [
   "RestControllerAdvice",
   "Scheduled",
   "EventListener",
+  "SpringBootApplication",
+  "SpringBootConfiguration",
 ];
 const CLOSING = /^}/;
 const OPENERS = "([{";
 const CLOSERS = ")]}";
 const QUOTED_TEXT = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g;
 const BODY_FRAMEWORK =
-  /@(?:\w+\.)*(Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice)\b/;
+  /@(?:\w+\.)*(Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice|SpringBootApplication|SpringBootConfiguration)\b|@(?:\w+:)?\[[^\]]*?\b(Component|Service|Repository|Controller|RestController|Configuration|ControllerAdvice|RestControllerAdvice|SpringBootApplication|SpringBootConfiguration)\b/;
 const VALUE_TO_EQUALS =
   /^(?:(?:public|private|internal|protected|export|const|lateinit)\s+)*(?:val|var|const)\s+[A-Za-z_$][\w$]*.*=\s*$/;
 const MODIFIERS =
@@ -27,7 +29,10 @@ const MODIFIERS =
 const DECLARATION_START = new RegExp(
   `^${MODIFIERS}(?:class\\s+[A-Za-z_$]|interface\\s+[A-Za-z_$]|object\\s+[A-Za-z_$]|fun\\s+(?:<[^>]*>\\s*)?[A-Za-z_$]|(?:val|var)\\s+[A-Za-z_$])`,
 );
-const ALIAS = /^\s*import\s+(?:[\w$]+\.)*([\w$]+)\s+as\s+([\w$]+)/;
+const IMPORT_ALIAS =
+  /(?:^|;)\s*import\s+(?:`?[\w$]+`?\.)*`?([\w$]+)`?\s+as\s+`?([\w$]+)`?/g;
+const TYPEALIAS =
+  /\btypealias\s+`?([\w$]+)`?\s*=\s*(?:[\w$]+\.)*([\w$]+)(?![\w$])/;
 
 export interface LineUnit {
   declared: number | undefined;
@@ -113,6 +118,14 @@ const renamedFramework = (
 ): string =>
   `${path}:${line}: ${alias} renames the framework annotation ${name}, and the app flag rule cannot follow a renamed annotation. Import ${name} without an alias, then rerun the precheck`;
 
+const typealiasFramework = (
+  path: string,
+  line: number,
+  name: string,
+  alias: string,
+): string =>
+  `${path}:${line}: typealias ${alias} renames the framework annotation ${name}, and the app flag rule cannot follow a renamed annotation. Write @${name} without the typealias, then rerun the precheck`;
+
 function gapRefusals(
   path: string,
   lines: readonly string[],
@@ -147,7 +160,8 @@ function bodyRefusals(
     for (let line = unit.declared; line <= unit.end; line += 1) {
       const match = BODY_FRAMEWORK.exec(lines[line - 1] ?? "");
       if (match !== null) {
-        found.push(bodyFramework(path, line, match[1] ?? "", unit.subject));
+        const annotation = match[1] ?? match[2] ?? "";
+        found.push(bodyFramework(path, line, annotation, unit.subject));
       }
     }
     return found;
@@ -181,14 +195,29 @@ function continuationRefusals(
 }
 
 function aliasRefusals(path: string, text: string): string[] {
-  return text.split("\n").flatMap((raw, index) => {
-    const match = ALIAS.exec(raw);
-    const name = match?.[1] ?? "";
-    if (match === null || !FRAMEWORK_NAMES.includes(name)) {
-      return [];
-    }
-    return [renamedFramework(path, index + 1, name, match[2] ?? "")];
-  });
+  return withoutComments(text)
+    .split("\n")
+    .flatMap((raw, index) =>
+      [...raw.matchAll(IMPORT_ALIAS)].flatMap((match) => {
+        const name = match[1] ?? "";
+        return FRAMEWORK_NAMES.includes(name)
+          ? [renamedFramework(path, index + 1, name, match[2] ?? "")]
+          : [];
+      }),
+    );
+}
+
+function typealiasRefusals(path: string, text: string): string[] {
+  return withoutComments(text)
+    .split("\n")
+    .flatMap((line, index) => {
+      const match = TYPEALIAS.exec(line);
+      const name = match?.[2] ?? "";
+      if (match === null || !FRAMEWORK_NAMES.includes(name)) {
+        return [];
+      }
+      return [typealiasFramework(path, index + 1, name, match[1] ?? "")];
+    });
 }
 
 export function lineRefusals(
@@ -204,5 +233,6 @@ export function lineRefusals(
     ...bodyRefusals(path, lines, units),
     ...continuationRefusals(path, lines, units),
     ...aliasRefusals(path, text),
+    ...typealiasRefusals(path, text),
   ];
 }

@@ -5,23 +5,12 @@ import {
   type AppScan,
   type Unit,
 } from "./app-declared-units.js";
+import { FRAMEWORK_NAMES } from "./app-declared-lines.js";
 import { file } from "./tooling.fixtures.js";
 
 const PATH = "apps/grants/src/main/kotlin/dev/kore/grants/Worker.kt";
 const FLAG = "grants.a";
 const GATE = `@ConditionalOnProperty(name = ["${FLAG}"], havingValue = "true")`;
-const FRAMEWORK = [
-  "Component",
-  "Service",
-  "Repository",
-  "Controller",
-  "RestController",
-  "Configuration",
-  "ControllerAdvice",
-  "RestControllerAdvice",
-  "Scheduled",
-  "EventListener",
-];
 
 const scanOf = (body: string): AppScan =>
   scanApp("grants", [file(PATH, [])], new Map([[PATH, body]]));
@@ -184,8 +173,26 @@ describe("placeUnits places no class whose only gate is a branch or a member", (
   });
 });
 
+describe("scanApp marks each name of the framework list as a framework-loaded class", () => {
+  it.each(FRAMEWORK_NAMES)(
+    "marks a class that @%s loads as framework-loaded",
+    (annotation) => {
+      const scan = scanOf(
+        [
+          "package dev.kore.grants",
+          "",
+          `@${annotation}`,
+          "class Helper {",
+          "}",
+        ].join("\n"),
+      );
+      expect(unitNamed(scan, "Helper").framework).toBe(true);
+    },
+  );
+});
+
 describe("placeUnits places no framework-loaded class by reference", () => {
-  it.each(FRAMEWORK)(
+  it.each(FRAMEWORK_NAMES)(
     "leaves a @%s class unplaced when a gated class names it",
     (annotation) => {
       const body = [
