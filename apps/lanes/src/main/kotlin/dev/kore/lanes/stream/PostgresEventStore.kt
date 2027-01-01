@@ -107,4 +107,4 @@ class PostgresEventStore(
     }
 }
 
-fun eventStoreOf(jdbc: JdbcTemplate?): EventStore = if (jdbc == null) InMemoryEventStore() else PostgresEventStore(jdbc)
+fun eventStoreOf(jdbc: JdbcTemplate?): EventStore = if (jdbc == null || jdbc.dataSource == null) InMemoryEventStore() else PostgresEventStore(jdbc)

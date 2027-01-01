@@ -10,9 +10,9 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 
-fun weightStoreOf(jdbc: JdbcTemplate?): WeightStore = if (jdbc == null) InMemoryWeightStore() else PostgresWeightStore(jdbc)
+fun weightStoreOf(jdbc: JdbcTemplate?): WeightStore = if (jdbc == null || jdbc.dataSource == null) InMemoryWeightStore() else PostgresWeightStore(jdbc)
 
-fun writeTransactionOf(jdbc: JdbcTemplate?): WriteTransaction = if (jdbc == null) WithoutTransaction else DatabaseTransaction(jdbc)
+fun writeTransactionOf(jdbc: JdbcTemplate?): WriteTransaction = if (jdbc == null || jdbc.dataSource == null) WithoutTransaction else DatabaseTransaction(jdbc)
 
 @Configuration(proxyBeanMethods = false)
 class WeightsConfiguration {

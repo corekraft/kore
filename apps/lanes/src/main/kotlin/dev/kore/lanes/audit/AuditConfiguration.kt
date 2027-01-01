@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.jdbc.core.JdbcTemplate
 
-fun auditStoreOf(jdbc: JdbcTemplate?): AuditStore = if (jdbc == null) InMemoryAuditStore() else PostgresAuditStore(jdbc)
+fun auditStoreOf(jdbc: JdbcTemplate?): AuditStore = if (jdbc == null || jdbc.dataSource == null) InMemoryAuditStore() else PostgresAuditStore(jdbc)
 
 @Configuration(proxyBeanMethods = false)
 class AuditConfiguration {
