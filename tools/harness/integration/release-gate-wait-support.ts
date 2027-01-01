@@ -15,12 +15,17 @@ import { cleanGitEnv } from "../src/testing/index.js";
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = resolve(here, "../../..");
 const SCRIPT = ".github/scripts/wait-release-gate.sh";
-export const SHA = "1".repeat(40);
-export const OTHER = "2".repeat(40);
-const OWN_REPO = { full_name: "corekraft/kore" };
-export const FORK_REPO = { full_name: "someone/kore" };
-const INT = 101;
-const CHECK = 202;
+import {
+  CHECK,
+  INT,
+  OWN_REPO,
+  PENDING_LABEL,
+  RELEASE_BRANCH,
+  SHA,
+} from "./release-gate-wait-constants-support.js";
+
+export * from "./release-gate-wait-constants-support.js";
+export * from "./release-gate-wait-messages-support.js";
 
 const FAKE_DATE = `#!/usr/bin/env bash
 set -euo pipefail
@@ -41,9 +46,14 @@ const FAKE_GH = `#!/usr/bin/env bash
 set -euo pipefail
 printf '%s\\n' "$*" >> "$FAKE_LOG"
 url="$2"
-key="$(jq -r --arg url "$url" '
-  if ($url | test("/actions/workflows/integration.yml/runs")) then "integrationRuns"
-  elif ($url | test("/actions/workflows/check.yml/runs")) then "checkRuns"
+page=1
+case "$url" in *'?page='* | *'&page='*) page="\${url##*page=}" ;; esac
+key="$(jq -r --arg url "$url" --arg page "$page" '
+  if ($url | contains("/pulls?")) then "pulls" + (if $page == "1" then "" else "@" + $page end)
+  elif ($url | contains("/actions/workflows/integration.yml/runs")) then
+    "integrationRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
+  elif ($url | contains("/actions/workflows/check.yml/runs")) then
+    "checkRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
   else ($url | capture("/actions/runs/(?<id>[0-9]+)/jobs").id) as $id
     | "jobs-" + $id
   end
@@ -69,11 +79,10 @@ if [ -n "$fault" ]; then
       ;;
   esac
 fi
-jq -c --arg k "$key" '
-  if $k == "integrationRuns" then .integrationRuns
-  elif $k == "checkRuns" then .checkRuns
-  else ($k | sub("^jobs-"; "")) as $id
-    | (.jobs[$id] // {"total_count": 0, "jobs": []})
+jq -c --arg k "$key" --argjson first "$(( (page - 1) * 100 ))" '
+  if ($k | startswith("pulls")) then ((.pulls // [])[$first:($first + 100)])
+  elif ($k | startswith("jobs-")) then (($k | sub("^jobs-"; "")) as $id | (.jobs[$id] // {"total_count": 0, "jobs": []}))
+  else (.runs[$k] // {"total_count": 0, "workflow_runs": []})
   end
 ' "$FAKE_DATA"
 `;
@@ -112,6 +121,44 @@ type Fault =
   | { kind: "warning"; message?: string }
   | { kind: "raw"; body: string };
 
+type RunList = ReturnType<typeof runList>;
+
+export type PullState = "open" | "merged" | "tagged";
+
+export type PendingPull = {
+  number: number;
+  state: "open" | "closed";
+  merged_at: string | null;
+  labels: { name: string }[];
+  head: { ref: string; repo: { full_name: string } | null };
+  merge: string | null;
+  integrationRuns: RunList;
+  checkRuns: RunList;
+};
+
+export function pull(
+  number: number,
+  merge: string | null,
+  options: {
+    state?: PullState;
+    head?: PendingPull["head"];
+    integrationRuns?: RunList;
+    checkRuns?: RunList;
+  } = {},
+): PendingPull {
+  const state = options.state ?? "merged";
+  return {
+    number,
+    state: state === "open" ? "open" : "closed",
+    merged_at: state === "open" ? null : "2027-01-01T00:00:00Z",
+    labels: state === "tagged" ? [] : [{ name: PENDING_LABEL }],
+    head: options.head ?? { ref: RELEASE_BRANCH, repo: OWN_REPO },
+    merge,
+    integrationRuns: options.integrationRuns ?? runList(),
+    checkRuns: options.checkRuns ?? runList(),
+  };
+}
+
 export function fixture({
   integrationRuns = runList(run(INT)),
   checkRuns = runList(run(CHECK)),
@@ -123,17 +170,40 @@ export function fixture({
   checkJobs = [job("check")],
   extraJobs = {},
   faults = {},
+  pulls = [],
 }: {
-  integrationRuns?: ReturnType<typeof runList>;
-  checkRuns?: ReturnType<typeof runList>;
+  integrationRuns?: RunList;
+  checkRuns?: RunList;
   integrationJobs?: ReturnType<typeof job>[];
   checkJobs?: ReturnType<typeof job>[];
   extraJobs?: Record<string, ReturnType<typeof jobs>>;
   faults?: Record<string, Fault[]>;
+  pulls?: PendingPull[];
 } = {}) {
+  const pendingRuns = Object.fromEntries(
+    pulls.flatMap((pending) =>
+      pending.merge === null
+        ? []
+        : [
+            [`integrationRuns@${pending.merge}`, pending.integrationRuns],
+            [`checkRuns@${pending.merge}`, pending.checkRuns],
+          ],
+    ),
+  );
   return {
-    integrationRuns,
-    checkRuns,
+    pulls: pulls.map((pending) => ({
+      number: pending.number,
+      state: pending.state,
+      merged_at: pending.merged_at,
+      labels: pending.labels,
+      head: pending.head,
+      merge_commit_sha: pending.merge,
+    })),
+    runs: {
+      integrationRuns,
+      checkRuns,
+      ...pendingRuns,
+    },
     jobs: {
       [INT]: jobs(...integrationJobs),
       [CHECK]: jobs(...checkJobs),
@@ -206,20 +276,8 @@ export function wait(
   }
 }
 
-export const passedLine = `Commit ${SHA} passed integration.yml integration-kore, integration.yml integration-harness and check.yml check.\n`;
-
-export const timedOut = (waiting: string) =>
-  `::error::The release gate timed out after 0 seconds on commit ${SHA}: ${waiting}. Inspect the push runs of integration.yml and check.yml on ${SHA}, fix what blocks them, or rerun the release.\n`;
-
-export const cancelledRun = (
-  workflow: string,
-  name: string,
-  conclusion: string,
-) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} in a cancelled run on commit ${SHA}. The session that merges a batch cancels the push runs of each commit except the last one. If ${SHA} is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If ${SHA} is the last one, rerun the cancelled run, then start release.yaml again.\n`;
-
-export const concluded = (workflow: string, name: string, conclusion: string) =>
-  `::error::${workflow} job ${name} concluded ${conclusion} on commit ${SHA}. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.\n`;
-
-export const skippedJob = (workflow: string, name: string) =>
-  `::error::${workflow} job ${name} was skipped on commit ${SHA}. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.\n`;
+export const greenIntegration = jobs(
+  job("integration-kore"),
+  job("integration-harness"),
+  job("integration"),
+);

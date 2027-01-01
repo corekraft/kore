@@ -59,11 +59,11 @@ it("lets the release gate wait for up to 55 minutes on a push run", () => {
   expect(jobKey("release-gate", "timeout-minutes")).toBe("55");
 });
 
-it("gives the release gate only the contents and actions read scopes", () => {
+it("gives the release gate only the contents, actions and pull request read scopes", () => {
   const block = jobBlock("release-gate");
 
   expect(block).toMatch(
-    /^    permissions:\n      contents: read\n      actions: read$/m,
+    /^    permissions:\n      contents: read\n      actions: read\n      pull-requests: read$/m,
   );
   expect(block).not.toMatch(/: write$/m);
 });
