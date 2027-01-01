@@ -19,6 +19,10 @@ import {
   withBackupEndpoint,
 } from "./openbao-snapshot-job-support.js";
 
+const recoveryRecipientRefusal =
+  "the recovery recipient is not set in .sops.yaml";
+const environmentsWithoutRecoveryRecipient = ["vps"];
+
 async function openbaoSealKeyId(): Promise<string> {
   const values = JSON.parse(
     await readFile(
@@ -62,10 +66,9 @@ test("with the real overlay of the environment and the snapshot flag on in the t
       const job = await snapshotJobOfOverlay(environment).then(
         (value) => value,
         (error: unknown) => {
-          expect(
-            String(error),
-            `the load check refuses ${environment.name} until .sops.yaml lists its recovery recipient`,
-          ).toMatch(/the recovery recipient is not set in .sops.yaml/);
+          if (!String(error).includes(recoveryRecipientRefusal)) {
+            throw error;
+          }
           return undefined;
         },
       );
@@ -92,19 +95,42 @@ test("with the real overlay of the environment and the snapshot flag on in the t
   });
 });
 
-test("with the real overlay of the environment, openbao-snapshots on and database-backups off, the render refuses and names database-backups", async () => {
+test("with the snapshot flag on and database-backups off, the render refuses and names database-backups", async () => {
   await withBackupEndpoint(async () => {
     const environments = await snapshotEnvironments();
     expect(
       environments,
       "no environment declares backup.target and is in the applies list of openbao-snapshots: declare backup.target in an environment overlay, or add the environment to the flag's applies in infra/catalog/flags.yaml",
     ).not.toEqual([]);
+    let rendered = 0;
     for (const environment of environments) {
-      const refused = snapshotOverlay(environment, false).then((repository) =>
+      if (environmentsWithoutRecoveryRecipient.includes(environment.name)) {
+        await expect(
+          snapshotOverlay(environment, true),
+          `the load check refuses ${environment.name} until .sops.yaml lists its recovery recipient`,
+        ).rejects.toThrow(recoveryRecipientRefusal);
+        continue;
+      }
+      const loaded = await snapshotOverlay(environment, true);
+      const repository = {
+        ...loaded,
+        environment: {
+          ...loaded.environment,
+          features: {
+            ...loaded.environment.features,
+            "database-backups": false,
+          },
+        },
+      };
+      expect(() =>
         renderTemplate(repository, snapshotTemplate, egress),
-      );
-      await expect(refused).rejects.toThrow(/database-backups/);
+      ).toThrow("openbao-snapshots needs database-backups on");
+      rendered += 1;
     }
+    expect(
+      rendered,
+      "no environment that loads was rendered with database-backups off: check the overlays that declare backup.target",
+    ).toBeGreaterThan(0);
   });
 });
 
