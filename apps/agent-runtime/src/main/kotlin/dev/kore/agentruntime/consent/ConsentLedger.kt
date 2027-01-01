@@ -40,13 +40,17 @@ class ConsentLedger(
         }
         synchronized(giveLock) {
             synchronized(countLock) {
-                val before =
-                    try {
-                        if (Files.exists(file)) read() else Count(0, emptyMap(), emptyList())
-                    } catch (unreadable: CountUnreadable) {
-                        throw StopWrittenCountUnreadable(consent.number)
-                    }
-                if (!before.stopped) write(before.copy(stopped = true))
+                if (Files.exists(file)) {
+                    val before =
+                        try {
+                            read()
+                        } catch (unreadable: CountUnreadable) {
+                            throw StopWrittenCountUnreadable(consent.number)
+                        }
+                    if (!before.stopped) write(before.copy(stopped = true))
+                } else if (clock.instant().isBefore(consent.start.plus(FIRST_WINDOW)) && !Files.exists(startedFile)) {
+                    write(Count(0, emptyMap(), emptyList(), stopped = true))
+                }
             }
         }
     }

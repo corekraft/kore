@@ -10,6 +10,8 @@ import {
 import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
 import { rollout } from "./host-rollout-command.js";
 
+export { gatedSessionCommands } from "./session-spawn-gate.js";
+
 const ACCEPTED = 0;
 const HELD = 1;
 const REFUSED = 2;

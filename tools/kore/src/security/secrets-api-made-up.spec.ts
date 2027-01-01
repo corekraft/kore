@@ -34,8 +34,11 @@ function dependencies(options: {
       },
       log,
       flagOn: () => true,
+      environment: "kore-nonprod",
       madeUpValues: () => options.madeUpValues,
-      firstValue: { read: async () => options.facts },
+      firstValue: {
+        read: async () => ({ facts: options.facts, failedReads: [] }),
+      },
       restorableBackup: refusesEveryRestorableBackup,
     },
     write,

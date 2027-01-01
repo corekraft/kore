@@ -323,6 +323,27 @@ class ConsentLedgerTest {
     }
 
     @Test
+    fun `a stop after the first hour with no count file creates no count file`() {
+        clock.now = start.plus(Duration.ofMinutes(61))
+
+        ledger().stop()
+
+        assertFalse(Files.exists(file), "The stop made a count file after the first hour.")
+        assertThrows(ConsentStopped::class.java) { give("req-1", 1234) }
+    }
+
+    @Test
+    fun `a stop with the start marker and no count file creates no count file`() {
+        give("req-1", 1234)
+        Files.delete(file)
+
+        ledger().stop()
+
+        assertFalse(Files.exists(file), "The stop made a count file when the start marker was present.")
+        assertThrows(ConsentStopped::class.java) { give("req-2", 1235) }
+    }
+
+    @Test
     fun `a stop whose count mark cannot be written still leaves the stop file first, so each call refuses`() {
         Files.createDirectory(file)
 

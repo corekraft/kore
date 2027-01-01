@@ -29,7 +29,7 @@
             "command": ["/bin/sh", "-ec"],
             "args":
               [
-                "umask 077; cp /seal-host/static-seal.key /seal/static-seal.key; chown 100:1000 /seal/static-seal.key; chmod 0400 /seal/static-seal.key"
+                "umask 077; rm -f /seal/static-seal.key; cp /seal-host/static-seal.key /seal/static-seal.key; chmod 0400 /seal/static-seal.key; chown 100:1000 /seal/static-seal.key"
               ],
             "securityContext":
               {

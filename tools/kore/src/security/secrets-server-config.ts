@@ -1,5 +1,9 @@
 import type { SecretRole } from "./secrets-api.js";
-import { noFirstValueFacts } from "./secrets-first-value-gate.js";
+import {
+  noCurrentKeyId,
+  noDrillRecords,
+  recordedFirstValueFacts,
+} from "./secrets-first-value-records.js";
 import { refusesEveryRestorableBackup } from "./secrets-restorable-backup.js";
 import { SecretsServerFailure } from "./secrets-server-failure.js";
 import type { ServerOptions } from "./secrets-server.js";
@@ -64,6 +68,14 @@ function flagSetting(variables: Variables): () => boolean {
     throw new Error(
       `SECRETS_API_FLAG must be \`on\` or \`off\`, not "${value}". Set the chart value \`flag\`, which sets it, to on or off, then restart the server.`,
     );
+  }
+  if (value === "on") {
+    const environment = variables.SECRETS_API_ENVIRONMENT ?? "";
+    if (environment === "") {
+      throw new Error(
+        "SECRETS_API_FLAG is on, but no environment is named. Set the chart value `environment`, which sets `SECRETS_API_ENVIRONMENT`, to the environment name, then restart the server.",
+      );
+    }
   }
   return () => value === "on";
 }
@@ -225,7 +237,13 @@ export function secretsServerSettings(
       openApiDocument: openApiDocumentOf(deps),
       flagOn: flagSetting(variables),
       madeUpValues: madeUpSetting(variables),
-      firstValue: noFirstValueFacts,
+      environment: variables.SECRETS_API_ENVIRONMENT ?? "",
+      firstValue: recordedFirstValueFacts({
+        records: noDrillRecords,
+        currentKey: noCurrentKeyId,
+        now: () => new Date(deps.now()),
+        log: deps.log,
+      }),
       restorableBackup: refusesEveryRestorableBackup,
       log: deps.log,
       maxBodyBytes,
