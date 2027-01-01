@@ -97,13 +97,13 @@ private fun leavesArgument(arguments: Map<String, String>, toolName: String): Li
     }
 }
 
-private fun idempotencyKey(toolName: String, vararg parts: String): String {
+internal fun idempotencyKey(toolName: String, vararg parts: String): String {
     val canonical = (listOf(toolName) + parts).joinToString("|") { "${it.length}:$it" }
     val hash = MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(Charsets.UTF_8))
     return hash.joinToString("") { "%02x".format(it) }
 }
 
-private fun jsonString(text: String): String = buildString {
+internal fun jsonString(text: String): String = buildString {
     append('"')
     for (ch in text) {
         when (ch) {
