@@ -14,7 +14,8 @@ import zlib
 import claude_input
 
 SENTENCE = (
-    "Read the file {ticket} and do the work that it describes in the folder {source}. Do not push. "
+    "Read the file {ticket} and do the work that it describes in the folder {source}. "
+    "Do not push, make no branch and make no commit. "
     "When the work is complete, create the empty file {marker}."
 )
 GIT_SECONDS = 120
@@ -37,6 +38,7 @@ KINDS = {
     "result": (dict, type(None)),
     "waiting": (bool,),
     "waits": (int,),
+    "closed": (bool,),
 }
 KEPT = tuple(KINDS)
 RECORD = "state.json"
@@ -88,6 +90,7 @@ class Work:
         self.result = None
         self.waiting = False
         self.waits = 0
+        self.closed = False
         self.started = set()
         self.lock = threading.Lock()
         self.last = folder + ".last"
@@ -136,7 +139,7 @@ class Work:
                 ended = os.path.lexists(self.path("done"))
                 if number == self.number:
                     return {"state": "ended" if ended else "working"}
-                if not ended:
+                if not ended and not self.closed:
                     raise Busy("The work of run number %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
             if number in self.started:
                 raise Busy("A later ticket replaced run number %d in the relay. It takes no run number twice: drop this request." % number)
@@ -150,7 +153,7 @@ class Work:
         before = {name: getattr(self, name) for name in KEPT}
         base = self.prepare(ticket, archive)
         self.number, self.base, self.state = number, base, "notStarted"
-        self.result, self.waiting = None, False
+        self.result, self.waiting, self.closed = None, False, False
         self.said = {"state": "notStarted", "error": CUT_OFF}
         if before["number"] not in (None, number):
             self.started = self.started | {before["number"]}
@@ -199,6 +202,14 @@ class Work:
             if waiting != self.waiting:
                 self.keep(waiting=waiting, waits=self.waits + waiting)
             return {"state": "waiting", "wait": self.waits} if waiting else {"state": "working"}
+
+    def close(self, number):
+        with self.lock:
+            self.require_a_record()
+            if number != self.number or self.state != "working":
+                raise Replaced("The relay holds no open run of number %d, so it closes none. Send the number of the run that the work answer names." % number)
+            self.keep(closed=True)
+            return {"state": "closed"}
 
     def see_a_start(self):
         if self.state != "notStarted":
@@ -261,6 +272,8 @@ def read_record(path):
         raise ValueError("%s holds %d bytes, over the limit of %d" % (path, size, RECORD_LIMIT))
     with open(path, encoding="utf-8") as file:
         kept = json.load(file)
+    if isinstance(kept, dict):
+        kept.setdefault("closed", False)
     for name, kinds in KINDS.items():
         if name not in kept:
             raise ValueError("it has no value %r" % name)

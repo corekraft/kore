@@ -1,5 +1,6 @@
 package dev.kore.agentruntime.substrate
 
+import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.CommandResult
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
@@ -154,5 +155,51 @@ class SubstrateStartWaitTest {
         startAndRun(cluster(sandbox::open))
 
         assertEquals(listOf("GET /") + List(2) { "POST /commands" }, sandbox.received)
+    }
+
+    @Test
+    fun `a command after a resume waits until the sandbox takes a connection while the start flag is on`() {
+        val sandbox = LateSandbox(refusals = 0)
+        val cluster = cluster(sandbox::open, waits = true)
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        sandbox.received.clear()
+        sandbox.refusals = 3
+
+        cluster.resume("7")
+
+        assertEquals(CommandResult("out", "", 0), cluster.run("7", "true"))
+        assertEquals(List(4) { "GET /" } + "POST /commands", sandbox.received)
+    }
+
+    @Test
+    fun `with the flag off, a resume sends no wait request and keeps the old answer`() {
+        val sandbox = LateSandbox(refusals = 0)
+        val cluster = cluster(sandbox::open, waits = false)
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        sandbox.received.clear()
+        sandbox.refusals = 1
+
+        cluster.resume("7")
+        assertEquals(emptyList<String>(), sandbox.received)
+        val failed = assertThrows(SubstrateFailed::class.java) { cluster.run("7", "true") }
+
+        assertTrue("atenet-router answered 503" in failed.message.orEmpty(), failed.message)
+        assertEquals(listOf("POST /commands"), sandbox.received)
+    }
+
+    @Test
+    fun `a resume whose sandbox never listens fails at the limit and sends no command`() {
+        val sandbox = LateSandbox(refusals = 0)
+        val cluster = cluster(sandbox::open, settings.copy(startWaitSeconds = 1))
+        cluster.create(spec, "session-1", Instant.parse("2026-12-22T22:00:00Z"))
+        sandbox.received.clear()
+        sandbox.refusals = Int.MAX_VALUE
+
+        val failed = assertThrows(ActorNotListening::class.java) { cluster.resume("7") }
+
+        val message = failed.message.orEmpty()
+        assertTrue("did not take a connection after its resume" in message, message)
+        assertTrue(failed.retry && !failed.mayHaveRun, message)
+        assertTrue(sandbox.received.size > 1 && sandbox.received.all { it == "GET /" }, sandbox.received.toString())
     }
 }

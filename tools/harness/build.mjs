@@ -44,6 +44,13 @@ const hostUpdate =
       ? resolve(here, "../../skills/bin/host-update.mjs")
       : undefined;
 
+const runnerToken =
+  process.argv[5] !== undefined
+    ? resolve(process.argv[5])
+    : process.argv[2] === undefined
+      ? resolve(here, "../../skills/bin/runner-token.mjs")
+      : undefined;
+
 async function bundleTo(entry, destination, define) {
   const temp = `${destination}.${process.pid}.tmp`;
   try {
@@ -53,6 +60,9 @@ async function bundleTo(entry, destination, define) {
       platform: "node",
       format: "esm",
       target: "node26",
+      banner: {
+        js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);',
+      },
       define,
       legalComments: "none",
       outfile: temp,
@@ -82,4 +92,7 @@ if (hostUpdate !== undefined) {
   await bundleTo(resolve(here, "src/host-update/shadow-entry.ts"), hostUpdate, {
     __HOST_UPDATE_COMMIT__: JSON.stringify(commit),
   });
+}
+if (runnerToken !== undefined) {
+  await bundleTo(resolve(here, "src/runner-token/entry.ts"), runnerToken, {});
 }

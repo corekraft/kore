@@ -44,11 +44,14 @@ export {
   fetchNewestMainChartLock,
 } from "./chart-lock-fetch.js";
 export type { MainChartLock, NewestMainChartLock } from "./chart-lock-fetch.js";
+export { fetchLocalStartLocks } from "./local-start-locks.js";
 export {
   shadowDigestPullRequest,
   writeDigestPullRequestFile,
 } from "./digest-pull-request.js";
 export { platformUp } from "./up.js";
+export { sandboxEgressHelmArgs } from "./sandbox-egress-values.js";
+export { sandboxGrantsHelmArgs } from "./sandbox-grants-values.js";
 export { checkVersionFence } from "./version-fence-up.js";
 export { readRunVersion } from "./version-fence-run.js";
 export { writeVersionRecord } from "./version-fence-write.js";
@@ -76,6 +79,7 @@ export {
   helmUpgradeArgs,
   withAbsoluteChart,
 } from "./helm.js";
+export { helmValuesInput } from "./helm-values-input.js";
 export { capacityWarningPercent } from "./capacity-status.js";
 export { routeHostErrors } from "./route-hosts.js";
 export type { GatewayRef } from "./route-hosts.js";

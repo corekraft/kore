@@ -10,11 +10,15 @@ import dev.kore.agentruntime.api.PlatformTokenCallers
 import dev.kore.agentruntime.cluster.KubernetesApi
 import dev.kore.agentruntime.cluster.KubernetesSandboxCluster
 import dev.kore.agentruntime.cluster.RestKubernetesApi
+import dev.kore.agentruntime.consent.Consent
+import dev.kore.agentruntime.consent.ConsentLedger
+import dev.kore.agentruntime.consent.ConsentWork
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.CLUSTER_SUBJECT
 import dev.kore.agentruntime.flags.FlagManifest
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
+import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
@@ -37,7 +41,11 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.undercurrent.ReportLog
+import dev.kore.agentruntime.undercurrent.SandboxReports
+import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.EgressPolicy
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
@@ -46,12 +54,14 @@ import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
 import dev.kore.agentruntime.work.GitHubTicketSources
 import dev.kore.agentruntime.work.StoredTicketWork
+import dev.kore.agentruntime.work.TicketSources
 import dev.kore.agentruntime.work.TicketWork
 import jakarta.servlet.http.HttpServletRequest
 import java.io.File
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.Executors
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
@@ -142,9 +152,8 @@ class AgentRuntimeConfiguration {
             "The flag $SUBSTRATE is on and $outside. A sign-in must not live longer than the decision records allow."
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
-        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate) {
-            flags.isOn(START_WAITS, CLUSTER_SUBJECT)
-        }
+        val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
+        val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
         return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
@@ -186,6 +195,7 @@ class AgentRuntimeConfiguration {
         flags: FlagSource,
         person: PersonValues,
         credentialFilter: ObjectProvider<CredentialFilter>,
+        reports: SandboxReports,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -201,30 +211,72 @@ class AgentRuntimeConfiguration {
         flags = flags,
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
+        reports = reports,
+        grants = { EgressPolicy.grantNames() },
     )
 
     @Bean
-    fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
-        ExpirySweeper(service, settings, clock)
+    fun sandboxReports(flags: FlagSource, clock: Clock, settings: AgentRuntimeSettings): SandboxReports {
+        val logger = LoggerFactory.getLogger("dev.kore.agentruntime.undercurrent")
+        return SandboxReports(
+            port = UndercurrentReportPort(settings.undercurrent.base, settings.undercurrent.tokenFile),
+            flags = flags,
+            clock = clock,
+            runs = Executors.newSingleThreadExecutor { Thread.ofVirtual().name("sandbox-reports").unstarted(it) },
+            log =
+                object : ReportLog {
+                    override fun warn(message: String) = logger.warn(message)
+
+                    override fun error(message: String, cause: Throwable) = logger.error(message, cause)
+                },
+        )
+    }
+
+    @Bean
+    fun expirySweeper(
+        service: SandboxService,
+        settings: AgentRuntimeSettings,
+        clock: Clock,
+        reports: SandboxReports,
+        ticketWork: ObjectProvider<TicketWork>,
+    ): ExpirySweeper = ExpirySweeper(service, settings, clock, reports, ticketWork.getIfAvailable())
+
+    @Bean
+    fun ticketSources(person: PersonValues): TicketSources {
+        val hosts = GitHubHosts.PUBLIC
+        return GitHubTicketSources(
+            HttpGitHubTransport(hosts.api, hosts),
+            HttpGitHubTransport(hosts.source, hosts),
+            person.ownerLogin,
+        )
+    }
 
     @Bean
     fun ticketWork(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
-        person: PersonValues,
+        sources: TicketSources,
     ): TicketWork? {
         val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
-        val hosts = GitHubHosts.PUBLIC
-        val sources =
-            GitHubTicketSources(
-                HttpGitHubTransport(hosts.api, hosts),
-                HttpGitHubTransport(hosts.source, hosts),
-                person.ownerLogin,
-            )
         val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
         return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
             log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
         }
+    }
+
+    @Bean
+    fun consentWork(settings: AgentRuntimeSettings, clock: Clock, person: PersonValues): ConsentWork? {
+        val consent = Consent.read(settings.consentFile) ?: return null
+        check(consent.person == person.subject) {
+            "The consent ${consent.number} names a person other than the person of agent-runtime.person. " +
+                "Name the person of agent-runtime.person in the consent, so that only that person can stop it."
+        }
+        check(settings.substrate.records.isNotBlank()) {
+            "agent-runtime.consent-file names a consent, and agent-runtime.substrate.records is not set. " +
+                "Set it to a directory on a volume that stays when the service stops, so the service keeps the count of the consent."
+        }
+        val ledger = ConsentLedger(Path.of(settings.substrate.records, "consent"), consent, clock)
+        return ConsentWork(consent, ledger)
     }
 
     @Bean
@@ -248,7 +300,8 @@ class AgentRuntimeConfiguration {
             "Set both agent-runtime.caller-tokens.issuer, the URL of the realm platform, and jwk-set-uri, or neither."
         }
         val admit = { id: String -> if (!flags.isOn(CALLER_TOKENS, id)) throw CallerUnknown(CALLERS_OFF) }
-        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person) { admit(person.clientId) }
+        val keySetLimits = flags.isOn(KEY_SET_TIME_LIMIT, CLUSTER_SUBJECT)
+        val tokens = PlatformTokenCallers.of(issuer, jwkSetUri, person, keySetLimits) { admit(person.clientId) }
         return object : CallerResolver {
             override fun resolve(request: HttpServletRequest) = tokens.resolve(request).also { admit(it.id) }
 

@@ -2,6 +2,7 @@ import {
   alertEmailHelmArgs,
   alertForwardingHelmArgs,
   applicationImageArgs,
+  backupAlertDataSourceHelmArgs,
   dashboardSidecarHelmArgs,
   featureEnabled,
   keycloakOperatorProbeHelmArgs,
@@ -20,6 +21,7 @@ import { goldenPathArgs } from "./golden-path-args.js";
 import { appliesTo } from "./golden-path-delivery-app-migrations.js";
 import { platformChartArgs } from "./platform-chart-args.js";
 import { sandboxEgressHelmArgs } from "./sandbox-egress-values.js";
+import { sandboxGrantsHelmArgs } from "./sandbox-grants-values.js";
 
 const appEnvRecordFilterFlag = "app-env-record-filter";
 const observabilityRecordFilterFlag = "observability-record-filter";
@@ -37,7 +39,9 @@ export function trailingArgs(
     ...backupFactsHelmArgs(repository, component),
     ...canaryProberHelmArgs(repository, component),
     ...sandboxEgressHelmArgs(repository, component.name),
+    ...sandboxGrantsHelmArgs(repository, component.name),
     ...dashboardSidecarHelmArgs(repository.environment, component.name),
+    ...backupAlertDataSourceHelmArgs(repository.environment, component.name),
     ...prometheusPortalHelmArgs(repository.environment, component.name),
     ...keycloakOperatorProbeHelmArgs(repository.environment, component.name),
   ];
@@ -68,12 +72,24 @@ function alertAndServiceArgs(
   ];
 }
 
+const heldServiceFlags = new Map([
+  ["undercurrent", "undercurrent-delivery"],
+  ["flag-service", "flag-service"],
+  ["lanes", "lanes-delivery"],
+]);
+
+function isDelivered(
+  environment: Repository["environment"],
+  name: string,
+): boolean {
+  const flag = heldServiceFlags.get(name);
+  return flag === undefined || environment.features?.[flag] === true;
+}
+
 function deliveredServiceRecords(repository: Repository): ServiceRecord[] {
-  const records = repository.serviceRecords ?? [];
-  const delivered =
-    repository.environment.features?.["undercurrent-delivery"] === true
-      ? [...records]
-      : records.filter(({ name }) => name !== "undercurrent");
+  const delivered = (repository.serviceRecords ?? []).filter(({ name }) =>
+    isDelivered(repository.environment, name),
+  );
   const recordFilterOn =
     featureEnabled(repository.environment, appEnvRecordFilterFlag) &&
     featureEnabled(repository.environment, observabilityRecordFilterFlag);

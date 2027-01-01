@@ -5,6 +5,7 @@ export {
   removeAppImageLock,
   writeAppImageService,
 } from "./app-image-lock.js";
+export { appImageComponentNames } from "./app-image-lock.js";
 export type {
   AppImageComponent,
   AppImageLock,
@@ -63,6 +64,7 @@ export { withRegistryClient } from "./registry-client.js";
 export { copyAndVerifyCandidate } from "./registry-copy.js";
 export { verifyAppImageService } from "./app-image-verify.js";
 export { readServiceSourceRepository } from "./service-source-repository.js";
+export { componentRefusal } from "./app-image-components.js";
 export { lockAppImage } from "./app-image-locking.js";
 export type { AppImageLockRequest } from "./app-image-locking.js";
 export { verifyRelease } from "./release-verify.js";

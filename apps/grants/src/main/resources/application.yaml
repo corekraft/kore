@@ -1,6 +1,19 @@
 grants:
+  caller-check:
+    enabled: false
   worker-identity:
     enabled: false
+
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db
 
 spring:
   datasource:

@@ -252,6 +252,7 @@ export function scenario(s: Scenario = {}) {
     responses,
     files: { [INVENTORY]: inventoryWith(), ...s.files },
   });
+  h.files.set("/repo/.git/HEAD", "ref: refs/heads/main\n");
   h.deps.bundleUrl = BUNDLE;
   return h;
 }

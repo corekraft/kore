@@ -6,9 +6,14 @@ object SchemaCheck {
     fun check(
         json: JsonNode,
         runAddresses: Boolean = true,
+        placesOnly: Boolean = false,
         mandateValues: Boolean = true,
     ): List<String> =
-        Layout(if (runAddresses) factoryRunAddressFields else emptyList(), mandateValues)
+        Layout(
+                if (runAddresses) factoryRunAddressFields else emptyList(),
+                placesOnly,
+                mandateValues,
+            )
             .apply { snapshot(json) }
             .errors
 }
@@ -47,6 +52,10 @@ private val snapshotLaneFields =
         "asOf",
         "silent",
     )
+private val laneSubjectFields =
+    listOf("schemaVersion", "kind", "product", "observedAt", "stations", "requests")
+private val laneSubjectOptionalFields =
+    listOf("fieldsReadAt", "currentWork", "blockers", "asks", "pullRequests")
 private val laneBlockerFields = listOf("text", "sinceHours")
 private val laneAskFields = listOf("text", "to")
 private val lanePullFields = listOf("title", "url", "checks", "waitingOn")
@@ -111,6 +120,7 @@ private val writerOutcomes = setOf("none", "merged", "sent-back", "failed")
 private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
 private val mainStates = setOf("green", "red", "unknown")
 private val environmentStates = setOf("up", "down", "unknown")
+private val laneAgentStates = setOf("working", "waiting", "blocked", "silent", "done", "failed")
 
 private fun Layout.lane(
     node: JsonNode,
@@ -138,6 +148,69 @@ private fun Layout.lane(
     each(node.get("bench"), "$path.bench") { item, itemPath ->
         fields(item, itemPath, laneBenchFields)
     }
+}
+
+private fun Layout.product(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, productFields)) return
+    node
+        .get("lane")
+        ?.takeUnless { it.isNull }
+        ?.let { lane ->
+            if (
+                fields(
+                    lane,
+                    "$path.lane",
+                    laneFields,
+                    optional = listOf("domains", "unassigned"),
+                )
+            ) {
+                lane.get("domains")?.let {
+                    each(it, "$path.lane.domains") { item, itemPath ->
+                        laneDomain(item, itemPath)
+                    }
+                }
+                lane.get("unassigned")?.let {
+                    laneUnassigned(it, "$path.lane.unassigned")
+                }
+            }
+        }
+}
+
+private fun Layout.laneDomain(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("domain", "spendTodayUsd", "capabilities"))) return
+    each(node.get("capabilities"), "$path.capabilities") { item, itemPath ->
+        laneCapability(item, itemPath)
+    }
+}
+
+private fun Layout.laneCapability(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("id", "spendTodayUsd", "agents"))) return
+    each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
+}
+
+private fun Layout.laneUnassigned(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("spendTodayUsd", "agents"))) return
+    each(node.get("agents"), "$path.agents") { item, itemPath -> laneAgent(item, itemPath) }
+}
+
+private fun Layout.laneAgent(
+    node: JsonNode,
+    path: String,
+) {
+    if (!fields(node, path, listOf("name", "state"))) return
+    word(node.get("state"), "$path.state", laneAgentStates)
 }
 
 private fun Layout.factory(
@@ -181,8 +254,21 @@ private fun Layout.factoryTotals(
     }
 }
 
+private fun leftOutRefusal(
+    json: JsonNode,
+    name: String,
+    errors: MutableList<String>,
+) {
+    json.get(name)?.let {
+        if (!(it.isInt && it.intValue() >= 1)) {
+            errors += "snapshot.$name is $it. It must be a whole number of 1 or more."
+        }
+    }
+}
+
 private class Layout(
     val runAddressFields: List<String>,
+    private val placesOnly: Boolean,
     val mandateValues: Boolean,
 ) {
     val errors = mutableListOf<String>()
@@ -193,7 +279,16 @@ private class Layout(
                 json,
                 "snapshot",
                 topLevelFields,
-                optional = listOf("mandates", "products", "lanes", "lanesLeftOut", "factory"),
+                optional =
+                    listOf(
+                        "mandates",
+                        "products",
+                        "lanes",
+                        "lanesLeftOut",
+                        "factory",
+                        "laneSubjects",
+                        "laneSubjectsLeftOut",
+                    ),
             )
         ) {
             return
@@ -205,23 +300,23 @@ private class Layout(
         }
         each(json.get("services"), "snapshot.services") { node, path -> service(node, path) }
         each(json.get("lanes"), "snapshot.lanes") { node, path -> lane(node, path) }
-        json.get("factory")?.let { factory(it, "snapshot.factory") }
-        json.get("lanesLeftOut")?.let {
-            if (!(it.isInt && it.intValue() >= 1)) {
-                errors += "snapshot.lanesLeftOut is $it. It must be a whole number of 1 or more."
-            }
+        leftOutRefusal(json, "laneSubjectsLeftOut", errors)
+        each(json.get("laneSubjects"), "snapshot.laneSubjects") { node, path ->
+            fields(node, path, laneSubjectFields, optional = laneSubjectOptionalFields)
         }
+        json.get("factory")?.let { factory(it, "snapshot.factory") }
+        leftOutRefusal(json, "lanesLeftOut", errors)
         val mandatesFrom = errors.size
         Mandates(this, mandateValues).section(json.get("mandates"))
         if (mandateValues) markFieldInvalid(errors, mandatesFrom)
-        each(json.get("products"), "snapshot.products") { node, path ->
-            if (fields(node, path, productFields)) {
-                node
-                    .get("lane")
-                    ?.takeUnless { it.isNull }
-                    ?.let { fields(it, "$path.lane", laneFields) }
-            }
-        }
+        each(json.get("products"), "snapshot.products") { node, path -> product(node, path) }
+    }
+
+    private fun markFieldInvalid(
+        errors: MutableList<String>,
+        from: Int,
+    ) {
+        for (index in from until errors.size) errors[index] = "$FIELD_INVALID: ${errors[index]}"
     }
 
     private fun service(
@@ -286,19 +381,25 @@ private class Layout(
                 errors += "$path is missing the required field `$it`."
             }
         val names = known + optional
-        node
-            .properties()
-            .map { it.key }
-            .filterNot { it in names }
-            .forEach {
+        val unknown = node.properties().map { it.key }.filterNot { it in names }
+        val allowed = "The layout allows: ${names.joinToString()}."
+        if (placesOnly) {
+            if (unknown.isNotEmpty()) {
+                errors +=
+                    "$path has an unknown field. Remove each field that the layout does not name. " +
+                        allowed
+            }
+        } else {
+            unknown.forEach {
                 val what =
                     if (showNames) {
                         "an unknown field `$it`"
                     } else {
                         "an unknown field whose name is not shown"
                     }
-                errors += "$path has $what. The layout allows: ${names.joinToString()}."
+                errors += "$path has $what. $allowed"
             }
+        }
         return true
     }
 
@@ -325,7 +426,10 @@ private class Layout(
             errors += "$path must be an object keyed by environment."
             return
         }
-        node.properties().forEach { (env, value) -> check(value, "$path.$env") }
+        node.properties().forEachIndexed { index, (env, value) ->
+            val shown = if (!placesOnly || TextRules.isSlug(env)) env else "<key ${index + 1}>"
+            check(value, "$path.$shown")
+        }
     }
 
     fun word(
@@ -455,10 +559,3 @@ private class Mandates(
 
 private fun isWholeNumber(node: JsonNode): Boolean =
     isInteger(node) && node.decimalValue().signum() >= 0
-
-private fun markFieldInvalid(
-    errors: MutableList<String>,
-    from: Int,
-) {
-    for (index in from until errors.size) errors[index] = "$FIELD_INVALID: ${errors[index]}"
-}

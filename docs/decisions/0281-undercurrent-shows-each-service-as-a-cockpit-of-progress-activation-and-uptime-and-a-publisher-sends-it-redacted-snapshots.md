@@ -10,7 +10,7 @@ last-verified: 2026-12-16
 
 Amended by: [A cockpit subject has one opaque key that the BFF mints once, and its records are append-only](0282-a-cockpit-subject-has-one-opaque-key-that-the-bff-mints-once-and-its-records-are-append-only.md). It replaces the change kind list and settles the points on keys, aliases, records and schema versions that this decision left open. The rest of this decision stays in force.
 
-Refined by: [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md)
+Refined by: [The harness cockpit check is stricter than the ingest check, and one title or link does not stop a post](0401-the-harness-cockpit-check-is-stricter-than-the-ingest-check-and-one-title-or-link-does-not-stop-a-post.md), [Undercurrent adds a card for each platform service at the deployed commit, and one repository variable names that commit](0449-undercurrent-adds-a-card-for-each-platform-service-at-the-deployed-commit-and-one-repository-variable-names-that-commit.md), [The cockpit publisher takes the state of each plan ticket from GitHub, not from a box that a person ticks](../domains/undercurrent/decisions/0486-the-cockpit-publisher-takes-the-state-of-each-plan-ticket-from-github-not-from-a-box-that-a-person-ticks.md)
 
 ## Context
 
@@ -75,6 +75,8 @@ First, Undercurrent dogfoods itself. It is the way to make sense of a big plan t
 - **Scope of the records.** The records are Undercurrent's own. This decision changes no evidence that the judge or the harness accepts for a pull request.
 - **Limit.** When Undercurrent is down, it cannot show that it is down. A daily check from a hosted runner probes the public address and writes one line. So the uptime proof of the cockpit stays readable outside the app.
 - **Prod uptime.** `platform-argocd-delivery` is on in the nonprod and prod overlays. The release `kore-canary-prober` is not yet an Argo CD owned release, so today `kore platform up` installs it. A ticket hands it to Argo CD. After a live run, the flag turns on in prod with no `platform up`. If the handover fails, a fallback ticket needs `platform up`, which the hold blocks.
+
+Refined 2026-12-24 ([feat(undercurrent): set backup on the Undercurrent database record and show the proof as unbacked](https://github.com/corekraft/kore/issues/5798)): the database claim of Undercurrent now declares `backup: true`. This replaces only the "backup: false" part of the bullet "Backup before sole proof" above. The reason of that bullet still holds: the database holds records that git cannot rebuild. Each proof still shows unbacked until a restore drill passes.
 
 ## Consequences
 

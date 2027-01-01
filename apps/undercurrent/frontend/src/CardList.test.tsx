@@ -95,9 +95,32 @@ test('the list shows one product card for each product, and no service card, whi
   expect(container.querySelectorAll('[data-service]')).toHaveLength(0);
 });
 
+test('the list shows no lane line while the product cards are off, and one for each product while they are on', () => {
+  const off = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} />).container;
+  expect(off.querySelector('p.lane-line')).toBeNull();
+  cleanup();
+  const on = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} productCards />).container;
+  expect(on.querySelectorAll('p.lane-line')).toHaveLength(2);
+});
+
 test('the list shows the service cards while the product cards are on and the products list is empty', () => {
   const { container } = render(<CardList snapshot={{ ...PRODUCTS, products: [] }} source="file" now={NOW} productCards />);
   expect(container.querySelectorAll('[data-service]')).toHaveLength(4);
+});
+
+test('the product cards show the services of their domains while the product cards are on', () => {
+  const { container } = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} productCards />);
+  const cards = [...container.querySelectorAll('article.product-card')];
+  const itemsOf = (index: number) => [...(cards[index]?.querySelectorAll('ul.product-services > li') ?? [])];
+  expect(itemsOf(0).map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api not-measured']);
+  expect(itemsOf(0).map((item) => item.getAttribute('data-grey'))).toStrictEqual(['false', 'true']);
+  expect(itemsOf(1).map((item) => item.textContent)).toStrictEqual(['flag-service down']);
+  expect(cards.map((card) => card.textContent).join(' ')).not.toContain('delivery-probe');
+});
+
+test('the list shows no product service list while the product cards are off', () => {
+  const { container } = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} />);
+  expect(container.querySelectorAll('ul.product-services')).toHaveLength(0);
 });
 
 test('the list shows the page age once, from generatedAt, in the page header, with the exact time kept for hover', () => {
@@ -218,4 +241,32 @@ test('the list renders the undercurrent card and its current step from the real 
   expect(card).not.toBeNull();
   expect(card?.querySelector('[aria-current="step"]')?.textContent).toContain('Research and decisions');
   expect(container.querySelector('.summary-now-text')?.textContent).toBe('Now: Research and decisions');
+});
+
+const PLATFORM_COMMIT_CARD: Service = {
+  name: 'Platform as declared at commit d4e9e2cc, read 12-16 12:05Z',
+  platform: true,
+  ideas: [],
+  features: [],
+  uptime: {},
+};
+
+test('the list shows a platform card that no plan names, with its commit line, from a served answer', () => {
+  const served: Snapshot = {
+    ...ANSWER_PLAN_UNDERCURRENT,
+    services: [...ANSWER_PLAN_UNDERCURRENT.services, PLATFORM_COMMIT_CARD],
+  };
+
+  const container = renderList(served);
+
+  expect(container.querySelector(`[data-service="${PLATFORM_COMMIT_CARD.name}"]`)).not.toBeNull();
+  expect(container.textContent).toContain(PLATFORM_COMMIT_CARD.name);
+});
+
+test('the list shows one line for the cards that the snapshot left out, and none when it left out no card', () => {
+  const left = renderList({ ...ALL_WELL, cardsLeftOut: 3 });
+  expect(left.querySelector('.card-missing')?.textContent).toBe('3 services not shown');
+  cleanup();
+  const none = renderList(ALL_WELL);
+  expect(none.querySelector('.card-missing')).toBeNull();
 });

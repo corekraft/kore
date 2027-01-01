@@ -2,6 +2,21 @@
   "service": "agent-runtime",
   "flags": [
     {
+      "name": "agent-runtime.grants",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one marked agent sandbox with the grant made-up-payments; a command in it calls the test receiver and prints only its answer, which says match, other or absent; the answer is match, and no output, log or run record holds the value of the grant",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.sandbox-api",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -59,6 +74,21 @@
       }
     },
     {
+      "name": "agent-runtime.unknown-flags-warn",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod: the service starts with a flag file that names one unknown flag, logs one warning, and the way back to the image before works with the same flag file",
+          "first the image that declares this flag runs on kore-nonprod, then the flag file names it"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.start-waits",
       "default": false,
       "owner": "agent-runtime-lead",
@@ -66,7 +96,10 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-local starts an agent sandbox that takes its first command after the start answers"],
+        "criteria": [
+          "a live run on kore-local starts an agent sandbox that takes its first command after the start answers",
+          "a live run on kore-local resumes a suspended agent sandbox that takes its first command after the resume answers"
+        ],
         "soakHours": 24
       }
     },
@@ -82,6 +115,127 @@
           "a live run on kore-nonprod sends one ticket to a held marked agent sandbox through the API, and the answer reads working",
           "a live run on kore-nonprod sends one work call from the service to api.github.com and reads its answer",
           "a live run on kore-local makes a real call of the service to a host outside the list, and the call fails"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.ticket-work-paths",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod sends one ticket whose section Files names one file, and the change of that file reads checked",
+          "a live run on kore-nonprod sends one ticket whose section Files names a guard, and the answer refuses it with WORK_FILES",
+          "a live run on kore-nonprod changes a file that the section Files does not name, and the answer refuses the result and names the path"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.ticket-work-repeat",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod gives a further ticket to a held marked agent sandbox after the owner took the checked result of the ticket before, and both answers read checked",
+          "a live run on kore-nonprod refuses a further ticket while the checked result of the ticket before is not taken yet"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.ticket-work-lanes",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod has the client named by a consent give one ticket to the sandbox that the consent names, and the answer reads working",
+          "a live run on kore-nonprod refuses the 26th give of a consent, whichever client calls",
+          "a live run on kore-nonprod refuses each call of the client after the stop call of the person of the consent",
+          "the later step 'the check of who set the queue label' is in the code, with a test",
+          "the later step 'end not after the sign-in end' is in the code, with a test"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.key-set-time-limit",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod with the key server of the realm held back for 4 seconds answers 503 KEY_SET_TIMEOUT within 10 seconds, and the call may be sent again"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.sandbox-reports",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local starts one agent sandbox and a registration report of its state shows in Undercurrent within 5 minutes, and the end of the sandbox shows in the same time"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.start-with-work",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod starts one agent sandbox with a ticket, a brief and a state, and a command in it reads all three files"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.transcript-volume",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-02-26",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local starts an agent sandbox with no mark, the sandbox answers a command, and the operator client reads its transcript",
+          "a live run on kore-nonprod starts an agent sandbox with no mark, the sandbox answers a command, and the operator client reads its transcript"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "agent-runtime.transcript-deletion",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-02-26",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-local ends an agent sandbox with no mark, and its transcript and its confirmation are still there 13 days after the end",
+          "a live run on kore-local deletes the transcript and its confirmation of an agent sandbox with no mark 14 days after its end, and deletes no transcript of an agent sandbox that still runs"
         ],
         "soakHours": 24
       }

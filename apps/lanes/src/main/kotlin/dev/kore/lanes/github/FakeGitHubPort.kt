@@ -8,6 +8,9 @@ class FakeGitHubPort : GitHubPort {
     private val held = mutableMapOf<Int, Held>()
     private val heldPullRequests = mutableListOf<HeldPullRequest>()
     private val recorded = mutableListOf<GitHubCall>()
+    private var refuseOpenPullRequests = false
+    private var refuseIssueCode: String? = null
+    private var refuseOpenLeavesCode: String? = null
 
     val calls: List<GitHubCall>
         get() = recorded.toList()
@@ -29,8 +32,32 @@ class FakeGitHubPort : GitHubPort {
         heldPullRequests += HeldPullRequest(number, title, linkedIssues)
     }
 
-    override fun openPullRequests(): GitHubResult<List<PullRequestView>> =
-        GitHubResult.Done(
+    fun refuseOpenPullRequests() {
+        refuseOpenPullRequests = true
+    }
+
+    fun refuseIssue(code: String) {
+        refuseIssueCode = code
+    }
+
+    fun refuseOpenLeaves(code: String) {
+        refuseOpenLeavesCode = code
+    }
+
+    fun reset() {
+        held.clear()
+        refuseIssueCode = null
+        refuseOpenLeavesCode = null
+    }
+
+    override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
+        if (refuseOpenPullRequests) {
+            return GitHubResult.Refused(
+                code = "pull-requests-refused",
+                message = "The test called refuseOpenPullRequests. Remove that call to read the pull requests.",
+            )
+        }
+        return GitHubResult.Done(
             heldPullRequests.map { pullRequest ->
                 PullRequestView(
                     number = pullRequest.number,
@@ -40,12 +67,25 @@ class FakeGitHubPort : GitHubPort {
                 )
             },
         )
+    }
 
     private fun linkedIssue(number: Int): LinkedIssue? =
         held[number]?.let { LinkedIssue(number, it.title, "https://github.com/corekraft/kore/issues/$number", it.view.labels) }
 
-    override fun issue(number: Int): GitHubResult<IssueView> =
-        held[number]?.let { GitHubResult.Done(it.view) } ?: notHeld(number)
+    override fun issue(number: Int): GitHubResult<IssueView> {
+        refuseIssueCode?.let { code ->
+            return GitHubResult.Refused(
+                code = code,
+                message = "The test called refuseIssue($code). Remove that call to read the issue.",
+            )
+        }
+        return held[number]?.let { entry ->
+            val filteredBlockers = entry.view.openBlockers.filter { blocker ->
+                held[blocker]?.view?.state != IssueState.CLOSED
+            }
+            GitHubResult.Done(entry.view.copy(openBlockers = filteredBlockers))
+        } ?: notHeld(number)
+    }
 
     override fun parent(number: Int): GitHubResult<Int?> =
         held[number]?.let { GitHubResult.Done(it.parent) } ?: notHeld(number)
@@ -68,6 +108,23 @@ class FakeGitHubPort : GitHubPort {
     override fun closePullRequest(number: Int): GitHubResult<Unit> =
         write(number) { recorded += GitHubCall.ClosePullRequest(number) }
 
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
+        refuseOpenLeavesCode?.let { code ->
+            return GitHubResult.Refused(
+                code = code,
+                message = "The test called refuseOpenLeaves($code). Remove that call to read the open leaves.",
+            )
+        }
+        val productLabel = "product-$productSlug"
+        val leaves = held.values
+            .filter { it.view.state == IssueState.OPEN }
+            .filter { productLabel in it.view.labels }
+            .filter { it.view.subIssueCount == 0 }
+            .map { OpenLeaf(it.view.number, it.view.labels) }
+            .sortedBy { it.number }
+        return GitHubResult.Done(leaves)
+    }
+
     private inline fun write(number: Int, change: (Held) -> Unit): GitHubResult<Unit> {
         val entry = held[number] ?: return notHeld(number)
         change(entry)
@@ -78,6 +135,7 @@ class FakeGitHubPort : GitHubPort {
         GitHubResult.Refused(
             code = "issue-not-found",
             message = "Issue $number is not held by the fake. Call hold($number) in the test before this call.",
+            leaf = number,
         )
 }
 

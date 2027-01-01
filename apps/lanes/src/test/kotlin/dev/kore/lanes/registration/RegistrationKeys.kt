@@ -53,11 +53,13 @@ class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseabl
         return token.serialize()
     }
 
+    fun subjectEntry(): String = "$SUBJECT=${RegistrationFixture.product()}"
+
     fun settingsForOperator(): String =
         "Set these variables in Undercurrent for the registration token:\n" +
             "  UNDERCURRENT_REGISTRATION_ISSUER=$issuer\n" +
             "  UNDERCURRENT_REGISTRATION_JWKS=$keySetAddress\n" +
-            "  UNDERCURRENT_REGISTRATION_SUBJECTS=$SUBJECT\n" +
+            "  UNDERCURRENT_REGISTRATION_SUBJECTS=${subjectEntry()}\n" +
             "  The subject is the sub of the token.\n" +
             "  audience: $AUDIENCE\n" +
             "The key set is served only while this run lasts, and its key changes on every run."
@@ -86,6 +88,9 @@ class RegistrationKeys(host: String = "127.0.0.1", port: Int = 0) : AutoCloseabl
 
         private fun listenFailure(host: String, port: Int, failure: Exception): String =
             "The registration key set cannot listen on $host port $port. The cause: ${failure.message}. " +
-                "Pass a free port and a local host, or omit them for loopback and a free port."
+                "Pass a free port and a local host, or omit them for loopback and a free port. " +
+                "${RegistrationTarget.KEY_SET_HOST_VARIABLE} is \"$host\" and ${RegistrationTarget.KEY_SET_PORT_VARIABLE} is \"$port\". " +
+                "Set ${RegistrationTarget.KEY_SET_HOST_VARIABLE} to an address this machine has, such as 127.0.0.1, or unset it. " +
+                "Set ${RegistrationTarget.KEY_SET_PORT_VARIABLE} to a free port, or unset it for a port that the system chooses."
     }
 }

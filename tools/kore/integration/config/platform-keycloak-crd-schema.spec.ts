@@ -18,6 +18,10 @@ const fixturePath =
 const pinPath = "infra/environments/common/values/keycloak-provider.yaml";
 const clientGroup = "openidclient.keycloak.m.crossplane.io";
 const orphanPolicies = ["Observe", "Create", "Update", "LateInitialize"];
+const testClientNames = [
+  "made-up-secrets-api-client",
+  "made-up-secrets-api-client-2",
+];
 
 interface Schema {
   enum?: unknown[];
@@ -62,10 +66,40 @@ const agentClients = {
       credential: "client-secret",
       displayName: "Reports agent",
     },
+    {
+      name: "agent-lanes-undercurrent",
+      clientId: "spiffe://kore.test/ns/lanes--nonprod/sa/undercurrent",
+      credential: "client-secret",
+      displayName: "Undercurrent lanes",
+      audience: "lanes",
+      suborg: "factory",
+      product: "undercurrent",
+      scopes: ["read", "write-lane-record"],
+    },
   ],
 };
 
 const everyClientOn = [
+  "--set",
+  "features.lanes-token-scopes=true",
+  "--set",
+  "features.lanes-service-client=true",
+  "--set-string",
+  "lanesServiceClient.clientId=spiffe://cluster.local/ns/lanes--local/sa/lanes",
+  "--set-string",
+  "lanesServiceClient.issuer=https://kubernetes.default.svc.cluster.local",
+  "--set-string",
+  "lanesServiceClient.suborg=factory",
+  "--set",
+  "features.agent-runtime-service-client=true",
+  "--set-string",
+  "agentRuntimeServiceClient.clientId=spiffe://cluster.local/ns/agent-runtime--nonprod/sa/agent-runtime",
+  "--set-string",
+  "agentRuntimeServiceClient.suborg=acme",
+  "--set",
+  "features.credential-provider-service-client=true",
+  "--set-string",
+  "credentialProviderServiceClient.clientId=spiffe://cluster.local/ns/kore-credential-provider/sa/credential-provider",
   "--set",
   "cliClient.enabled=true",
   "--set",
@@ -78,6 +112,10 @@ const everyClientOn = [
   `agentRuntimeOperatorClient.clientId=${localId}`,
   "--set",
   "features.agent-runtime-owner-client=true",
+  "--set",
+  "secretsApiTestClient.enabled=true",
+  "--set-string",
+  "secretsApiTestClient.secretStore=test-clients-store",
 ];
 
 async function render(): Promise<ManagedObject[]> {
@@ -214,13 +252,29 @@ test("each provider object of the render with every client on has no unknown fie
   );
   assert.equal(
     objects.length,
-    19,
-    "the render holds 19 provider objects: 18 managed objects and the ClusterProviderConfig",
+    45,
+    "the render holds 45 provider objects: 44 managed objects and the ClusterProviderConfig",
   );
   assert.deepEqual(
     objects.flatMap((object) => objectProblems(object, fixture)),
     [],
   );
+});
+
+test("the render with every client on holds each test client and its audience mapper, so the checks of this file cover them", async () => {
+  const names = (await renderEveryClient())
+    .filter(
+      (object) =>
+        object.kind === "Client" || object.kind === "AudienceProtocolMapper",
+    )
+    .map((object) => object.metadata.name);
+  for (const name of testClientNames) {
+    assert.ok(names.includes(name), `the render holds the Client ${name}`);
+    assert.ok(
+      names.includes(`${name}-audience`),
+      `the render holds the AudienceProtocolMapper ${name}-audience`,
+    );
+  }
 });
 
 test("a spec field that the kind does not have fails and names the field", async () => {

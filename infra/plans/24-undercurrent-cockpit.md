@@ -203,9 +203,11 @@ Done when: the collapsed line and the opened view show the lanes of a live run w
 
 Undercurrent moves into the Kore repository at `apps/undercurrent`, as the flagger did, and into the platform catalog, so that `platform up` installs it in each environment. The prod instance is the single view of the factory. It takes records from nonprod, prod and the agent hosts. The nonprod instance proves only the changes of Undercurrent itself. It runs with more than one replica, a backed-up database with a tested restore (Step 7), and Argo CD self-heal. Every read needs sign-in through the identity service, for a person and for an agent.
 
+Refined 2026-12-27: Undercurrent has no entry in the platform catalog. The words "and into the platform catalog, so that `platform up` installs it in each environment" do not hold. Its Service record, [`infra/services/undercurrent.yaml`](../../infra/services/undercurrent.yaml), delivers it to local, nonprod and prod. The [record refinement](../../docs/decisions/0306-undercurrent-is-a-platform-service-that-keeps-the-records-of-every-subject-kore-runs.md#refinement-2026-12-27-the-service-record-delivers-undercurrent-not-a-catalog-entry) gives the facts.
+
 Tickets come from the lane that takes this mandate, through `/to-spec` and `/to-tickets`.
 
-Done when: a `platform up` on kore-nonprod installs Undercurrent from the catalog, a killed pod comes back without a person, and a read without sign-in is refused.
+Done when: the Service record of Undercurrent delivers it on kore-nonprod (refined 2026-12-27: no catalog entry). A killed pod comes back without a person. Undercurrent refuses a read without sign-in.
 
 ### Step 13: An Outside Prober Watches Undercurrent
 

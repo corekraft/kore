@@ -13,10 +13,13 @@ export const nonprodName = "kore-nonprod";
 
 const stackFiles = [
   "main.tf",
+  "outputs.tf",
   "variables.tf",
   "versions.tf",
   ".terraform.lock.hcl",
   "kore-suborgs-policy.hcl.tftpl",
+  "openbao-snapshot-policy.hcl",
+  "dump-signing-policy.hcl",
 ];
 const token = ["fake", "placeholder"].join("-");
 
@@ -55,6 +58,7 @@ export async function tofu(
           ...runnerEnvironment(process.env),
           VAULT_TOKEN: token,
           TF_VAR_vault_address: targetAddress,
+          TF_VAR_expected_cluster_name: nonprodName,
           TF_VAR_kubernetes_ca_cert: "example-ca-certificate",
         },
         timeout: 280_000,

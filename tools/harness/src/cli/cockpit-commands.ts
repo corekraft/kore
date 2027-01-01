@@ -2,30 +2,35 @@ import { hostname } from "node:os";
 import { join } from "node:path";
 import {
   dryRunOf,
-  dryRunUptimeOf,
   factoryPublishOf,
   lanePublishOf,
   limitedRunner,
   mandatesRunOf,
-  postUptimeOf,
   publishInputOf,
   tilesCheckOf,
-  type Outcome,
   type UptimeCheck,
   watchOf,
 } from "../cockpit/index.js";
 import type { CliDeps, Command } from "../runtime/index.js";
 import { SessionRegistry, terminalsFor } from "../session/index.js";
+import { acceptRunOf, report } from "./cockpit-commands-support.js";
 import {
   factoryPublishHelp,
   lanePublishHelp,
   publishHelp,
-  uptimeHelp,
   watchHelp,
 } from "./cockpit-help.js";
 
 const POST_OFF =
   "The post step is off. Set COCKPIT_PUBLISH=1 to post the snapshot, or run harness cockpit publish --dry-run to print it without posting.\n";
+
+function platformOf(commit: string | boolean | undefined, deps: CliDeps) {
+  return {
+    commit: typeof commit === "string" ? commit : undefined,
+    runner: deps.runner,
+    fs: deps.fs,
+  };
+}
 
 const publish: Command = {
   summary:
@@ -34,6 +39,7 @@ const publish: Command = {
     "dry-run": "boolean",
     "tiles-url": "string",
     environment: "string",
+    "platform-commit": "string",
   },
   help: publishHelp,
   async run({ options, deps }) {
@@ -80,13 +86,10 @@ const publish: Command = {
     if (dryRun) {
       return report(
         deps,
-        await dryRunOf(
-          deps.fs,
-          await deps.root(),
-          observedAt,
-          uptime,
+        await dryRunOf(deps.fs, await deps.root(), observedAt, uptime, {
           mandates,
-        ),
+          platform: platformOf(options["platform-commit"], deps),
+        }),
       );
     }
     if (deps.env.COCKPIT_PUBLISH !== "1") {
@@ -103,51 +106,19 @@ const publish: Command = {
         fetch: globalThis.fetch,
         uptime,
         mandates,
+        platform: platformOf(options["platform-commit"], deps),
       }),
-    );
-  },
-};
-
-const UPTIME_POST_OFF =
-  "The post step is off. Set COCKPIT_PUBLISH=1 to post the uptime field, or run harness cockpit uptime --dry-run to print it without posting.\n";
-
-const uptime: Command = {
-  summary:
-    "print, or post, the uptime field of the log folder named by COCKPIT_LOG_DIR",
-  options: { "dry-run": "boolean" },
-  help: uptimeHelp,
-  async run({ options, deps }) {
-    const observedAt = deps.clock.now().toISOString();
-    const logDir = deps.env.COCKPIT_LOG_DIR;
-    if (!logDir) {
-      deps.stderr(
-        "COCKPIT_LOG_DIR is not set. Set it to the canary log folder, such as /var/lib/undercurrent/nonprod, then run the command again.\n",
-      );
-      return 1;
-    }
-    if (options["dry-run"] === true) {
-      return report(deps, await dryRunUptimeOf(deps.fs, logDir, observedAt));
-    }
-    if (deps.env.COCKPIT_PUBLISH !== "1") {
-      deps.stderr(UPTIME_POST_OFF);
-      return 1;
-    }
-    return report(
-      deps,
-      await postUptimeOf(
-        deps.fs,
-        logDir,
-        observedAt,
-        deps.env,
-        globalThis.fetch,
-      ),
     );
   },
 };
 
 const lanePublish: Command = {
   summary: "print, or post, the cockpit record of the lane undercurrent",
-  options: { "dry-run": "boolean", "lanes-dir": "string" },
+  options: {
+    "dry-run": "boolean",
+    "lanes-dir": "string",
+    "accept-run": "string",
+  },
   help: lanePublishHelp,
   async run({ options, deps }) {
     const named = options["lanes-dir"];
@@ -156,6 +127,15 @@ const lanePublish: Command = {
       deps.stderr(
         "HOME is not set. Pass --lanes-dir with the folder that holds the lane files.\n",
       );
+      return 1;
+    }
+    const acceptRun = acceptRunOf(
+      options["accept-run"],
+      "cockpit-lane-post.yml",
+      "lane-publish",
+    );
+    if (typeof acceptRun === "string") {
+      deps.stderr(`${acceptRun}\n`);
       return 1;
     }
     const sessions = await SessionRegistry.open(deps);
@@ -171,6 +151,7 @@ const lanePublish: Command = {
         env: deps.env,
         lanesDir: typeof named === "string" ? named : join(home!, "lanes"),
         dryRun: options["dry-run"] === true,
+        ...(acceptRun === undefined ? {} : { acceptRun }),
       }),
     );
   },
@@ -178,9 +159,18 @@ const lanePublish: Command = {
 
 const factoryPublish: Command = {
   summary: "print, or post, the cockpit record of the factory",
-  options: { "dry-run": "boolean" },
+  options: { "dry-run": "boolean", "accept-run": "string" },
   help: factoryPublishHelp,
   async run({ options, deps }) {
+    const acceptRun = acceptRunOf(
+      options["accept-run"],
+      "cockpit-factory-post.yml",
+      "factory-publish",
+    );
+    if (typeof acceptRun === "string") {
+      deps.stderr(`${acceptRun}\n`);
+      return 1;
+    }
     return report(
       deps,
       await factoryPublishOf({
@@ -193,6 +183,7 @@ const factoryPublish: Command = {
         root: await deps.root(),
         env: deps.env,
         dryRun: options["dry-run"] === true,
+        ...(acceptRun === undefined ? {} : { acceptRun }),
       }),
     );
   },
@@ -244,6 +235,7 @@ const watch: Command = {
             localHost: hostname(),
             root,
             env: deps.env,
+            lanesDir,
             dryRun: false,
           }),
         lane: (staleMs) => lanePublishOf({ ...lane, dryRun: false, staleMs }),
@@ -254,23 +246,8 @@ const watch: Command = {
   },
 };
 
-function report(deps: CliDeps, outcome: Outcome): number {
-  if (!outcome.ok) {
-    for (const line of outcome.stderr) {
-      deps.stderr(line);
-    }
-    return 1;
-  }
-  for (const line of outcome.stderr ?? []) {
-    deps.stderr(line);
-  }
-  deps.stdout(outcome.stdout);
-  return 0;
-}
-
 export const cockpitCommands: Record<string, Command> = {
   publish,
-  uptime,
   "lane-publish": lanePublish,
   "factory-publish": factoryPublish,
   watch,

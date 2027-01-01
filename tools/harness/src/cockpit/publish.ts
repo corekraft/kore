@@ -1,5 +1,9 @@
 import type { FileSystem } from "../runtime/index.js";
-import { PlanBlockError, type PlanBlockInput } from "./plan-block.js";
+import {
+  PlanBlockError,
+  ticketFactsOf,
+  type PlanBlockInput,
+} from "./plan-block.js";
 import type { UptimeCheck } from "./uptime-tiles.js";
 import { readPlanCatalog, serviceNamesOf } from "./plan-catalog.js";
 import {
@@ -9,11 +13,17 @@ import {
   type Fetch,
 } from "./ingest.js";
 import { sizeLinesOf } from "./post-size.js";
-import type { MandateRow } from "./mandates.js";
 import {
+  commitLineOf,
+  platformServicesOf,
+  type PlatformSource,
+} from "./platform-services.js";
+import {
+  brokenRuleLinesOf,
   buildSnapshot,
   SnapshotRefusal,
   type CockpitSnapshot,
+  type SnapshotInput,
 } from "./snapshot-builder.js";
 
 export type PlanInput = PlanBlockInput;
@@ -28,7 +38,12 @@ const POSTED_NOTICE =
   "Nothing is posted; reword that text in the plan, then run the command again.";
 
 type SnapshotRead =
-  | { ok: true; snapshot: CockpitSnapshot; leftOut: string[] }
+  | {
+      ok: true;
+      snapshot: CockpitSnapshot;
+      leftOut: string[];
+      serviceCount: number;
+    }
   | { ok: false; stderr: string[] };
 
 type PlanRead =
@@ -68,36 +83,63 @@ async function readPlans(fs: FileSystem, root: string): Promise<PlanRead> {
   return { ok: true, plans };
 }
 
+interface PlanTicketRead {
+  facts: NonNullable<SnapshotInput["tickets"]>;
+  notices: string[];
+}
+
 interface SnapshotOptions {
   fs: FileSystem;
   root: string;
   observedAt: string;
   notice: string;
   uptime: UptimeCheck | undefined;
-  mandates: MandateRow[] | undefined;
+  mandates: SnapshotInput["mandates"];
+  platform: PlatformSource | undefined;
+  planTickets?: ((plans: PlanInput[]) => Promise<PlanTicketRead>) | undefined;
 }
 
 async function snapshotOf(options: SnapshotOptions): Promise<SnapshotRead> {
-  const { fs, root, observedAt, notice, uptime, mandates } = options;
+  const { fs, root, observedAt, notice, uptime, mandates, platform } = options;
   const read = await readPlans(fs, root);
   if (!read.ok) {
     return read;
   }
   const leftOut: string[] = [];
+  const planTickets =
+    options.planTickets === undefined
+      ? undefined
+      : await options.planTickets(read.plans);
+  if (planTickets !== undefined) {
+    leftOut.push(...planTickets.notices);
+  }
+  const platformRead = await platformServicesOf(platform, root);
+  if (!platformRead.ok && platformRead.notice !== undefined) {
+    leftOut.push(`${platformRead.notice}\n`);
+  }
   try {
+    const platformLine = platformRead.ok
+      ? commitLineOf(platformRead.commit, observedAt)
+      : undefined;
+    const snapshot = buildSnapshot({
+      observedAt,
+      plans: read.plans,
+      ...(planTickets === undefined ? {} : { tickets: planTickets.facts }),
+      uptime:
+        uptime === undefined
+          ? undefined
+          : { environment: uptime.environment, field: uptime.field },
+      mandates,
+      platformServices: platformRead.ok ? platformRead.services : undefined,
+      platformLine,
+      onLeftOut: (line) => leftOut.push(line),
+    });
+    const commitLineCount = platformLine === undefined ? 0 : 1;
     return {
       ok: true,
       leftOut,
-      snapshot: buildSnapshot({
-        observedAt,
-        plans: read.plans,
-        uptime:
-          uptime === undefined
-            ? undefined
-            : { environment: uptime.environment, field: uptime.field },
-        mandates,
-        onLeftOut: (line) => leftOut.push(line),
-      }),
+      snapshot,
+      serviceCount: snapshot.services.length - commitLineCount,
     };
   } catch (error) {
     if (error instanceof PlanBlockError) {
@@ -114,10 +156,12 @@ function refusalLines(refusal: SnapshotRefusal, notice: string): string[] {
   if (refusal.secretPaths.length === 0) {
     return refusal.schemaProblems.map((problem) => `${problem}\n`);
   }
-  return refusal.secretPaths.map(
-    (path) =>
-      `refused: ${path} holds a token, a key, a private path, a word that starts with / or a web address outside https://github.com/corekraft/. ${notice}\n`,
-  );
+  return brokenRuleLinesOf(refusal.brokenRules, notice);
+}
+
+export interface SnapshotExtras {
+  mandates?: SnapshotInput["mandates"];
+  platform?: PlatformSource | undefined;
 }
 
 export async function dryRunOf(
@@ -125,7 +169,7 @@ export async function dryRunOf(
   root: string,
   observedAt: string,
   uptime?: UptimeCheck,
-  mandates?: MandateRow[],
+  extras: SnapshotExtras = {},
 ): Promise<Outcome> {
   const read = await snapshotOf({
     fs,
@@ -133,7 +177,8 @@ export async function dryRunOf(
     observedAt,
     notice: PRINTED_NOTICE,
     uptime,
-    mandates,
+    mandates: extras.mandates,
+    platform: extras.platform,
   });
   if (!read.ok) {
     return read;
@@ -156,7 +201,8 @@ export interface PublishInput {
   env: Readonly<Record<string, string | undefined>>;
   fetch: Fetch;
   uptime?: UptimeCheck | undefined;
-  mandates?: MandateRow[] | undefined;
+  mandates?: SnapshotInput["mandates"];
+  platform?: PlatformSource | undefined;
 }
 
 export async function publishOf(
@@ -170,7 +216,8 @@ export async function publishOf(
 }
 
 export async function publishInputOf(input: PublishInput): Promise<Outcome> {
-  const { fs, root, observedAt, env, fetch, uptime, mandates } = input;
+  const { fs, root, observedAt, env, fetch, uptime, mandates, platform } =
+    input;
   const read = await snapshotOf({
     fs,
     root,
@@ -178,11 +225,13 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
     notice: POSTED_NOTICE,
     uptime,
     mandates,
+    platform,
+    planTickets: planTicketReaderOf(env, fetch),
   });
   if (!read.ok) {
     return read;
   }
-  const { snapshot, leftOut } = read;
+  const { snapshot, leftOut, serviceCount } = read;
   if (snapshot.plans.length === 0) {
     return {
       ok: false,
@@ -220,10 +269,23 @@ export async function publishInputOf(input: PublishInput): Promise<Outcome> {
   if (!posted.ok) {
     return { ok: false, stderr: [`${posted.problem}\n`] };
   }
-  const count = snapshot.services.length;
   return {
     ok: true,
-    stdout: `Posted the snapshot of ${count} service${count === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
+    stdout: `Posted the snapshot of ${serviceCount} service${serviceCount === 1 ? "" : "s"} to Undercurrent (status ${posted.status}).\n`,
     stderr: [...leftOut, ...sizeLinesOf(body), ...problemLinesOf(uptime)],
+  };
+}
+
+function planTicketReaderOf(
+  env: Readonly<Record<string, string | undefined>>,
+  fetch: Fetch,
+): (plans: PlanInput[]) => Promise<PlanTicketRead> {
+  return async (plans) => {
+    const notices: string[] = [];
+    const facts = await ticketFactsOf(
+      plans.map((plan) => plan.text),
+      { token: env.GITHUB_TOKEN, fetch, warn: (line) => notices.push(line) },
+    );
+    return { facts, notices };
   };
 }

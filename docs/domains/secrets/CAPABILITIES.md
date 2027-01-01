@@ -90,6 +90,16 @@ capabilities:
       environments: {},
     },
     {
+      id: openbao-kv-root-key-seal,
+      title: "The root key has a cloud copy in Cloudflare KV and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception",
+      status: decided,
+      flag: openbao,
+      products: [secrets, host-node, rebuild-the-box],
+      items: [6621],
+      decided-by: [299],
+      environments: {},
+    },
+    {
       id: suborg-secret-store,
       title: "Each suborg has one ClusterSecretStore that reads its own source namespace kore-suborg-<name>, with suborg names capped at 51 characters while the flag is on",
       status: decided,
@@ -160,9 +170,9 @@ from its evidence, never by hand
 Refinements of 2026-11-29). What each one offers and refuses is in the
 [charter](CHARTER.md).
 
-The first six below, and the eight vps OpenBao and secret-store capabilities
-after them, are decided by accepted ADRs. The eight rest on [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
-which the owner accepted on #2588 on 2026-11-30. Their built work is
+The first six below, and the nine vps OpenBao and secret-store capabilities
+after them, are decided by accepted ADRs. Eight of those rest on [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md), [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md) and [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
+which the owner accepted on [decision: accept ADRs 0167, 0168 and 0183, so the vps secrets capabilities are decided](https://github.com/corekraft/kore/issues/2588) on 2026-11-30. [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md), decided on 2026-12-17, decides the root key seal, which is decided and not yet built. Their built work is
 recorded in each entry, but the status command counts only `shape:impl` items
 toward `built`, so each reads `decided` until such an item merges.
 
@@ -322,6 +332,21 @@ key's off-box copy are the owner's.
   for now); #1603, the live proof, still open.
 - **Environments:** none activated.
 
+## openbao-kv-root-key-seal
+
+The root key has a cloud copy in Cloudflare KV and a keychain copy, and a
+read-only KV token replaces the OpenBao static seal key as the recorded
+exception. This capability is decided and not yet built. The boot step that
+reads the root key from KV into a memory-only file at host boot is [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621).
+
+- **Decided by**
+  [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md#decision)
+  (decided on 2026-12-17).
+- **Flag:** `openbao`.
+- **Products:** Secrets itself; Host node; Rebuild the box.
+- **Items:** [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621), not built yet.
+- **Environments:** none activated.
+
 ## suborg-secret-store
 
 One ClusterSecretStore per suborg, `suborg-<name>`, limited to the suborg's
@@ -439,6 +464,15 @@ accepted ADR or a closed `shape:decision` item decides all of what it rests on;
 both ADRs are accepted now, so the status command writes its rung.
 
 - **`snapshot-reader-role`**: an OpenBao role bound to the snapshot job's
-  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md). Flag
-  `openbao-snapshots`. Products: secrets, data-protection, rebuild-the-box.
+  ServiceAccount that only reads the Raft snapshot. [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md) and [Retained databases are backed up by a scheduled age-encrypted dump and restored only from the controller](../data-protection/decisions/0155-retained-databases-are-backed-up-by-a-scheduled-age-encrypted-dump-and-restored-only-from-the-controller.md).
+  The stack `openbao-vault` makes this role in every run. The flag
+  `openbao-snapshots` turns on the snapshot job only; it does not gate the
+  role. Products: secrets, data-protection, rebuild-the-box.
   Items: #2569.
+- **`secrets-api`**: the secrets API server, which verifies a Keycloak token,
+  logs in to OpenBao per suborg with its own identity, and serves the write,
+  list and DELETE routes. It rests on the proposed ADR
+  [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
+  It enters the list above once that ADR is accepted. Flag: `secrets-api`, off in
+  every overlay. Products: secrets, with requests to the owners of the image and
+  the overlay wiring. Items: [Build the secrets API in front of OpenBao: a value in the body and a least-role token for each caller, behind a dark flag](https://github.com/corekraft/kore/issues/6369) and [request(secrets): the secret of an agent client reaches the namespace keycloak from the Secrets API](https://github.com/corekraft/kore/issues/8512).

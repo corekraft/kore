@@ -55,11 +55,14 @@
   "features":
     {
       "agent-runtime-images": false,
+      "credential-provider": false,
+      "secret-reference-kind": false,
       "release-tag-guard": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "registry-revert-keep": false,
       "app-repository-plaintext-scan": false,
@@ -79,6 +82,7 @@
       "collector-health-alerts": false,
       "window-verdict-alerts": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "platform-alert-keep": false,
       "observability-query-data": false,
       "service-probes": false,
@@ -166,6 +170,7 @@
       "workload-defaults-admission": false,
       "pvc-ownership-admission": false,
       "openbao": false,
+      "openbao-listener-tls": false,
       "secrets-api": false,
       "database-backups": false,
       "backup-request-hook": false,
@@ -178,8 +183,10 @@
       "dynamic-ddl-credential": false,
       "postgresql-image-mirror": true,
       "canary-prober": false,
+      "signin-test-user-proof": false,
       "agent-runtime-service": false,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": false,
       "agent-runtime-owner-client": false,
       "judge-host": false,
@@ -228,7 +235,8 @@
       "openbao":
         [
           "infra/environments/vps/values/mirror/openbao.yaml",
-          "infra/environments/vps/values/openbao.yaml"
+          "infra/environments/vps/values/openbao.yaml",
+          "infra/environments/vps/values/openbao-listener-tls.yaml"
         ],
       "sealed-secrets":
         ["infra/environments/vps/values/mirror/sealed-secrets.yaml"],

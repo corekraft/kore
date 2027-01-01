@@ -1,6 +1,7 @@
 {{- if index (.Values.features | default dict) "service-listener-sets" }}
 {{- with .Values.ingress }}
 {{- $service := $.Values.service }}
+{{- $noFrontend := and (kindIs "bool" $.Values.hasFrontend) (not $.Values.hasFrontend) }}
 {{- $signinRoutes := $.Values.signin.enabled }}
 {{- $names := required "ingress.names is required while service-listener-sets is on: set it to the service's internal and public names, or turn service-listener-sets off; no kore delivery passes it yet" .names }}
 {{- $internalGateway := required "ingress.internalGateway is required while service-listener-sets is on: set its name and namespace to the internal platform Gateway, or turn service-listener-sets off; no kore delivery passes it yet" .internalGateway }}
@@ -68,7 +69,7 @@ spec:
       backendRefs:
         - {name: {{ $service }}-bff, port: 80}
     - backendRefs:
-        - {name: {{ $service }}-frontend, port: 80}
+        - {name: {{ $service }}{{ if $noFrontend }}-bff{{ else }}-frontend{{ end }}, port: 80}
 {{- range $publicNames }}
 ---
 apiVersion: gateway.networking.k8s.io/v1

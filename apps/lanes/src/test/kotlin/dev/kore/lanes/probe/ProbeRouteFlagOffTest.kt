@@ -25,7 +25,7 @@ class ProbeRouteFlagOffTest {
     @Test
     fun `answers 404 on the probe route even with a token that holds the read scope`() {
         val token = listOf("probe", "read").joinToString("-")
-        authorizer.grant(token, setOf("read"))
+        authorizer.grant(token, "caller", setOf("read"))
 
         val response = get(authorization = "Bearer $token")
 

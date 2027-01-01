@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readdir, readFile, stat, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, stat, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { test } from "vitest";
 import {
@@ -36,12 +36,18 @@ test("has no default target address, so a run cannot fall back to an address it 
   );
 });
 
-test("accepts one target name, committed in main.tf, and no variable can change it", async () => {
-  assert.match(
-    await stackFile("main.tf"),
-    /kore_nonprod_cluster_name = "kore-nonprod"/,
-  );
-  assert.doesNotMatch(await stackFile("variables.tf"), /cluster_name/);
+test("each stack declares expected_cluster_name with no default, admits only kore-local and kore-nonprod, and compares the reported cluster name with it", async () => {
+  for (const stack of ["credential-provider", "openbao-vault"]) {
+    const variables = await readFile(join(root, "infra/tofu/stacks", stack, "variables.tf"), "utf8");
+    const block = variableBlock(variables, "expected_cluster_name");
+    assert.notEqual(block, "", `${stack} must declare the variable expected_cluster_name in variables.tf`);
+    assert.doesNotMatch(block, /default\s*=/, `${stack}: expected_cluster_name must have no default, so a run names its cluster`);
+    const admitted = /contains\((\[[^\]]*\]), var\.expected_cluster_name\)/.exec(block)?.[1];
+    assert.ok(admitted, `${stack}: the validation of expected_cluster_name must call contains with a list and var.expected_cluster_name`);
+    assert.deepEqual(JSON.parse(admitted), ["kore-local", "kore-nonprod"], `${stack}: the validation list of expected_cluster_name must be exactly ["kore-local", "kore-nonprod"]`);
+    const main = await readFile(join(root, "infra/tofu/stacks", stack, "main.tf"), "utf8");
+    assert.match(main, /try\(jsondecode\(self\.data_json\)\.cluster_name, ""\) == var\.expected_cluster_name/, `${stack}: main.tf must compare the reported cluster name with var.expected_cluster_name`);
+  }
 });
 
 test("reads the cluster name through the vault provider's client, and no other HTTP client", async () => {
@@ -79,16 +85,19 @@ test("the policy and the role refuse destroy, so a tofu destroy deletes neither"
   assert.match(main, /resource "vault_kubernetes_auth_backend_role" "credential_provider"[\s\S]*?prevent_destroy\s*=\s*true/);
 });
 
-const koreNonprodClusterSetting = /cluster_name\s*[=:]\s*\\?"?kore-nonprod"?/;
+const admittedClusterSetting = /cluster_name\s*[=:]\s*\\?"?(kore-local|kore-nonprod)"?/;
 
-test("recognises the cluster name setting in a YAML values file and in a server config", () => {
-  assert.match(`cluster_name: kore-nonprod`, koreNonprodClusterSetting);
-  assert.match(`cluster_name = "kore-nonprod"`, koreNonprodClusterSetting);
-  assert.doesNotMatch(`cluster_name = "scratch-probe"`, koreNonprodClusterSetting);
-  assert.match(String.raw`"config": "cluster_name = \"kore-nonprod\"\n"`, koreNonprodClusterSetting);
+test("recognises a kore-local or kore-nonprod cluster name setting in a YAML values file and in a server config", () => {
+  assert.match(`cluster_name: kore-nonprod`, admittedClusterSetting);
+  assert.match(`cluster_name = "kore-nonprod"`, admittedClusterSetting);
+  assert.match(`cluster_name: kore-local`, admittedClusterSetting);
+  assert.match(`cluster_name = "kore-local"`, admittedClusterSetting);
+  assert.doesNotMatch(`cluster_name = "scratch-probe"`, admittedClusterSetting);
+  assert.match(String.raw`"config": "cluster_name = \"kore-nonprod\"\n"`, admittedClusterSetting);
+  assert.match(String.raw`"config": "cluster_name = \"kore-local\"\n"`, admittedClusterSetting);
 });
 
-test("no prod, vps or common file names the cluster kore-nonprod, because only the nonprod server config may", async () => {
+test("no prod, vps or common file names the cluster kore-local or kore-nonprod, because only a local or nonprod server config may", async () => {
   for (const directory of [
     "infra/environments/common",
     "infra/environments/prod",
@@ -101,8 +110,8 @@ test("no prod, vps or common file names the cluster kore-nonprod, because only t
       }
       assert.doesNotMatch(
         await readFile(path, "utf8"),
-        koreNonprodClusterSetting,
-        `${directory}/${name} names the cluster kore-nonprod. Only the nonprod server config sets that name, and it must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
+        admittedClusterSetting,
+        `${directory}/${name} names the cluster kore-local or kore-nonprod. Only the server config of the local or nonprod OpenBao sets that name, and the nonprod config must be merged before the first start of the nonprod OpenBao. Remove the setting from this file.`,
       );
     }
   }
@@ -179,19 +188,35 @@ const refusals: Refusal[] = [
     message: /head of main/,
   },
   {
-    name: "refuses a suborg list outside the stack folder that differs from the head of main, and sends nothing to OpenBao",
+    name: "refuses a suborg list in the stack folder that differs from the head of main, and sends nothing to OpenBao",
+    arrange: async (stack) => writeFile(join(stack, "kore-nonprod.tfvars"), 'suborgs = ["alpha-1"]\n'),
+    args: (openBao) => applyArguments(openBao, "kore-nonprod.tfvars"),
+    input: `${operatorToken}\nyes\n`,
+    message: /differs from the head of main/,
+  },
+  {
+    name: "refuses a suborg list outside the stack folder even when it equals the head of main, and sends nothing to OpenBao",
     arrange: async (stack) => {
       const checkoutRoot = join(stack, "../../../..");
-      const outside = join(checkoutRoot, "outside.tfvars");
-      await writeFile(outside, "suborgs = []\n");
+      await writeFile(join(checkoutRoot, "outside.tfvars"), 'suborgs = ["alpha-1"]\n');
       await git(checkoutRoot, ["add", "outside.tfvars"]);
       await git(checkoutRoot, ["commit", "--quiet", "--message", "chore: made-up list outside the stack"]);
       await git(checkoutRoot, ["push", "--quiet", "origin", "main"]);
-      await writeFile(outside, 'suborgs = ["alpha-1"]\n');
     },
     args: (openBao) => applyArguments(openBao, "../../../../outside.tfvars"),
-    input: `${operatorToken}\nyes\n`,
-    message: /differs from the head of main/,
+    input: `${operatorToken}\n`,
+    message: /file name alone/,
+  },
+  {
+    name: "refuses a symbolic link in the stack folder that points outside it, and sends nothing to OpenBao",
+    arrange: async (stack) => {
+      const target = join(stack, "../../../../outside-target.tfvars");
+      await writeFile(target, 'suborgs = ["alpha-1"]\n');
+      await symlink(target, join(stack, "linked.tfvars"));
+    },
+    args: (openBao) => applyArguments(openBao, "linked.tfvars"),
+    input: `${operatorToken}\n`,
+    message: /file name alone/,
   },
   {
     name: "refuses when git status cannot run, and says the check could not run",
@@ -228,6 +253,49 @@ test.each(refusals)("$name", async (refusal) => {
   });
 }, 300_000);
 
+test("ignores the operator token in the environment, and refuses an empty stdin", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), "");
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /No operator token/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("refuses an operator token with a character that the variable file cannot carry, and sends nothing to OpenBao", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `made"up\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /cannot carry/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("reads a valid operator token from stdin, prints no token, and applies nothing", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(stack, applyArguments(openBao, "kore-nonprod.tfvars"), `${operatorToken}\n`);
+    assert.notEqual(run.code, 0);
+    assert.match(run.output, /reads the operator token and applies nothing/);
+    assert.doesNotMatch(run.output, new RegExp(operatorToken));
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
+test("keeps the operator token out of the shell trace when the caller turns tracing on", async () => {
+  await withApplyFixtures(async ({ stack, openBao }) => {
+    const run = await runApply(
+      stack,
+      applyArguments(openBao, "kore-nonprod.tfvars"),
+      `${operatorToken}\n`,
+      { SHELLOPTS: "xtrace" },
+    );
+    assert.match(run.output, /reads the operator token and applies nothing/);
+    assert.doesNotMatch(run.output, new RegExp(operatorToken));
+    assert.doesNotMatch(run.output, /read -rs token/);
+    assert.deepEqual(openBao.requests, []);
+  });
+}, 300_000);
+
 test("clears the TF_, GIT_ and VAULT_ variables before any program starts, so a git wrapper records none", async () => {
   await withApplyFixtures(async ({ stack, openBao }) => {
     const parent = join(stack, "../../../../..");
@@ -241,7 +309,7 @@ test("clears the TF_, GIT_ and VAULT_ variables before any program starts, so a 
       GIT_AUTHOR_NAME: "Made Up",
       VAULT_ADDR: "http://127.0.0.1:1",
     });
-    assert.match(run.output, /applies nothing/);
+    assert.match(run.output, /No operator token/);
     assert.doesNotMatch(await readFile(record, "utf8"), /^(TF_|GIT_|VAULT_)/m);
     assert.deepEqual(openBao.requests, []);
   });

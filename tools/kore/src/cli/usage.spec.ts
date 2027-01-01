@@ -90,6 +90,28 @@ test("usage describes images copy-app: its two flags, the copy of the locked ima
   expect(line).toContain("--json");
 });
 
+test("usage shows --frontend as optional on images lock, and says when the Service record requires it or refuses it", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain("[--frontend sha256:<hex>]");
+  expect(line).not.toContain(" --frontend sha256:<hex> --bff");
+  expect(line).toContain("the Service record requires it");
+  expect(line).toContain("refuses it");
+});
+
+test("usage says images lock reads the app images at the digests given, bff and frontend when given", () => {
+  const line = usage
+    .split("\n")
+    .find((candidate) => candidate.includes("kore images lock"));
+  expect(line).toBeDefined();
+  expect(line).toContain(
+    "the app images at the digests given (bff, and frontend when given)",
+  );
+  expect(line).not.toContain("the two app images at those digests");
+});
+
 test("usage describes images verify-release: the file, the trust subjects, the three causes, the exit status and --json", () => {
   const line = usage
     .split("\n")
@@ -117,6 +139,25 @@ test("usage says a vps run without --on-host is refused with no network check, a
   expect(usage).not.toContain("vps-check diff");
 });
 
+test("usage says a constraint change reaches the cluster with the released chart lock where Argo CD owns it, and names the policy-changes section", () => {
+  const paragraph = usage
+    .split("\n\n")
+    .find((part) => part.startsWith('"policy"'));
+  expect(paragraph).toBe(
+    `"policy" edits Gatekeeper constraints in the repository and never touches a
+cluster. Where Argo CD owns the constraint, the change reaches the cluster with
+the platform chart lock of that environment; see "Where Argo CD owns the
+constraint" in Policy Change Review, Promotion, Rollback, and Exemptions
+(docs/operations/policy-changes.md). "record" stores the timestamp and
+violation count from "kubectl get <kind>.constraints.gatekeeper.sh <name>
+--output json" (a file, or - for stdin) as the environment's promotion evidence
+in infra/policies/gatekeeper/promotions/<constraint>.json. "promote" moves one
+dryrun constraint to deny only when that evidence shows zero violations and is
+under 14 days old. "rollback" sets one constraint back to dryrun and keeps its
+evidence. Review the resulting diff in a pull request.`,
+  );
+});
+
 test("usage shows both app-images entry forms: a Dockerfile image and a Jib image", () => {
   expect(usage).toContain("{name, context, dockerfile, carriesPlan}");
   expect(usage).toContain('{name, context, builder: "jib", carriesPlan}');
@@ -128,6 +169,12 @@ test('usage names the optional visibility "public" on an app-images entry, and t
 
 test("usage does not mention the removed tunnel command", () => {
   expect(usage).not.toMatch(/tunnel/i);
+});
+
+test('usage says that "up" in kore-local with the three start flags on fetches both locks itself, and that a flag the caller gives wins', () => {
+  expect(usage).toContain(
+    'in kore-local with agent-substrate, agent-runtime-service and local-substrate-opening on, "up" fetches both locks itself into .kore/start-locks, and a flag that the caller gives wins',
+  );
 });
 
 test("usage lists a mutating command with the --environment it requires", () => {

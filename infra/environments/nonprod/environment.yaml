@@ -54,14 +54,21 @@
     },
   "features":
     {
+      "environment-records-stage": false,
       "agent-runtime-images": false,
+      "credential-provider": false,
+      "secret-reference-kind": false,
+      "egress-credential-provider": false,
+      "agent-runtime-grants": false,
       "render-skips-flag-off": false,
       "config-delivery-composer": false,
       "keychain-secret-read": false,
       "platform-up-version-fence": false,
+      "application-admission-deny": false,
       "mirror-legacy-signature": false,
       "app-delivery": true,
       "flag-service": false,
+      "secrets-api-test-client": false,
       "flag-service-gateway-route": false,
       "grants-service": false,
       "acme-dns01": true,
@@ -73,9 +80,15 @@
       "canary-prober": false,
       "agent-runtime-service": true,
       "agent-sandbox-runtime-classes": false,
+      "image-digest-check": false,
       "agent-substrate": true,
       "agent-runtime-operator-client": true,
+      "agent-nonprod-lane-client": false,
       "agent-runtime-owner-client": true,
+      "lanes-token-scopes": false,
+      "lanes-service-client": false,
+      "agent-runtime-service-client": false,
+      "credential-provider-service-client": false,
       "database-backups": false,
       "backup-request-hook": false,
       "ledger-offsite-copy": false,
@@ -84,11 +97,15 @@
       "kore-login": false,
       "certificate-capture": false,
       "event-push-target": false,
+      "failed-job-alerts": false,
       "external-dns": false,
       "ingress-agentgateway": false,
       "managed-empty-target-check": false,
       "openbao": false,
+      "openbao-restore-login": false,
+      "openbao-listener-tls": false,
       "secrets-api": false,
+      "secrets-api-made-up-values": false,
       "otlp-route": false,
       "platform-argocd-delivery": true,
       "platform-dns-fixed-service": true,
@@ -149,12 +166,12 @@
         {
           "kind": "off-host",
           "endpoint": "https://s3.example.com",
-          "bucket": "kore-backups",
+          "bucket": "kore-backups-nonprod",
           "region": "auto",
           "pathStyle": true,
           "credentials": { "secret": "backup-write" }
         },
-      "retention": { "daily": 14 },
+      "retention": { "daily": 3 },
       "schedule": "09:00"
     },
   "secrets": { "storeName": "platform-secrets", "sourceNamespace": "external" },
@@ -181,9 +198,13 @@
       "kore-agent-substrate-pools":
         ["infra/environments/nonprod/values/mirror/agent-substrate-pools.yaml"],
       "kore-agent-substrate-signer":
-        ["infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"],
+        [
+          "infra/environments/nonprod/values/mirror/agent-substrate-signer.yaml"
+        ],
       "kore-local-tls":
         ["infra/environments/nonprod/values/kore-local-tls.yaml"],
+      "kore-signin-test-user":
+        ["infra/environments/nonprod/values/signin-test-user.yaml"],
       "kore-platform-keycloak":
         ["infra/environments/nonprod/values/platform-keycloak.yaml"],
       "kore-image-policy":
@@ -260,7 +281,11 @@
         ["infra/environments/nonprod/values/mirror/metrics-server.yaml"],
       "external-dns":
         ["infra/environments/nonprod/values/mirror/external-dns.yaml"],
-      "openbao": ["infra/environments/nonprod/values/mirror/openbao.yaml"],
+      "openbao":
+        [
+          "infra/environments/nonprod/values/mirror/openbao.yaml",
+          "infra/environments/nonprod/values/openbao-restore-login.yaml"
+        ],
       "sealed-secrets":
         ["infra/environments/nonprod/values/mirror/sealed-secrets.yaml"]
     }

@@ -13,8 +13,8 @@ import java.sql.Timestamp
 import java.time.Instant
 
 private const val SELECT_IDENTITY =
-    "SELECT id, sandbox_id, suborg, product, lane, idea, requested_by, role, egress, secrets, expires_at, issued_at, revoked_at " +
-        "FROM worker_identities"
+    "SELECT id, sandbox_id, suborg, product, lane, idea, requested_by, role, egress, secrets, expires_at, issued_at, " +
+        "issued_by_generation, revoked_at FROM worker_identities"
 
 class JdbiWorkerIdentityStore(private val jdbi: Jdbi) : WorkerIdentityStore {
 
@@ -33,6 +33,7 @@ class JdbiWorkerIdentityStore(private val jdbi: Jdbi) : WorkerIdentityStore {
             ps.bindTextArray(9, handle, request.secrets)
             ps.bind(10, Timestamp.from(request.expiresAt))
             ps.bind(11, Timestamp.from(identity.issuedAt))
+            ps.bind(12, identity.issuedByGeneration)
         }
         return inserted == 1
     }
@@ -42,6 +43,11 @@ class JdbiWorkerIdentityStore(private val jdbi: Jdbi) : WorkerIdentityStore {
 
     override fun findById(workerIdentityId: String): WorkerIdentity? =
         select("$SELECT_IDENTITY WHERE id = ?") { bind(0, workerIdentityId) }.singleOrNull()
+
+    override fun nextGeneration(): Long =
+        jdbi.withHandle<Long, Exception> { handle ->
+            handle.createQuery("SELECT nextval('worker_identity_generation')").mapTo(Long::class.java).one()
+        }
 
     override fun revoke(workerIdentityId: String, at: Instant) {
         update(REVOKE_IDENTITY) { _, ps ->
@@ -81,6 +87,7 @@ class JdbiWorkerIdentityStore(private val jdbi: Jdbi) : WorkerIdentityStore {
                 expiresAt = getTimestamp("expires_at").toInstant(),
             ),
             issuedAt = getTimestamp("issued_at").toInstant(),
+            issuedByGeneration = getLong("issued_by_generation"),
             revokedAt = getTimestamp("revoked_at")?.toInstant(),
         )
 
@@ -90,7 +97,8 @@ class JdbiWorkerIdentityStore(private val jdbi: Jdbi) : WorkerIdentityStore {
     private companion object {
         const val INSERT_IDENTITY =
             "INSERT INTO worker_identities (id, sandbox_id, suborg, product, lane, idea, requested_by, role, egress, secrets, " +
-                "expires_at, issued_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (sandbox_id) DO NOTHING"
+                "expires_at, issued_at, issued_by_generation) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) " +
+                "ON CONFLICT (sandbox_id) DO NOTHING"
 
         const val REVOKE_IDENTITY =
             "UPDATE worker_identities SET revoked_at = COALESCE(revoked_at, ?) WHERE id = ?"

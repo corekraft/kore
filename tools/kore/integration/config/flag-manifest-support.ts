@@ -3,6 +3,7 @@ import type { Repository } from "../../src/config/index.js";
 
 export const vpsAppliedFlags = [
   "agent-runtime-images",
+  "secret-reference-kind",
   "agentgateway-mesh-enrollment",
   "autoscaling-defaults",
   "gateway-class-change-release",
@@ -20,6 +21,7 @@ export const vpsAppliedFlags = [
   "platform-release-failure-logs",
   "window-verdict-alerts",
   "event-push-target",
+  "failed-job-alerts",
   "platform-alert-keep",
   "keychain-secret-read",
   "service-probes",
@@ -80,6 +82,8 @@ export const vpsAppliedFlags = [
   "shadow-migration",
   "flag-service",
   "grants-service",
+  "credential-provider",
+  "application-admission-deny",
   "app-sizing",
   "workload-defaults-admission",
   "policy-inventory",
@@ -89,6 +93,7 @@ export const vpsAppliedFlags = [
   "host-published-ports",
   "gateway-namespace-marks",
   "openbao",
+  "openbao-listener-tls",
   "secrets-api",
   "database-backups",
   "drill-setup",

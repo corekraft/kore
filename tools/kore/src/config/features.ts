@@ -76,11 +76,18 @@ export function namespacedEntry(
 
 export function readinessGatedOff(
   environment: Pick<Environment, "features">,
-  component: { readinessFlags?: Record<string, string> | undefined },
+  component: {
+    readinessFlags?: Record<string, string> | undefined;
+    readinessOffFlags?: Record<string, string> | undefined;
+  },
   resource: string,
 ): boolean {
   const flag = component.readinessFlags?.[resource];
-  return flag !== undefined && !featureEnabled(environment, flag);
+  const offFlag = component.readinessOffFlags?.[resource];
+  return (
+    (flag !== undefined && !featureEnabled(environment, flag)) ||
+    (offFlag !== undefined && featureEnabled(environment, offFlag))
+  );
 }
 
 export function valuesGatedOff(
@@ -161,6 +168,8 @@ export const platformPortalFlag = "platform-portal";
 
 export const keychainSecretReadFlag = "keychain-secret-read";
 
+export const secretsApiTestClientFlag = "secrets-api-test-client";
+
 export const keycloakWaitFlag = "platform-keycloak-wait";
 
 export const backstageStartupProbeFlag = "backstage-startup-probe";
@@ -228,7 +237,10 @@ export const databaseRoutesFlag = "database-routes";
 export const databaseRoleSplitFlag = "database-role-split";
 
 export const databaseBackupsFlag = "database-backups";
+export const applicationAdmissionDenyFlag = "application-admission-deny";
 export const backupRequestHookFlag = "backup-request-hook";
+
+export const openbaoRestoreLoginFlag = "openbao-restore-login";
 
 export const openbaoSnapshotsFlag = "openbao-snapshots";
 
@@ -250,6 +262,8 @@ export const goldenPathDatabasesFlag = "golden-path-databases";
 export const workloadDefaultsAdmissionFlag = "workload-defaults-admission";
 
 export const pvcOwnershipAdmissionFlag = "pvc-ownership-admission";
+
+export const signinTestUserProofFlag = "signin-test-user-proof";
 
 export const appDeliveryFlag = "app-delivery";
 

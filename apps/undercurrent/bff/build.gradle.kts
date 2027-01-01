@@ -6,7 +6,7 @@ import java.time.Instant
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.4.21"
     id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"
-    id("org.springframework.boot") version "4.1.2"
+    id("org.springframework.boot") version "4.1.4"
     id("com.google.cloud.tools.jib") version "3.5.4"
     id("com.diffplug.spotless") version "8.12.0"
     id("dev.detekt") version "2.0.0-alpha.7"
@@ -29,15 +29,15 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-web")
     implementation("org.springframework.boot:spring-boot-starter-actuator")
     implementation("org.jetbrains.kotlin:kotlin-reflect")
-    implementation("org.springframework.boot:spring-boot-starter-security:4.1.2")
-    implementation("org.springframework.boot:spring-boot-starter-oauth2-client:4.1.2")
-    implementation("org.springframework.boot:spring-boot-starter-jdbc:4.1.2")
-    implementation("org.springframework.boot:spring-boot-starter-session-jdbc:4.1.2")
+    implementation("org.springframework.boot:spring-boot-starter-security:4.1.4")
+    implementation("org.springframework.boot:spring-boot-starter-oauth2-client:4.1.4")
+    implementation("org.springframework.boot:spring-boot-starter-jdbc:4.1.4")
+    implementation("org.springframework.boot:spring-boot-starter-session-jdbc:4.1.4")
     implementation("org.flywaydb:flyway-core:12.4.0")
     implementation("org.flywaydb:flyway-database-postgresql:12.4.0")
-    implementation("org.postgresql:postgresql:42.7.14")
+    implementation("org.postgresql:postgresql:42.7.15")
     implementation("org.jdbi:jdbi3-core:3.55.0")
-    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.2") {
+    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.4") {
         exclude(group = "org.mockito")
     }
     testImplementation("io.mockk:mockk:1.14.13")
@@ -64,6 +64,7 @@ tasks.named("check") { dependsOn("detektMain", "detektTest") }
 tasks.processResources {
     from("../migrations") { into("db/migration") }
     from("..") { include("flags.yaml") }
+    from("../schema") { include("text-rules.json") }
 }
 
 tasks.register<JavaExec>("migrate") {
@@ -72,7 +73,7 @@ tasks.register<JavaExec>("migrate") {
 }
 
 val graalvmBase =
-    "ghcr.io/graalvm/jdk-community:25.0.2-ol9@sha256:3a9d4b5ef050893a6bfd683ecff0b0de3da3b89d40fda513c9acf9932dec0d9d"
+    "ghcr.io/graalvm/jdk-community:25i6-25.0.5.1-ol9@sha256:d143925e6a183eb378a75e36e92cae1a1a971546e2180d9c08d55048a003ab49"
 val otelAgentVersion = "2.33.1"
 val otelAgentSha256 =
     "e43a270df53c6f423e0ab157be9c27ccc01d5dc3232e162fe54777573db2f149"

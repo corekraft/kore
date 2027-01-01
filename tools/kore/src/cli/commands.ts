@@ -32,7 +32,12 @@ import {
   validateCommand,
 } from "./commands-read.js";
 import type { CommandSpec } from "./context.js";
-import { serviceCommand, ticketWorkCommand } from "./commands-product.js";
+import {
+  consentStopCommand,
+  serviceCommand,
+  ticketWorkCloseCommand,
+  ticketWorkCommand,
+} from "./commands-product.js";
 
 export { usage } from "./usage.js";
 
@@ -102,6 +107,11 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["service", { mutations: [], run: serviceCommand }],
   ["ticket-result", { mutations: [], run: ticketResultCommand }],
   ["ticket-work", { mutations: [], noAction: true, run: ticketWorkCommand }],
+  ["consent-stop", { mutations: [], noAction: true, run: consentStopCommand }],
+  [
+    "ticket-work-close",
+    { mutations: [], noAction: true, run: ticketWorkCloseCommand },
+  ],
 ]);
 
 export function isMutating(

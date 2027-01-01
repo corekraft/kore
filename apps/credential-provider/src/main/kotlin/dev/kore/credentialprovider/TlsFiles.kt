@@ -1,9 +1,12 @@
 package dev.kore.credentialprovider
 
 import io.grpc.netty.GrpcSslContexts
+import io.netty.buffer.ByteBufAllocator
+import io.netty.handler.ssl.ApplicationProtocolNegotiator
 import io.netty.handler.ssl.ClientAuth
 import io.netty.handler.ssl.SslContext
 import io.netty.handler.ssl.SslContextBuilder
+import io.netty.handler.ssl.SslProvider
 import java.net.Socket
 import java.nio.file.Files
 import java.nio.file.Path
@@ -22,6 +25,7 @@ import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.KeyManagerFactorySpi
 import javax.net.ssl.ManagerFactoryParameters
 import javax.net.ssl.SSLEngine
+import javax.net.ssl.SSLSessionContext
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
 import javax.net.ssl.TrustManagerFactorySpi
@@ -30,13 +34,37 @@ import javax.net.ssl.X509ExtendedTrustManager
 
 private const val SERVER_ALIAS = "credential-provider"
 
-internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext =
-    GrpcSslContexts.configure(
-        SslContextBuilder.forServer(keyManagerFactory(BundleKeyManager(bundle, writeLine)))
-            .trustManager(trustManagerFactory(ClientCaTrustManager(clientCa, writeLine)))
-            .clientAuth(ClientAuth.REQUIRE)
-            .protocols("TLSv1.3"),
-    ).build()
+internal fun serverSslContext(bundle: Path, clientCa: Path, writeLine: (String) -> Unit): SslContext {
+    val keys = keyManagerFactory(BundleKeyManager(bundle, writeLine))
+    val trust = trustManagerFactory(ClientCaTrustManager(clientCa, writeLine))
+    return FreshSslContext {
+        GrpcSslContexts.configure(
+            SslContextBuilder.forServer(keys)
+                .trustManager(trust)
+                .clientAuth(ClientAuth.REQUIRE)
+                .protocols("TLSv1.3"),
+            SslProvider.JDK,
+        ).build()
+    }
+}
+
+internal class FreshSslContext(private val build: () -> SslContext) : SslContext() {
+    private val template: SslContext = build()
+
+    override fun isClient(): Boolean = template.isClient()
+
+    override fun cipherSuites(): List<String> = template.cipherSuites()
+
+    override fun applicationProtocolNegotiator(): ApplicationProtocolNegotiator =
+        template.applicationProtocolNegotiator()
+
+    override fun sessionContext(): SSLSessionContext = template.sessionContext()
+
+    override fun newEngine(alloc: ByteBufAllocator): SSLEngine = build().newEngine(alloc)
+
+    override fun newEngine(alloc: ByteBufAllocator, peerHost: String, peerPort: Int): SSLEngine =
+        build().newEngine(alloc, peerHost, peerPort)
+}
 
 internal class CurrentFile<T>(
     private val path: Path,
@@ -57,7 +85,7 @@ internal class CurrentFile<T>(
             return value
         } catch (failure: Exception) {
             writeLine(
-                "$variable names \"$path\", which cannot be used for a new connection: ${failure.message}. " +
+                "$variable names \"${escaped(path.toString())}\", which cannot be used for a new connection: ${escaped(failure.message.toString())}. " +
                     "Set $variable to $whatItHolds.",
             )
             throw failure
@@ -109,7 +137,7 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
         ProviderSettings.CLIENT_CA,
         "a PEM file of the CA that signs client certificates",
         writeLine,
-        ::trustManagerOf,
+        { trustManagerOf("client CA", it) },
     )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) {
@@ -126,6 +154,36 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
         val manager = current.get()
         refusedWith(writeLine) { manager.checkClientTrusted(chain, authType) }
     }
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+        current.get().checkServerTrusted(chain, authType, socket)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        current.get().checkServerTrusted(chain, authType, engine)
+
+    override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?) =
+        current.get().checkServerTrusted(chain, authType)
+
+    override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
+}
+
+internal class GrantsCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
+    private val current = CurrentFile(
+        caFile,
+        GrantsSettings.CA_FILE,
+        "a PEM file of the CA that signs the certificates of Grants and of the realm",
+        {},
+        { trustManagerOf("Grants and realm CA", it) },
+    )
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
+        current.get().checkClientTrusted(chain, authType, socket)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, engine: SSLEngine?) =
+        current.get().checkClientTrusted(chain, authType, engine)
+
+    override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?) =
+        current.get().checkClientTrusted(chain, authType)
 
     override fun checkServerTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =
         current.get().checkServerTrusted(chain, authType, socket)
@@ -170,13 +228,13 @@ private fun requireMatching(leaf: X509Certificate, key: PrivateKey) {
     }
 }
 
-private fun trustManagerOf(text: String): X509ExtendedTrustManager {
+private fun trustManagerOf(purpose: String, text: String): X509ExtendedTrustManager {
     val store = KeyStore.getInstance(KeyStore.getDefaultType()).apply { load(null, null) }
     pemBlocks(text).filter { it.first == "CERTIFICATE" }.forEachIndexed { index, block ->
-        store.setCertificateEntry("client-ca-$index", certificateOf(block.second))
+        store.setCertificateEntry("${purpose.lowercase().replace(' ', '-')}-$index", certificateOf(block.second))
     }
     check(store.size() > 0) {
-        "the client CA file has no CERTIFICATE block. Write the CA certificate into the file in PEM form."
+        "the $purpose file has no CERTIFICATE block. Write the CA certificate into the file in PEM form."
     }
     val factory = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(store) }
     return factory.trustManagers.filterIsInstance<X509ExtendedTrustManager>().first()

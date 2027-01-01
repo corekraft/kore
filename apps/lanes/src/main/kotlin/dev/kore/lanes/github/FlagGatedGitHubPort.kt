@@ -24,6 +24,8 @@ class FlagGatedGitHubPort(
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> = current().openPullRequests()
 
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> = current().openLeaves(productSlug)
+
     @Synchronized
     private fun current(): GitHubPort {
         if (!isOn(CLAIMS_FLAG, flags)) return offPort

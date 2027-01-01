@@ -26,6 +26,12 @@ nodeAddressCheck: |
       *) refuse ;;
     esac
   done
+credentialProvider:
+  - --credential-provider-name=kore
+  - --credential-provider-address=credential-provider.kore-credential-provider.svc:8443
+  - --credential-provider-server-name=credential-provider.kore-credential-provider.svc
+  - --credential-provider-ca-file=/run/servicedns.podcert.ate.dev/trust-bundle.pem
+  - --credential-provider-client-cert=/run/podidentity.podcert.ate.dev/credential-bundle.pem
 refusals:
   - refused_host_not_listed
   - refused_https_rule

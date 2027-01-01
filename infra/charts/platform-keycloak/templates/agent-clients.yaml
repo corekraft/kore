@@ -1,13 +1,61 @@
 {{- if .Values.agentClients.enabled }}
+{{- $laneScopes := include "platform-keycloak.laneScopes" . | fromJsonArray }}
+{{- $testClientsOn := index ($.Values.features | default dict) "lanes-token-scopes" }}
+{{- $release := $.Release.Namespace }}
 {{- range .Values.agentClients.clients }}
+{{- $client := . }}
+{{- $audience := .audience | default "" }}
+{{- $isTest := hasPrefix "test-" .name }}
+{{- $federated := eq .credential "federated-jwt" }}
 {{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .name) }}
 {{- fail (printf "The agent client %q is not a DNS label, so Kubernetes refuses it as an object name. Use up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit. Kore builds this name in agentClientRequests in tools/kore/src/config/identity-agent-clients.ts." .name) }}
 {{- end }}
-{{- if ne .credential "client-secret" }}
-{{- fail (printf "The agent client %q asks for the credential mode %q, which the chart does not map for agents. Give the client the credential mode client-secret, the only mode that an agent uses." .name .credential) }}
+{{- if not (has .credential (list "client-secret" "federated-jwt")) }}
+{{- fail (printf "The agent client %q asks for the credential mode %q, which the chart does not map for agents. Use client-secret, or federated-jwt for a test client, whose name starts with test-." .name .credential) }}
 {{- end }}
-{{- if and .audience (ne .audience "agent-runtime") }}
-{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime, the only audience an agent client takes." .name .audience) }}
+{{- if and .audience (not (has .audience (list "agent-runtime" "lanes"))) }}
+{{- fail (printf "The agent client %q names the audience %q, which the chart does not map. Set audience to agent-runtime or lanes, the audiences an agent client takes." .name .audience) }}
+{{- end }}
+{{- if $isTest }}
+{{- if not $federated }}
+{{- fail (printf "The test client %q takes the credential mode %q, but a test client takes only the credential mode %q. Set credential to federated-jwt, or rename the client without the test- prefix." .name .credential "federated-jwt") }}
+{{- end }}
+{{- if not $.Values.allowTestClients }}
+{{- fail (printf "The test client %q renders only where allowTestClients is true, which only the local overlay sets. This render has allowTestClients false. Remove the client from agentClients, or give it a name without the test- prefix." .name) }}
+{{- end }}
+{{- end }}
+{{- if $federated }}
+{{- if not $isTest }}
+{{- fail (printf "The agent client %q asks for the credential mode %q, which only a test client takes. A test client has a name that starts with test-. Give the client the credential mode client-secret, or rename it with the test- prefix." .name "federated-jwt") }}
+{{- end }}
+{{- if ne $audience "lanes" }}
+{{- fail (printf "The test client %q takes the credential mode federated-jwt, which needs the audience lanes, not %q. Set audience to lanes." .name $audience) }}
+{{- end }}
+{{- if not .product }}
+{{- fail (printf "The test client %q takes the credential mode federated-jwt, which needs one product. Set product to the one product that the client speaks for." .name) }}
+{{- end }}
+{{- if not (regexMatch (printf "^spiffe://[a-z0-9]([a-z0-9.-]*[a-z0-9])?/ns/%s/sa/%s$" $release .name) .clientId) }}
+{{- fail (printf "The test client %q takes the credential mode federated-jwt, so its clientId must be the SPIFFE id of its own ServiceAccount, spiffe://<trust domain>/ns/%s/sa/%s. Set clientId to that value. A pattern or a wildcard is refused." .name $release .name) }}
+{{- end }}
+{{- end }}
+{{- if and (eq $audience "lanes") (not .scopes) }}
+{{- fail (printf "The agent client %q names the audience %q but no scopes. Name the Lanes scopes the client takes in scopes. Use one of %s." .name $audience (join ", " $laneScopes)) }}
+{{- end }}
+{{- if and .scopes (ne $audience "lanes") }}
+{{- fail (printf "The agent client %q names scopes, which need the audience lanes. Set audience to lanes, or remove scopes." .name) }}
+{{- end }}
+{{- range .scopes }}
+{{- if not (has . $laneScopes) }}
+{{- fail (printf "The agent client %q names the scope %q, which is not a Lanes scope. Use one of %s." $client.name . (join ", " $laneScopes)) }}
+{{- end }}
+{{- end }}
+{{- if .product }}
+{{- if ne $audience "lanes" }}
+{{- fail (printf "The agent client %q names the product %q, which needs the audience lanes. Set audience to lanes, or remove product." .name .product) }}
+{{- end }}
+{{- if not (regexMatch "^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$" .product) }}
+{{- fail (printf "The agent client %q names the product %q, which is not a product slug. Use up to 63 lowercase letters, digits and hyphens, starting and ending with a letter or digit." .name .product) }}
+{{- end }}
 {{- end }}
 {{- if and .audience (not .suborg) }}
 {{- fail (printf "The agent client %q names the audience %q but no suborg. Add the home suborg of the client as suborg, so the token carries it in kore_suborg." .name .audience) }}
@@ -15,6 +63,7 @@
 {{- if and .suborg (not .audience) }}
 {{- fail (printf "The agent client %q names the suborg %q but no audience. Add audience agent-runtime, or remove suborg." .name .suborg) }}
 {{- end }}
+{{- if or (not $isTest) $testClientsOn }}
 ---
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
 kind: Client
@@ -34,6 +83,9 @@ spec:
     name: {{ .displayName }}
     enabled: {{ if .disabled }}false{{ else }}true{{ end }}
     accessType: CONFIDENTIAL
+{{- if $federated }}
+    clientAuthenticatorType: federated-jwt
+{{- end }}
     standardFlowEnabled: false
     implicitFlowEnabled: false
     directAccessGrantsEnabled: false
@@ -44,9 +96,50 @@ spec:
     fullScopeAllowed: false
     accessTokenLifespan: "300"
 {{- end }}
+{{- if $federated }}
+    extraConfig:
+      jwt.credential.issuer: "kubernetes-serviceaccounts"
+      jwt.credential.sub: {{ printf "system:serviceaccount:%s:%s" $release .name | quote }}
+{{- else }}
     clientSecretSecretRef:
       name: {{ .name }}-oidc
       key: client-secret
+{{- end }}
+{{- if not $federated }}
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: {{ .name }}-oidc
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  secretStoreRef:
+    kind: SecretStore
+    name: keycloak-secrets
+  refreshInterval: 1m
+  target:
+    name: {{ .name }}-oidc
+    creationPolicy: Owner
+    deletionPolicy: Delete
+  data:
+    - secretKey: client-secret
+      remoteRef:
+        key: {{ printf "keycloak/agent-clients/%s" .name | quote }}
+        property: value
+{{- end }}
+{{- if $federated }}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ .name }}
+  namespace: {{ $release }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+automountServiceAccountToken: false
+{{- end }}
 {{- if .audience }}
 ---
 apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
@@ -93,6 +186,77 @@ spec:
     addToAccessToken: true
     addToIdToken: false
     addToUserinfo: false
+{{- if .product }}
+---
+apiVersion: openidgroup.keycloak.m.crossplane.io/v1alpha1
+kind: HardcodedClaimProtocolMapper
+metadata:
+  name: {{ .name }}-product
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    name: {{ .name }} product
+    claimName: kore_product
+    claimValue: {{ .product | quote }}
+    claimValueType: String
+    addToAccessToken: true
+    addToIdToken: false
+    addToUserinfo: false
+{{- end }}
+{{- end }}
+{{- if $federated }}
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientDefaultScopes
+metadata:
+  name: {{ .name }}-default-scopes
+  namespace: {{ $release }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    defaultScopes:
+      - basic
+{{- end }}
+{{- if and .scopes (index ($.Values.features | default dict) "lanes-token-scopes") }}
+---
+apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
+kind: ClientOptionalScopes
+metadata:
+  name: {{ .name }}-lanes-scopes
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientIdRef:
+      name: {{ .name }}
+    optionalScopes:
+{{- range .scopes }}
+      - {{ . | quote }}
+{{- end }}
+{{- end }}
 {{- end }}
 {{- end }}
 {{- end }}

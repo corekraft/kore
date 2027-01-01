@@ -5,11 +5,7 @@ import type {
   WeeklyRestoreDrillInputs,
   WeeklyRestoreDrillVerdict,
 } from "./backup-drill.js";
-import {
-  NotBuiltError,
-  databaseBackupsFlag,
-  openbaoSnapshotsFlag,
-} from "./backup-records.js";
+import { NotBuiltError, databaseBackupsFlag } from "./backup-records.js";
 import {
   freshnessRecorder,
   parseBatchDatabases,
@@ -42,7 +38,6 @@ const credentialsDirWithoutDatabases =
   "--credentials-dir is only used with --databases, where an entry can name its own bucket; a single database uses the shared target";
 
 const unbuiltModes = new Map<string, { flag: string; ticket: number }>([
-  ["openbao-snapshot", { flag: openbaoSnapshotsFlag, ticket: 1659 }],
   ["weekly-restore-drill", { flag: databaseBackupsFlag, ticket: 1663 }],
 ]);
 
@@ -82,6 +77,8 @@ function parseBackupArgs(argv: readonly string[]) {
       "drill-recipient": { type: "string" },
       canary: { type: "boolean" },
       mode: { type: "string" },
+      "seal-key-id": { type: "string" },
+      "openbao-snapshots": { type: "string" },
       databases: { type: "string" },
       "password-dir": { type: "string" },
       "credentials-dir": { type: "string" },
@@ -117,6 +114,8 @@ async function backupDatabases(
   const config = backupConfigFromEnv(input.env);
   const clock = input.clock ?? (() => new Date());
   const record = freshnessRecorder(input.env);
+  const { dumpSignerFromEnv } = await import("./backup-dump-signing.js");
+  const sign = dumpSignerFromEnv(input.env);
   return await runBackupBatch(list, async (database) => {
     const store = s3ObjectStore(
       await databaseStoreConfig(config, database, values["credentials-dir"]),
@@ -132,6 +131,7 @@ async function backupDatabases(
           }),
         encrypt: (recipients, plaintext) =>
           encryptDump(input.runner, recipients, plaintext),
+        sign,
         store,
         record,
       },
@@ -195,6 +195,10 @@ export async function backupProgram(
   ) {
     return await weeklyRestoreDrill(input, input.weeklyDrill, values);
   }
+  if (values.mode === "openbao-snapshot") {
+    const wiring = await import("./backup-openbao-wiring.js");
+    return await wiring.runOpenBaoSnapshotFromFlags(input, values);
+  }
   refuseUnbuiltMode(values.mode);
   if (values.databases !== undefined) {
     return await backupDatabases(input, values, values.databases);
@@ -213,11 +217,14 @@ export async function backupProgram(
   };
   const config = backupConfigFromEnv(input.env);
   const { runner } = input;
+  const { dumpSignerFromEnv } = await import("./backup-dump-signing.js");
+  const sign = dumpSignerFromEnv(input.env);
   return await runBackup(
     {
       dump: (database) => dumpDatabase(runner, database),
       encrypt: (recipients, plaintext) =>
         encryptDump(runner, recipients, plaintext),
+      sign,
       store: s3ObjectStore({
         target: config.target,
         credentials: config.credentials,

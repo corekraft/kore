@@ -34,14 +34,20 @@ install need.
 
 1. [`sandbox-egress-hosts.txt`](../../../../apps/agent-runtime/src/main/resources/sandbox-egress-hosts.txt)
    is the only source of the hosts. No API of the service takes a host.
+
+   Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
 2. GitHub and package sources are not on the list.
 3. The service creates the egress policy of an actor after it creates the actor
    and before it resumes it.
 4. Before each resume, each command and each terminal, the service reads the
    policy back and compares it with the list.
+
+   Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
 5. The service starts nothing when the policy is absent, empty or different.
 6. The policy passes TLS to each host by its name, on port 443 only. The gateway
    does not decrypt it.
+
+   Exception: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
 7. The service refuses a line of the list that is a wildcard, holds a port or is
    an address.
 8. The service makes no policy for the golden actor.

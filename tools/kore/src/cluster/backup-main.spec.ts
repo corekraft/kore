@@ -1,12 +1,14 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { backupProgram, reportBackup } from "./backup-main.js";
 import { backupConfigFromEnv } from "./backup-config.js";
+import { dumpSignerFromEnv } from "./backup-dump-signing.js";
 import { runBackup } from "./backup-run.js";
 import { s3ObjectStore } from "./backup-s3.js";
 import { dumpDatabase, encryptDump } from "./backup-tools.js";
 import { fakeRunner } from "./cluster-support.js";
 
 vi.mock("./backup-config.js");
+vi.mock("./backup-dump-signing.js");
 vi.mock("./backup-run.js");
 vi.mock("./backup-s3.js");
 vi.mock("./backup-tools.js");
@@ -20,6 +22,7 @@ const TARGET = {
   pathStyle: true,
 };
 const CREDENTIALS = { accessKeyId: "AK", secretAccessKey: "SK" };
+const SIGNER = vi.fn();
 const OUTCOME = {
   object: "vps/golden-path/pg-main/app/x.sql.age",
   manifest: "vps/golden-path/pg-main/app/x.sql.age.manifest.json",
@@ -59,6 +62,7 @@ function program(args: readonly string[] = argv) {
 }
 
 beforeEach(() => {
+  vi.mocked(dumpSignerFromEnv).mockReturnValue(SIGNER);
   vi.mocked(backupConfigFromEnv).mockReturnValue({
     target: TARGET,
     credentials: CREDENTIALS,
@@ -117,6 +121,12 @@ test("the dump and the encryption are the pg_dump and age adapters over the runn
   );
 });
 
+test("the backup signs manifests with the signer from the job environment", async () => {
+  await program();
+  expect(dumpSignerFromEnv).toHaveBeenCalledWith({});
+  expect(vi.mocked(runBackup).mock.calls[0]?.[0].sign).toBe(SIGNER);
+});
+
 test("a missing name is refused by its flag, and nothing is dumped", async () => {
   await expect(program(withoutCluster)).rejects.toThrow(
     "--cluster is required",
@@ -138,11 +148,11 @@ test("an unknown flag is refused rather than ignored", async () => {
   await expect(program([...argv, "--purge"])).rejects.toThrow(/Unknown option/);
 });
 
-test("the openbao-snapshot mode refuses before anything runs, naming openbao-snapshots and #1659", async () => {
+test("the openbao-snapshot mode with no openbao-snapshots value refuses before anything runs, and names the flag", async () => {
   await expect(
     program([...argv, "--mode", "openbao-snapshot"]),
   ).rejects.toThrow(
-    "kore-backup --mode openbao-snapshot is not built yet: it is gated by the flag openbao-snapshots and built by #1659, so it refuses until then",
+    "--openbao-snapshots is required: the chart hands the openbao-snapshots flag state to the job, so a run with no value refuses before anything is read",
   );
   expect(backupConfigFromEnv).not.toHaveBeenCalled();
   expect(runBackup).not.toHaveBeenCalled();

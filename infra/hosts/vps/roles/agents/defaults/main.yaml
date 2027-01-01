@@ -26,6 +26,9 @@ agents_tools:
 agents_herdr_core_version: "0.1.23"
 agents_herdr_core_sha256: "c2779a183d8dae5183e08a3492b7fcb24e95d5da26386428365a884a9c02066d"
 
+agents_t3_version: "0.1.18"
+agents_t3_sha256: "f0e117ca1fd9319a6161db432f99db7f51ef26d59e1efdb5dd3001eab97f75b2"
+
 agents_beads_version: "1.3.4"
 agents_beads_sha256: "175c26904bde3ff9168d2282ff6b56f17b17f60c22fa5acb3dacc9fb3465303a"
 
@@ -58,7 +61,7 @@ agents_ssh_pubkey_files:
 
 agents_gh_helper: "!/home/{{ agents_user }}/.local/share/mise/shims/gh auth git-credential"
 agents_gh_real: "/home/{{ agents_user }}/.local/share/mise/shims/gh"
-agents_gh_reader_mint: "/usr/bin/env node /home/{{ agents_user }}/development/corekraft/kore/skills/bin/harness.mjs gh-reader token"
+agents_gh_reader_mint: "/home/{{ agents_user }}/.local/share/mise/shims/node /home/{{ agents_user }}/development/corekraft/kore/skills/bin/harness.mjs gh-reader token"
 
 agents_git_user_name: Jun Jose
 agents_git_user_email: junners@users.noreply.github.com

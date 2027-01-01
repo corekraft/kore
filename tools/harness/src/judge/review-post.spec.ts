@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PrComment, PrView } from "./checks.js";
+import { JudgeError } from "./errors.js";
 import { postReview, type ReviewRequest } from "./review-post.js";
 import { reviewBody, verdictText } from "./review-verdict.js";
 import { formatSender, withoutSender, type Sender } from "../sender/index.js";
@@ -15,6 +16,7 @@ vi.mock("../sender/index.js", () => ({
 }));
 
 const HEAD = "abc1234def5678abc1234def5678abc1234def56";
+const OLD_HEAD = "0000000000000000000000000000000000000000";
 const URL = "https://github.com/corekraft/kore/pull/42#issuecomment-1";
 const BODY = "BODY for the head";
 const SENDER = "sender: writer fix-x (review post)";
@@ -41,6 +43,7 @@ const comment = (body: string): PrComment => ({
 
 const request = (findings: string[] = [], dryRun = false): ReviewRequest => ({
   pr: 42,
+  head: HEAD,
   findings,
   dryRun,
   sender: WHO,
@@ -54,6 +57,32 @@ function formatter(words: string) {
 beforeEach(() => {
   vi.mocked(formatSender).mockReturnValue(SENDER);
   vi.mocked(withoutSender).mockImplementation((body) => body);
+});
+
+describe("postReview posts only the head the reviewer read", () => {
+  it("writes the named head in the verdict and posts it when it equals the present head", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    post.mockResolvedValue(URL);
+    const done = await postReview({ ...request(), head: HEAD }, view(), post);
+    expect(reviewBody).toHaveBeenCalledWith(HEAD, []);
+    expect(done.head).toBe(HEAD.slice(0, 8));
+    expect(post).toHaveBeenCalledExactlyOnceWith(SENT);
+  });
+
+  it("refuses a moved head, posts nothing, and names both heads and the next step", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    await expect(
+      postReview({ ...request(), head: OLD_HEAD }, view(), post),
+    ).rejects.toThrow(JudgeError);
+    await expect(
+      postReview({ ...request(), head: OLD_HEAD }, view(), post),
+    ).rejects.toThrow(
+      `PR #42's present head is ${HEAD}, not the named head ${OLD_HEAD} that the reviewer read. Nothing was posted. Review the new head ${HEAD} first. Then post that verdict with the head of that review.`,
+    );
+    expect(post).not.toHaveBeenCalled();
+  });
 });
 
 describe("postReview posts the formatted verdict once per head", () => {
@@ -140,6 +169,56 @@ describe("postReview counts only the named Reviewer's verdict as already posted"
     formatter("No violations.");
     const post = vi.fn<(body: string) => Promise<string>>();
     const done = await postReview(request(), view([owner(BODY)]), post);
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
+});
+
+const LINE = "review-run: worktree fix-x at HEAD, bundle BUNDLE";
+const OTHER_LINE = "review-run: worktree main-copy at HEAD, bundle BUNDLE";
+
+describe("postReview puts the review-run line after the verdict, so a later run can tell which worktree and bundle made it", () => {
+  it("posts the verdict, then the review-run line the request carries", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    post.mockResolvedValue(URL);
+    await postReview({ ...request(), runLine: LINE }, view(), post);
+    expect(post).toHaveBeenCalledExactlyOnceWith(`${SENT}\n${LINE}`);
+  });
+
+  it("posts again when the same verdict is on the head from another worktree's line", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    post.mockResolvedValue(URL);
+    const done = await postReview(
+      { ...request(), runLine: LINE },
+      view([comment(`${BODY}\n${OTHER_LINE}`)]),
+      post,
+    );
+    expect(post).toHaveBeenCalledOnce();
+    expect(done.posted).toBe(true);
+  });
+
+  it("posts nothing when the same verdict and the same line are already on the head", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(
+      { ...request(), runLine: LINE },
+      view([comment(`${BODY}\n${LINE}`)]),
+      post,
+    );
+    expect(post).not.toHaveBeenCalled();
+    expect(done.posted).toBe(false);
+  });
+
+  it("posts nothing when a post with no run line finds the same verdict on the head with its line, so a review post cannot repeat a review run", async () => {
+    formatter("No violations.");
+    const post = vi.fn<(body: string) => Promise<string>>();
+    const done = await postReview(
+      request(),
+      view([comment(`${BODY}\n${LINE}`)]),
+      post,
+    );
     expect(post).not.toHaveBeenCalled();
     expect(done.posted).toBe(false);
   });

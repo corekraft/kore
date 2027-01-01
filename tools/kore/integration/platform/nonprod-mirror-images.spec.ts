@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterAll, beforeAll, test } from "vitest";
+import { beforeAll, test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import { loadRepository, type Repository } from "../../src/config/index.js";
 import { classifyImage, platformRender } from "../../src/platform/index.js";
@@ -19,23 +19,10 @@ const componentsTurnedOn = [
   "kore-agent-runtime",
 ];
 
-const sandboxFixture = {
-  sandbox: {
-    image:
-      "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox@sha256:49c25ddfa9bbc3a6c679a197b87a7b02f42fb3ecd36874226b0e8d30bdd28f3d",
-    mirror: "ghcr.io/corekraft/kore/mirror/agent-runtime-agent-sandbox",
-  },
-};
-
-function withFlagsOn(repository: Repository, fixture: string): Repository {
+function withFlagsOn(repository: Repository): Repository {
   const features = Object.fromEntries(
     flagsTurnedOn.map((flag) => [flag, true]),
   );
-  const componentValues = { ...repository.environment.componentValues };
-  componentValues["kore-agent-substrate"] = [
-    ...(componentValues["kore-agent-substrate"] ?? []),
-    fixture,
-  ];
   const components = repository.catalog.components
     .filter(({ name }) => componentsTurnedOn.includes(name))
     .map((component) => ({ ...component, dependencies: [] }));
@@ -44,7 +31,6 @@ function withFlagsOn(repository: Repository, fixture: string): Repository {
     environment: {
       ...repository.environment,
       features: { ...repository.environment.features, ...features },
-      componentValues,
     },
     catalog: { ...repository.catalog, components },
   };
@@ -85,19 +71,11 @@ const renderTimeout = 900_000;
 
 let repository: Repository;
 let images: string[];
-let fixtureDirectory: string;
 
 beforeAll(async () => {
-  fixtureDirectory = await mkdtemp(join(tmpdir(), "kore-nonprod-sandbox-"));
-  const fixture = join(fixtureDirectory, "sandbox.json");
-  await writeFile(fixture, JSON.stringify(sandboxFixture));
-  repository = withFlagsOn(await loadRepository("nonprod"), fixture);
+  repository = withFlagsOn(await loadRepository("nonprod"));
   images = await renderedImages(repository);
 }, renderTimeout);
-
-afterAll(async () => {
-  await rm(fixtureDirectory, { recursive: true, force: true });
-});
 
 test("every image of the nonprod components that the agent-runtime service and Substrate flags turn on is one that enforce accepts", () => {
   assert.ok(images.length > 0, "the components name at least one image");

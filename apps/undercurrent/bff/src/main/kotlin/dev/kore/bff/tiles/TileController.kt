@@ -29,6 +29,7 @@ class TileController(
     private val signin: SigninSettings,
     private val prober: ProberCredentialCheck,
     private val probeLimit: ProbeWriteLimit,
+    private val signinTestWrites: SigninTestWrites,
 ) {
     @PostMapping
     fun write(
@@ -60,7 +61,19 @@ class TileController(
         val signedIn = request.userPrincipal != null
         val writeHeader = request.getHeader(WRITE_HEADER)
         val unmarked = headerRefusal(signin, signedIn, writeHeader)
-        if (unmarked != null) return ResponseEntity.status(unmarked).build<Any>()
+        val signinTest = signinTestWrites.refusalText(request.userPrincipal)
+        return when {
+            signinTest != null -> signinTestRefusal(signinTest)
+            unmarked != null -> ResponseEntity.status(unmarked).build<Any>()
+            else -> tileWrite(body, signedIn, writeHeader)
+        }
+    }
+
+    private fun tileWrite(
+        body: Map<String, Any?>,
+        signedIn: Boolean,
+        writeHeader: String?,
+    ): ResponseEntity<*> {
         val tile = tileFrom(body)
         val refusal = writeRefusal(signin, signedIn, tile, writeHeader)
         return when {
@@ -69,6 +82,9 @@ class TileController(
             else -> store(tile)
         }
     }
+
+    private fun signinTestRefusal(text: String): ResponseEntity<ErrorResponse> =
+        ResponseEntity.status(HttpStatus.FORBIDDEN).body(ErrorResponse(text))
 
     private fun probeLimited(): ResponseEntity<ErrorResponse> =
         ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
@@ -98,7 +114,17 @@ class TileController(
         }
         val signedIn = request.userPrincipal != null
         val unmarked = headerRefusal(signin, signedIn, request.getHeader(WRITE_HEADER))
+        val signinTest =
+            if (isBearer(authorization)) {
+                null
+            } else {
+                signinTestWrites.refusalText(request.userPrincipal)
+            }
         return when {
+            signinTest != null -> {
+                signinTestRefusal(signinTest)
+            }
+
             unmarked != null -> {
                 ResponseEntity.status(unmarked).build()
             }

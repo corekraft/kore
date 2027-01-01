@@ -1,15 +1,13 @@
 import type { CliDeps, CommandHelp } from "../runtime/index.js";
 import { hookCommand, type HookResult } from "./io.js";
 import { checkoutOf, loadReport } from "./test-budget-checkout.js";
+import { packageProblems } from "./test-budget-package.js";
 import { rerunSlow } from "./test-budget-rerun.js";
 import type { BudgetReport } from "./test-budget-reporter.js";
 
 const SPEC_MS = 1000;
 const SPEC_MARGIN_PERCENT = 40;
 const BASE_WORKERS = 2;
-const PACKAGE_MS = 120_000;
-const HARNESS_PACKAGE_MS = 240_000;
-const HARNESS_PACKAGE = "tools/harness";
 const SLOWEST = 10;
 const LIST = "unconverted.txt";
 
@@ -175,28 +173,6 @@ function specWarnings(
     : [];
 }
 
-function packageLimitMs(packageDir: string): number {
-  return packageDir === HARNESS_PACKAGE ? HARNESS_PACKAGE_MS : PACKAGE_MS;
-}
-
-function packageProblems(
-  report: BudgetReport,
-  lists: Map<string, string[]>,
-  packageDir: string,
-): string[] {
-  const everyListEmpty = [...lists.values()].every((e) => e.length === 0);
-  if (!everyListEmpty || report.files.length === 0) {
-    return [];
-  }
-  const total = report.runMs;
-  const limit = packageLimitMs(packageDir);
-  return total > limit
-    ? [
-        `test-budget: the ${packageDir} unit run took ${whole(total)} ms, ${whole(total - limit)} ms over the ${limit} ms package budget, startup and global setup included; the slowest specs are printed above, so speed those up or split them (ADR 0098)`,
-      ]
-    : [];
-}
-
 async function check(
   deps: CliDeps,
   packageDir: string,
@@ -252,7 +228,7 @@ async function check(
 
 const testBudgetHelp: CommandHelp = {
   purpose:
-    "Checks the speed budget of a unit run. A converted test over 100 ms is run once more through vitest, alone, when it is one of the five slowest such tests. It passes when that rerun is within 100 ms, with a warning on stdout. It fails when the rerun is over 100 ms, exits non-zero, or leaves no readable time, and a slower test beyond the five fails without a rerun. A converted spec file over its budget by more than a 40% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, or 240 s for tools/harness; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
+    "Checks the speed budget of a unit run. A converted test over 100 ms is run once more through vitest, alone, when it is one of the five slowest such tests. It passes when that rerun is within 100 ms, with a warning on stdout. It fails when the rerun is over 100 ms, exits non-zero, or leaves no readable time, and a slower test beyond the five fails without a rerun. A converted spec file over its budget by more than a 40% margin (1 s at two workers, scaled up with the workers the run used), or the package's unit run over its limit (120 s, 240 s for tools/harness, 150 s for each tools/harness shard, or 75 s for each tools/kore shard; once every unconverted list is empty) fails and names what was slow. A spec file over its budget by no more than the margin passes with a warning on stdout. It prints the ten slowest tests on stdout whether it passes or fails.",
   when: "The package's test:budget script runs it after npm run test:unit writes the report; run it by hand after a unit run to see the slowest tests.",
   whenNot:
     "To check that each converted source file has its spec, use harness hook unit-specs; to run the tests, use the package's npm run test:unit.",

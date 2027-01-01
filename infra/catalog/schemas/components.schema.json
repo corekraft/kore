@@ -48,6 +48,12 @@
         ],
         "properties": {
           "name": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "description": "The plain name that the cockpit shows beside the catalog name. A record without one shows its catalog name."
+          },
           "phase": {
             "enum": [
               "bootstrap",
@@ -99,6 +105,14 @@
           "readinessFlags": {
             "type": "object",
             "description": "Readiness resources that exist only while a flag is on, keyed by the resource name (in readiness) with the flag as value; a flag-off resource is not waited on.",
+            "additionalProperties": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9-]*$"
+            }
+          },
+          "readinessOffFlags": {
+            "type": "object",
+            "description": "Readiness resources that a flag turns off, keyed by the resource name (in readiness) with the flag as value; a resource is not waited on while its flag is on, because the flag stops the chart from rendering it.",
             "additionalProperties": {
               "type": "string",
               "pattern": "^[a-z][a-z0-9-]*$"

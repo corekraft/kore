@@ -137,13 +137,23 @@
       "type": "boolean"
     },
     "projectedToken": {
-      "description": "Opt-in, absent by default: each BFF mounts one projected ServiceAccount token for one audience, at path, read-only. The token is the service's own ServiceAccount, so it needs serviceIdentity and a bff. The chart refuses an empty audience, an audience that is not lower-case words joined by hyphens, such as undercurrent-registration, a lifetime outside 600 to 3600 seconds and a path under /var/run/secrets/kubernetes.io; with no projectedToken, every render is unchanged.",
+      "description": "Opt-in, absent by default: each BFF mounts one projected ServiceAccount token for one audience, at path, read-only. The token is the service's own ServiceAccount, so it needs serviceIdentity and a bff. The chart refuses an empty audience, an audience that is neither lower-case words joined by hyphens, such as undercurrent-registration, nor the realm issuer URL, https://<host>/realms/platform, a lifetime outside 600 to 3600 seconds and a path under /var/run/secrets/kubernetes.io; with no projectedToken, every render is unchanged.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
         "audience": { "type": "string" },
         "path": { "type": "string" },
         "expirationSeconds": { "type": "integer" }
+      }
+    },
+    "registration": {
+      "description": "Opt-in, absent by default: the BFF gets the settings of the registration route of the Undercurrent server. Its variables are UNDERCURRENT_REGISTRATION_*, which only that server reads, so this value does nothing for another service. Each variable is set only when its key is set, so an unset key leaves its variable out and the server refuses until it is given. With keySetUrl set, the BFF also mounts the cluster CA from kube-root-ca.crt and a projected ServiceAccount token of the account the pod runs as, read-only, which the key set fetch uses: the service's own account with serviceIdentity, otherwise the namespace's default account. With no registration value, every render is unchanged.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "issuer": { "type": "string" },
+        "keySetUrl": { "type": "string" },
+        "subjects": { "type": "string" }
       }
     },
     "bffSharedSession": {
@@ -280,6 +290,10 @@
           }
         }
       }
+    },
+    "hasFrontend": {
+      "description": "Set by the golden-path ApplicationSet from the Service record's spec.components, and only while the delivery has componentDeclarations on. true: the record declares a frontend, so frontend.image is required. false: the record declares a bff and no frontend, so frontend.image must be absent, every path routes to the bff, and externalFrontend must be absent. Absent: the render is as before.",
+      "type": "boolean"
     },
     "externalFrontend": {
       "description": "Declared by a service whose frontend is hosted outside the cluster, the escape hatch of static frontends served in the cluster as signed images. Read only while golden-path-external-frontend is on; off, the key is ignored and every render is unchanged. The declaration needs bff. With it the chart renders the BFF alone, with no frontend workload, even when the delivery sets frontend.image, and carries reason on the BFF as an annotation; reason must be a non-blank string saying why the frontend is outside the cluster. Absent, the frontend renders in the cluster as before.",

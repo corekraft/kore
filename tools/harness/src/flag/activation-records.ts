@@ -2,6 +2,7 @@ import type { FileSystem } from "../runtime/index.js";
 import { FlagError } from "./overlay.js";
 
 export const ACTIVATION_RECORDS = "infra/activations.yaml";
+export const MEASUREMENT_PROOF = "measurement";
 
 export interface ActivationRecord {
   flag: string;
@@ -63,13 +64,28 @@ export function activationLabels(
   );
 }
 
+function isMeasurement(proof: string): boolean {
+  return proof === MEASUREMENT_PROOF;
+}
+
+function changesMeasurement(
+  last: ActivationRecord,
+  record: ActivationRecord,
+): boolean {
+  return isMeasurement(last.proof) !== isMeasurement(record.proof);
+}
+
 export function withActivationRecord(
   text: string | null,
   record: ActivationRecord,
 ): string | undefined {
   const records = parseActivationRecords(text);
   const label = `${record.flag}@${record.environment}`;
-  if (activationLabels(records).has(label)) {
+  const sameTurnOn = records.filter(
+    (entry) => `${entry.flag}@${entry.environment}` === label,
+  );
+  const last = sameTurnOn.at(-1);
+  if (last !== undefined && !changesMeasurement(last, record)) {
     return undefined;
   }
   const file: RecordFile = { activations: [...records, record] };

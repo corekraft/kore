@@ -37,6 +37,12 @@ backupJobs:
   lastSuccessTimestampMetric: "kore:backup_last_success_timestamp_seconds"
   lastSuccessSizeMetric: "kore:backup_last_success_size_bytes"
   deadlineSeconds: 3600
+  openbaoNamespace: openbao
+  openbaoCluster: openbao
+  openbaoAddress: "http://openbao-active.openbao:8200"
+  openbaoTokenAudience: openbao
+  openbaoBackupSignAudience: openbao-backup-sign
+  openbaoSnapshotEgress: []
   resources: { cpu: 250m, memory: 384Mi }
   watcherProbePort: 8081
   watcherResources: { cpu: 10m, cpuLimit: 100m, memory: 96Mi }

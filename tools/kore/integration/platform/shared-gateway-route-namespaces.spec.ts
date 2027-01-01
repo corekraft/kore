@@ -206,7 +206,7 @@ function onSharedGateway(repository: Repository, found: Route[]): Route[] {
   );
 }
 
-test("with every flag on, each chart's route on the shared Gateway sits in a namespace some owner labels", async () => {
+test("with every flag on except openbao-snapshots, each chart's route on the shared Gateway sits in a namespace some owner labels", async () => {
   const repository = allFlagsOn(await loadRepository("local"));
   const delivery = renderDelivery(repository);
   const attached = onSharedGateway(repository, [

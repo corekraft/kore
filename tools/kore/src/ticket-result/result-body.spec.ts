@@ -134,11 +134,16 @@ test("refuses more than 200 files", async () => {
 });
 
 test("refuses more than 5 MiB in total", async () => {
-  const files = Array.from({ length: 6 }, (_, index) => ({
-    path: `docs/p${index}.md`,
-    text: "x".repeat(MIB),
-  }));
-  await expect(readBody(resultOf(files))).rejects.toThrow(/5 MiB/);
+  const files: Entry[] = [
+    ...Array.from({ length: 5 }, (_, index) => ({
+      path: `docs/p${index}.md`,
+      text: "x".repeat(MIB),
+    })),
+    { path: "docs/last.md", text: "x" },
+  ];
+  await expect(
+    readBody(resultOf(files, { digest: "0".repeat(64) })),
+  ).rejects.toThrow(/5 MiB/);
 });
 
 const RELAY = "apps/agent-runtime/image/relay.py";

@@ -1,8 +1,8 @@
 {{- $patch := fromYaml (.Files.Get "patches/egress-gateway.yaml") }}
 {{- $hosts := .Values.egress.hosts }}
 {{- range $setting, $_ := .Values.egress }}
-{{- if not (has $setting (list "hosts" "nodeRanges")) }}
-{{- fail (printf "egress.%s is not a setting. Set egress.hosts or egress.nodeRanges. The gateway passes on only port 443." $setting) }}
+{{- if not (has $setting (list "hosts" "nodeRanges" "grants")) }}
+{{- fail (printf "egress.%s is not a setting. Set egress.hosts, egress.nodeRanges or egress.grants. The gateway passes on port 443 to listed names and on the port of each grant." $setting) }}
 {{- end }}
 {{- end }}
 {{- if not (kindIs "slice" $hosts) }}
@@ -12,6 +12,53 @@
 {{- if not (regexMatch "^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]+$" (toString $host)) }}
 {{- fail (printf "egress.hosts holds %q. Write one full host name in lower case, such as api.example.com: no wildcard, no IP address, no port and no dot at the end." (toString $host)) }}
 {{- end }}
+{{- end }}
+{{- $grants := .Values.egress.grants }}
+{{- if not (kindIs "slice" $grants) }}
+{{- fail "egress.grants is not a list. Write a list of grant hosts with their ports, or [] to let nothing out." }}
+{{- end }}
+{{- $grantPorts := list }}
+{{- $grantEntries := list }}
+{{- range $grant := $grants }}
+{{- if not (kindIs "map" $grant) }}
+{{- fail (printf "egress.grants holds %v. Write each grant as a mapping with host, port, podPort and address, such as {host: recording-api.kore-credential-provider.svc, port: 80, podPort: 8080, address: 10.96.0.60}." $grant) }}
+{{- end }}
+{{- if ne (keys $grant | sortAlpha | join ",") "address,host,podPort,port" }}
+{{- fail (printf "egress.grants holds %v. Write each grant with exactly host, port, podPort and address, such as {host: recording-api.kore-credential-provider.svc, port: 80, podPort: 8080, address: 10.96.0.60}." $grant) }}
+{{- end }}
+{{- $host := toString (index $grant "host") }}
+{{- if not (regexMatch "^[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.[a-z0-9]([a-z0-9-]*[a-z0-9])?\\.svc$" $host) }}
+{{- fail (printf "egress.grants holds host %q. Write the full Service name of the receiver in lower case, such as recording-api.kore-credential-provider.svc: no cluster.local, no dot at the end and no port." $host) }}
+{{- end }}
+{{- $port := index $grant "port" }}
+{{- $portNumber := 0 }}
+{{- $portOk := false }}
+{{- if or (kindIs "float64" $port) (kindIs "int" $port) (kindIs "int64" $port) }}
+{{- $portNumber = int $port }}
+{{- $portOk = and (ge $portNumber 1) (le $portNumber 65535) (eq (float64 $port) (float64 $portNumber)) }}
+{{- end }}
+{{- if not $portOk }}
+{{- fail (printf "egress.grants holds port %q. Write a TCP port from 1 to 65535 as a number, such as port: 80." (toString $port)) }}
+{{- end }}
+{{- $podPort := index $grant "podPort" }}
+{{- $podPortNumber := 0 }}
+{{- $podPortOk := false }}
+{{- if or (kindIs "float64" $podPort) (kindIs "int" $podPort) (kindIs "int64" $podPort) }}
+{{- $podPortNumber = int $podPort }}
+{{- $podPortOk = and (ge $podPortNumber 1) (le $podPortNumber 65535) (eq (float64 $podPort) (float64 $podPortNumber)) }}
+{{- end }}
+{{- if not $podPortOk }}
+{{- fail (printf "egress.grants holds pod port %q. Write a TCP port from 1 to 65535 as a number, such as podPort: 8080." (toString $podPort)) }}
+{{- end }}
+{{- $address := toString (index $grant "address") }}
+{{- if not (regexMatch "^((25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])\\.){3}(25[0-5]|2[0-4][0-9]|1[0-9]{2}|[1-9]?[0-9])$" $address) }}
+{{- fail (printf "egress.grants holds address %q. Write the fixed IPv4 address of the Service, such as address: 10.96.0.60." $address) }}
+{{- end }}
+{{- if regexMatch "^(127\\.|169\\.254\\.)" $address }}
+{{- fail (printf "egress.grants holds address %q, which is a loopback or link-local address. Write the fixed IPv4 address of the Service, such as address: 10.96.0.60." $address) }}
+{{- end }}
+{{- $grantPorts = append $grantPorts $portNumber }}
+{{- $grantEntries = append $grantEntries (dict "host" $host "port" $portNumber "podPort" $podPortNumber "address" $address) }}
 {{- end }}
 {{- if not (kindIs "slice" .Values.egress.nodeRanges) }}
 {{- fail "egress.nodeRanges is not a list. Write a list of IPv4 ranges, such as [203.0.113.7/32], or []." }}
@@ -34,12 +81,21 @@
 {{- $manager := (index (index $listener.filter_chains 0).filters 0).typed_config }}
 {{- $_ := set $manager "access_log" (list (include "substrate.accessLog" $patch.connectLog | fromJson)) }}
 {{- $route := index (index $manager.route_config.virtual_hosts 0).routes 0 }}
+{{- if not (empty $grants) }}
+{{- $destination := index $route "route" }}
+{{- $routes := list }}
+{{- range $port := uniq (concat (list 443) $grantPorts) }}
+{{- $routes = append $routes (dict "match" (dict "connect_matcher" (dict) "headers" (list (dict "name" ":authority" "string_match" (dict "suffix" (printf ":%d" $port))))) "route" $destination) }}
+{{- end }}
+{{- $_ := set (index $manager.route_config.virtual_hosts 0) "routes" $routes }}
+{{- else }}
 {{- $_ := set $route.match "headers" (list (dict "name" ":authority" "string_match" (dict "suffix" ":443"))) }}
+{{- end }}
 {{- range $filter := $manager.http_filters }}
 {{- if eq $filter.name "envoy.filters.http.set_filter_state" }}
 {{- $kept := list }}
 {{- range $value := $filter.typed_config.on_request_headers }}
-{{- if ne $value.object_key "envoy.upstream.dynamic_port" }}{{- $kept = append $kept $value }}{{- end }}
+{{- if not (and (empty $grants) (eq $value.object_key "envoy.upstream.dynamic_port")) }}{{- $kept = append $kept $value }}{{- end }}
 {{- end }}
 {{- $_ := set $filter.typed_config "on_request_headers" $kept }}
 {{- end }}
@@ -47,6 +103,7 @@
 {{- else if eq $listener.name "mitm_listener" }}
 {{- $_ := unset $listener "access_log" }}
 {{- $chains := list }}
+{{- $cleartext := dict }}
 {{- range $chain := $listener.filter_chains }}
 {{- if eq $chain.name "egress_passthrough" }}
 {{- $resolver = (index $chain.filters 0).typed_config.dns_cache_config }}
@@ -60,7 +117,26 @@
 {{- $_ := set $resolver "dns_lookup_family" "V4_ONLY" }}
 {{- $_ := set (index $chain.filters 1).typed_config "access_log" (list (include "substrate.accessLog" $patch.passthroughLog | fromJson)) }}
 {{- if $hosts }}{{- $chains = append $chains $chain }}{{- end }}
+{{- else if eq $chain.name "egress_cleartext" }}
+{{- if not (empty $grants) }}{{- $cleartext = $chain }}{{- end }}
 {{- end }}
+{{- end }}
+{{- if and (not (empty $grants)) (not (empty $cleartext)) }}
+{{- $hcm := index (index $cleartext "filters") 0 }}
+{{- $hcmConfig := index $hcm "typed_config" }}
+{{- $_ := set $hcmConfig "access_log" (list (include "substrate.accessLog" $patch.passthroughLog | fromJson)) }}
+{{- $upstream := index (index $hcmConfig "route_config" "virtual_hosts") 0 }}
+{{- $grantVirtuals := list }}
+{{- range $index, $entry := $grantEntries }}
+{{- $route := deepCopy (index $upstream.routes 0) }}
+{{- $_ := set $route "route" (dict "cluster" (printf "egress_grant_%d" $index) "timeout" "0s") }}
+{{- $perRoute := dict "@type" "type.googleapis.com/envoy.extensions.filters.http.dynamic_forward_proxy.v3.PerRouteConfig" "disabled" true }}
+{{- $_ := set $route "typed_per_filter_config" (dict "envoy.filters.http.dynamic_forward_proxy" $perRoute) }}
+{{- $domains := list (index $entry "host") (printf "%s:%d" (index $entry "host") (index $entry "port")) }}
+{{- $grantVirtuals = append $grantVirtuals (dict "name" (printf "grant-%d" $index) "domains" $domains "routes" (list $route)) }}
+{{- end }}
+{{- $_ := set (index $hcmConfig "route_config") "virtual_hosts" $grantVirtuals }}
+{{- $chains = prepend $chains $cleartext }}
 {{- end }}
 {{- range $reason := $patch.refusals }}
 {{- $line := dict "time" "%START_TIME%" "actor" "%FILTER_STATE(dev.ate.actor.identity:PLAIN)%" "reason" $reason }}
@@ -68,7 +144,12 @@
 {{- $chains = append $chains (dict "name" $reason "filters" (list (dict "name" "envoy.filters.network.tcp_proxy" "typed_config" $proxy))) }}
 {{- end }}
 {{- $_ := set $listener "filter_chains" $chains }}
-{{- $_ := set $listener "filter_chain_matcher" (include "substrate.verdicts" $hosts | fromYaml) }}
+{{- $verdicts := include "substrate.verdicts" $hosts | fromYaml }}
+{{- if not (empty $grants) }}
+{{- $map := index $verdicts "matcher_tree" "exact_match_map" "map" }}
+{{- $_ := set $map "cleartext" (include "substrate.action" "egress_cleartext" | fromJson) }}
+{{- end }}
+{{- $_ := set $listener "filter_chain_matcher" $verdicts }}
 {{- end }}
 {{- end }}
 {{- $clusters := list }}
@@ -79,6 +160,14 @@
 {{- if has $cluster.name (list "envoy_admin" "mitm_internal" "ext_proc_server" "egress_forward_proxy_passthrough") }}
 {{- $clusters = append $clusters $cluster }}
 {{- end }}
+{{- end }}
+{{- range $index, $entry := $grantEntries }}
+{{- $name := printf "egress_grant_%d" $index }}
+{{- $socket := dict "address" (index $entry "address") "port_value" (index $entry "port") }}
+{{- $endpoint := dict "endpoint" (dict "address" (dict "socket_address" $socket)) }}
+{{- $load := dict "cluster_name" $name "endpoints" (list (dict "lb_endpoints" (list $endpoint))) }}
+{{- $protocol := dict "@type" "type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions" "use_downstream_protocol_config" (dict "http_protocol_options" (dict) "http2_protocol_options" (dict)) }}
+{{- $clusters = append $clusters (dict "name" $name "type" "STATIC" "connect_timeout" "5s" "load_assignment" $load "typed_extension_protocol_options" (dict "envoy.extensions.upstreams.http.v3.HttpProtocolOptions" $protocol)) }}
 {{- end }}
 {{- $clusters = append $clusters (dict "name" "refused" "type" "STATIC" "connect_timeout" "1s" "load_assignment" (dict "cluster_name" "refused" "endpoints" list)) }}
 {{- $_ := set $envoy.static_resources "clusters" $clusters }}
@@ -113,7 +202,11 @@
 {{- range $arg := $container.args }}
 {{- if not (regexMatch "^--(client-cert-sds-uds-path|token-exchange-ca-file)=" $arg) }}{{- $args = append $args $arg }}{{- end }}
 {{- end }}
-{{- $_ := set $container "args" (append $args "--log-level=error") }}
+{{- $args = append $args "--log-level=error" }}
+{{- if index ($.Values.features | default dict) "egress-credential-provider" }}
+{{- range $arg := $patch.credentialProvider }}{{- $args = append $args $arg }}{{- end }}
+{{- end }}
+{{- $_ := set $container "args" $args }}
 {{- end }}
 {{- end }}
 {{- $volumes := list }}
@@ -178,3 +271,28 @@ spec:
       ports:
         - protocol: TCP
           port: 443
+{{- if index ($.Values.features | default dict) "egress-credential-provider" }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kore-credential-provider
+          podSelector:
+            matchLabels:
+              app: credential-provider
+      ports:
+        - protocol: TCP
+          port: 8443
+{{- end }}
+{{- range $grant := $grantEntries }}
+{{- $parts := splitList "." (toString (index $grant "host")) }}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ index $parts 1 }}
+          podSelector:
+            matchLabels:
+              app: {{ index $parts 0 }}
+      ports:
+        - protocol: TCP
+          port: {{ index $grant "podPort" }}
+{{- end }}

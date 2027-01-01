@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { findSecrets, isOtherOwnerLink } from "./redaction.js";
+import examples from "../../../../apps/undercurrent/schema/text-examples.json" with { type: "json" };
+import { findBrokenRules, findSecrets, isLeftOutLink } from "./redaction.js";
 
 const RESOLVES_OUTSIDE_CORE = [
   "https://github.com/corekraft/../other/invented",
@@ -157,6 +158,33 @@ describe("findSecrets passes what holds no secret", () => {
   });
 });
 
+describe("findSecrets reads keys and values", () => {
+  const address = ["10.20.", "30.40"].join("");
+  const commit = "0123456789abcdef".repeat(3).slice(0, 40);
+
+  it("refuses a key and gives its place, never the key", () => {
+    expect(findSecrets({ uptime: { ok: 1, [address]: 2 } })).toEqual([
+      "$.uptime.<key 2>",
+    ]);
+  });
+
+  it("gives the place of a value below a refused key without the key", () => {
+    expect(findSecrets({ [address]: { title: address } })).toEqual([
+      "$.<key 1>",
+      "$.<key 1>.title",
+    ]);
+  });
+
+  it("passes a commit in each commit field of the layout", () => {
+    const release = { nonprodCommit: commit, mainHead: commit };
+
+    expect(findSecrets({ release })).toEqual([]);
+  });
+
+  it("refuses a commit in a text", () => {
+    expect(findSecrets({ title: `built ${commit}` })).toEqual(["$.title"]);
+  });
+});
 describe("findSecrets judges a web address by where it resolves", () => {
   it.each(RESOLVES_OUTSIDE_CORE)("refuses a web address, case %#", (title) => {
     expect(findSecrets({ title })).toEqual(["$.title"]);
@@ -204,10 +232,21 @@ describe("findSecrets judges each web address joined to another", () => {
 
   it.each([
     "https://github.com/corekraft/kore/pull/11,https://github.com/corekraft/kore/pull/12",
+  ])(
+    "passes two corekraft web addresses joined by a comma, case %#",
+    (title) => {
+      expect(findSecrets({ title })).toEqual([]);
+    },
+  );
+
+  it.each([
     "https://github.com/corekraft/kore/pull/11https://github.com/corekraft/kore/pull/12",
-  ])("passes two corekraft web addresses joined, case %#", (title) => {
-    expect(findSecrets({ title })).toEqual([]);
-  });
+  ])(
+    "refuses two corekraft web addresses joined with no separator, case %#",
+    (title) => {
+      expect(findSecrets({ title })).toEqual(["$.title"]);
+    },
+  );
 });
 
 describe("findSecrets judges each spelling of a web address", () => {
@@ -228,33 +267,78 @@ describe("findSecrets judges each spelling of a web address", () => {
     expect(findSecrets({ title })).toEqual(["$.title"]);
   });
 
-  it.each([
-    "https:\\\\github.com\\corekraft\\kore\\pull\\11",
-    "https:github.com/corekraft/kore/pull/11",
-  ])("passes a corekraft web address in another spelling, case %#", (title) => {
-    expect(findSecrets({ title })).toEqual([]);
+  it.each(["https:github.com/corekraft/kore/pull/11"])(
+    "refuses a corekraft web address without the double slash, case %#",
+    (title) => {
+      expect(findSecrets({ title })).toEqual(["$.title"]);
+    },
+  );
+
+  it.each(["https:\\\\github.com\\corekraft\\kore\\pull\\11"])(
+    "refuses a corekraft web address written with backslashes, case %#",
+    (title) => {
+      expect(findSecrets({ title })).toEqual(["$.title"]);
+    },
+  );
+});
+
+describe("isLeftOutLink leaves out a value that is not a readable web address", () => {
+  it.each(["github.com/corekraft/kore", "https://"])(
+    "leaves out the value, case %#",
+    (url) => {
+      expect(isLeftOutLink(url)).toBe(true);
+    },
+  );
+});
+
+interface LinkExample {
+  isLink?: boolean;
+  parts: string[];
+}
+
+const linkForms: LinkExample[] = examples.refused;
+const allowedLinks: LinkExample[] = examples.allowed;
+
+describe("isLeftOutLink leaves out each web address that is not an allowed link", () => {
+  it.each(
+    linkForms
+      .filter((each) => each.isLink === true)
+      .map((each) => each.parts.join("")),
+  )("leaves out %j", (url) => {
+    expect(isLeftOutLink(url)).toBe(true);
+  });
+
+  it.each(
+    allowedLinks
+      .filter((each) => each.isLink === true)
+      .map((each) => each.parts.join("")),
+  )("keeps the allowed link %j", (url) => {
+    expect(isLeftOutLink(url)).toBe(false);
   });
 });
 
-describe("isOtherOwnerLink judges a web address by where it resolves", () => {
-  it.each(RESOLVES_OUTSIDE_CORE)(
-    "reports a web address that resolves outside corekraft, case %#",
-    (url) => {
-      expect(isOtherOwnerLink(url)).toBe(true);
-    },
-  );
+describe("findBrokenRules names the rule that refuses each path", () => {
+  const address = ["10.20.", "30.40"].join("");
 
-  it.each(PLAIN_CORE)(
-    "passes a plain corekraft web address, case %#",
-    (url) => {
-      expect(isOtherOwnerLink(url)).toBe(false);
-    },
-  );
+  it("names the ipv4 rule for a network address", () => {
+    expect(findBrokenRules({ title: `Reach ${address} first` })).toEqual(
+      new Map([["$.title", ["ipv4"]]]),
+    );
+  });
 
-  it.each(["github.com/corekraft/kore", "https://"])(
-    "reports a value that is not a readable web address, case %#",
-    (url) => {
-      expect(isOtherOwnerLink(url)).toBe(true);
-    },
-  );
+  it("names each rule that one path breaks, in the order of the list", () => {
+    expect(findBrokenRules({ title: "Read /home/agent/notes" })).toEqual(
+      new Map([["$.title", ["home-path", "path-start"]]]),
+    );
+  });
+
+  it("names the rule of a refused key, and gives the place of the key", () => {
+    expect(findBrokenRules({ [address]: 1 })).toEqual(
+      new Map([["$.<key 1>", ["ipv4"]]]),
+    );
+  });
+
+  it("names no rule for a clean title", () => {
+    expect(findBrokenRules({ title: "Show the cockpit" })).toEqual(new Map());
+  });
 });

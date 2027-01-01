@@ -5,6 +5,7 @@ last-verified: 2026-12-17
 owns:
   [
     "docs/domains/secrets/**",
+    "apps/secrets-api/**",
     "infra/environments/*/values/external-secrets.yaml",
     "infra/environments/*/values/openbao.yaml",
     "infra/environments/*/values/mirror/external-secrets.yaml",
@@ -12,6 +13,7 @@ owns:
     "infra/environments/vps/secrets/README.md",
     "infra/tofu/stacks/credential-provider/**",
     "infra/tofu/stacks/openbao-vault/**",
+    "infra/tofu/stacks/secrets-api/**",
     "infra/policies/gatekeeper/templates/koresecrets.yaml",
     "infra/policies/gatekeeper/constraints/koresecrets.yaml",
     "infra/policies/gatekeeper/tests/secrets.yaml",
@@ -34,6 +36,7 @@ owns:
     "tools/kore/integration/config/vps-openbao-seal.spec.ts",
     "tools/kore/integration/diagnostics/credential-provider-stack.spec.ts",
     "tools/kore/integration/diagnostics/credential-provider-stack-support.ts",
+    "tools/kore/integration/diagnostics/credential-provider-stack-clean.spec.ts",
     "tools/kore/integration/platform/openbao-render-upstream.spec.ts",
     "tools/kore/integration/platform/secret-materialization.spec.ts",
     "tools/kore/integration/platform/suborg-secret-store-render.spec.ts",
@@ -93,6 +96,7 @@ owner accepted on 2026-11-30:
 [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
 and
 [a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md).
+A fourth accepted decision, [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md), decided on 2026-12-17, decides the root key seal capability, which is decided and not yet built.
 A capability enters `CAPABILITIES.md` only once it is decided ([Each domain keeps its own charter, capabilities, glossary and ADRs](../../decisions/0193-each-domain-keeps-its-own-charter-capabilities-glossary-and-adrs.md),
 Refinements of 2026-11-29). Much of it is built behind `openbao` and
 `suborg-secret-store`, which are off everywhere, and
@@ -105,6 +109,12 @@ items.
 - **The static seal.** OpenBao unseals itself after the weekly reboot from a
   static seal key, a root-only file on the root filesystem ([The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md), #1591).
   The recovery shares and the key's off-box copy are the owner's.
+- **The root key seal.** The root key has a cloud copy in Cloudflare KV and a
+  keychain copy, and a read-only KV token is the recorded exception in place of
+  the static seal key ([The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md)).
+  This capability is decided and not yet built. The boot step that reads the
+  root key from KV into a memory-only file is not built ([Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621)). [The OpenBao static seal key is a recorded exception to no plaintext on disk](decisions/0168-the-openbao-static-seal-key-is-a-recorded-exception-to-no-plaintext-on-disk.md)
+  holds until that boot step is live.
 - **A store per suborg.** Each suborg's store reads only its own source,
   today the namespace `kore-suborg-<name>`, later its OpenBao path ([a suborg's secret store reads its own kore-suborg source namespace, and suborg names are capped at 51 characters while it is on](decisions/0183-a-suborg-s-secret-store-reads-its-own-kore-suborg-source-namespace-and-suborg-names-are-capped-at-51-characters-while-it-is-on.md),
   #1555; #1594 and #1595 for the switch).
@@ -363,5 +373,6 @@ Each is listed by its title, with its status:
 - [The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy](decisions/0207-the-pinned-opentofu-vault-config-owns-openbao-s-secret-kv-v2-mount-and-kubernetes-auth-method-beside-the-kore-suborgs-role-and-templated-policy.md) (`accepted`).
 - [The migration DDL credential is issued on demand by OpenBao's database engine, behind dynamic-ddl-credential](decisions/0218-the-migration-ddl-credential-is-issued-on-demand-by-openbao-s-database-engine-behind-dynamic-ddl-credential.md) (`proposed`). Its three open choices, the root credential's holder, its rotation and the owner of the engine's configuration, are the owner's and are not decided here.
 - [The k3s on-disk Secrets key is a second recorded exception to no plaintext on disk](decisions/0261-the-k3s-on-disk-secrets-key-is-a-second-recorded-exception-to-no-plaintext-on-disk.md) (`accepted`).
+- [The secrets store root key has a Cloudflare KV copy and a keychain copy, and a read-only KV token replaces the OpenBao static seal key as the recorded exception](decisions/0299-the-secrets-store-root-key-has-a-cloudflare-kv-copy-and-a-keychain-copy-and-a-read-only-kv-token-replaces-the-openbao-static-seal-key-as-the-recorded-exception.md) (`accepted`).
 - [The spike token file of kore-agent-runner is a recorded exception to secrets living only in the store, ending with the spike](decisions/0324-the-spike-token-file-of-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-with-the-spike.md) (`accepted`).
 - [The age key on kore-agent-runner is a recorded exception to secrets living only in the store, ending when the identity store moves into the secrets store](decisions/0354-the-age-key-on-kore-agent-runner-is-a-recorded-exception-to-secrets-living-only-in-the-store-ending-when-the-identity-store-moves-into-the-secrets-store.md) (`accepted`).

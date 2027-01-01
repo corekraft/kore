@@ -3,6 +3,7 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.Refusal
 import dev.kore.agentruntime.grpcCodeOf
 import dev.kore.agentruntime.sandbox.ActorFault
+import dev.kore.agentruntime.sandbox.ActorNotListening
 import dev.kore.agentruntime.sandbox.SandboxTerminal
 import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.CommandResult
@@ -11,6 +12,7 @@ import dev.kore.agentruntime.sandbox.SandboxActionFailed
 import dev.kore.agentruntime.sandbox.SandboxActionUnavailable
 import dev.kore.agentruntime.sandbox.SandboxActions
 import dev.kore.agentruntime.sandbox.SandboxCluster
+import dev.kore.agentruntime.sandbox.SandboxFiles
 import dev.kore.agentruntime.sandbox.SandboxNotFound
 import dev.kore.agentruntime.sandbox.SandboxNotHeld
 import dev.kore.agentruntime.sandbox.SandboxRecord
@@ -40,6 +42,8 @@ fun interface ActorChannel {
     fun install(actor: String, command: String): CommandResult = run(actor, command)
 
     fun awaitListening(actor: String) {}
+
+    fun awaitResumed(actor: String) {}
 
     fun terminal(
         actor: String,
@@ -85,6 +89,12 @@ private val LASTING = listOf("PermissionDenied", "Unauthenticated", "InvalidArgu
 
 internal fun actorOf(id: String): String = "$ACTOR_PREFIX$id"
 
+private data class GrantRule(val grant: String?, val uri: String?) {
+    companion object {
+        val NONE = GrantRule(null, null)
+    }
+}
+
 class SubstrateSandboxCluster(
     private val ate: AteCommand,
     private val settings: AgentRuntimeSettings.Substrate,
@@ -108,13 +118,28 @@ class SubstrateSandboxCluster(
     }
 
     override fun resume(id: String) {
-        confine(actorOf(id))
+        confine(actorOf(id), ruleOf(id))
         change("resume", "start the actor", id)
+        awaitAfterResume(id)
+    }
+
+    private fun awaitAfterResume(id: String) {
+        try {
+            channel.awaitResumed(actorOf(id))
+        } catch (lost: SubstrateFailed) {
+            val said = "The agent sandbox did not take a connection after its resume."
+            throw ActorNotListening(
+                "$said ${lost.message}",
+                retry = lost.retry,
+                mayHaveRun = lost.mayHaveRun,
+                withoutOutput = "$said ${lost.withoutOutput}",
+            ).apply { addSuppressed(lost) }
+        }
     }
 
     override fun run(id: String, command: String): CommandResult {
         val name = actorOf(id)
-        requirePolicy(name)
+        requirePolicy(name, ruleOf(id))
         return channel.run(name, command)
     }
 
@@ -127,7 +152,7 @@ class SubstrateSandboxCluster(
         person: Boolean,
     ): SandboxTerminal {
         val actor = actorOf(id)
-        requirePolicy(actor)
+        requirePolicy(actor, ruleOf(id))
         return channel.terminal(actor, name, key, rows, cols, person)
     }
 
@@ -140,10 +165,20 @@ class SubstrateSandboxCluster(
     private val json = JsonMapper.builder().build()
     private val egress = EgressPolicy.listed()
 
-    fun workRelay(): WorkRelay? =
-        (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id)) } }
+    private fun ruleOf(spec: SandboxSpec?): GrantRule {
+        val grant = spec?.grant ?: return GrantRule.NONE
+        return GrantRule(grant, EgressPolicy.credentialUri(spec.suborg, grant))
+    }
 
-    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord {
+    private fun ruleOf(id: String): GrantRule = ruleOf(records.get(id)?.spec)
+
+    fun workRelay(): WorkRelay? =
+        (channel as? RouterChannel)?.let { RouterWorkRelay(it) { id -> requirePolicy(actorOf(id), ruleOf(id)) } }
+
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant): SandboxRecord =
+        create(spec, holder, startedAt, null)
+
+    override fun create(spec: SandboxSpec, holder: String?, startedAt: Instant, files: SandboxFiles?): SandboxRecord {
         requireSupported(spec)
         val name = actorOf(spec.id)
         val size = SandboxSize(spec.size.name, settings.vcpu, settings.memoryGiB)
@@ -167,10 +202,11 @@ class SubstrateSandboxCluster(
         try {
             ours = actor(spec.id) == null
             if (ours) ours = make(name)
-            confine(name, kept = !ours)
+            confine(name, ruleOf(spec), kept = !ours)
             val resumed = ask("resume", name)
             if (resumed.exit != 0) throw failed("start the actor", name, resumed)
-            install(spec.id, kept = !ours)
+            install(spec.id, kept = !ours, ruleOf(spec))
+            files?.let { SandboxFileWriter(spec.id, ended = ours) { command -> run(spec.id, command) }.write(it) }
             records.update(spec.id) { it.copy(spec = it.spec.copy(requestKey = spec.requestKey), unfinished = false) }
                 ?: records.put(started)
         } catch (failure: RuntimeException) {
@@ -187,8 +223,8 @@ class SubstrateSandboxCluster(
         throw failed("create the actor", name, made)
     }
 
-    private fun install(id: String, kept: Boolean) {
-        requirePolicy(actorOf(id), kept)
+    private fun install(id: String, kept: Boolean, rule: GrantRule) {
+        requirePolicy(actorOf(id), rule, kept)
         val done = try {
             channel.awaitListening(actorOf(id))
             channel.install(actorOf(id), INSTALL)
@@ -271,10 +307,10 @@ class SubstrateSandboxCluster(
         "Try again. If the same exit code comes back, check the installer in the image of the actor template " +
             "${settings.template}, or ask the owner of agent-runtime."
 
-    private fun confine(name: String, kept: Boolean = true) {
+    private fun confine(name: String, rule: GrantRule, kept: Boolean = true) {
         val manifest = Files.createTempFile("egress-", ".json")
         try {
-            Files.writeString(manifest, egress.manifest(settings.atespace))
+            Files.writeString(manifest, egress.manifest(settings.atespace, rule.grant, rule.uri))
             val made = askPolicy("create", name, "-f", manifest.toString())
             if (made.exit != 0 && ALREADY_EXISTS !in made.stderr) {
                 throw failed("create the egress policy of the actor", name, made, afterFailedCall(name, kept))
@@ -282,18 +318,19 @@ class SubstrateSandboxCluster(
         } finally {
             Files.deleteIfExists(manifest)
         }
-        requirePolicy(name, kept)
+        requirePolicy(name, rule, kept)
     }
 
-    private fun requirePolicy(name: String, kept: Boolean = true) {
+    private fun requirePolicy(name: String, rule: GrantRule = GrantRule.NONE, kept: Boolean = true) {
         val live = askPolicy("get", name, "-o", "json")
         if (live.exit != 0) {
             throw failed("report the egress policy of the actor", name, live, afterFailedCall(name, kept))
         }
         val wrong = when {
             live.stdout.isBlank() -> "The actor $name has no egress policy"
-            egress.isHeldBy(parsed(live, name, afterFailedCall(name, kept))) -> return
-            else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt gives"
+            egress.isHeldBy(parsed(live, name, afterFailedCall(name, kept)), rule.grant, rule.uri) -> return
+            else -> "The egress policy of the actor $name is not the one that sandbox-egress-hosts.txt and " +
+                "sandbox-grants.yaml give"
         }
         throw SubstrateFailed("$wrong, so the service starts nothing in it. ${afterRefusal(name, kept)}", retry = false)
     }

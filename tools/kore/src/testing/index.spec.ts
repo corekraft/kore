@@ -21,6 +21,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "repositoryTrustingRelease",
     "writeReleaseLock",
   ],
+  "./app-image-signer.fixtures.js": ["fakeSigner", "identitiesChecked"],
   "./k3d-cluster.fixtures.js": [
     "fakeRunner",
     "fast",
@@ -49,6 +50,11 @@ const FORWARDS: Record<string, readonly string[]> = {
   ],
   "../config/overlay-files.js": ["loadBackupFacts"],
   "./registry-tls-fixtures.js": ["registryCaPem", "registryTlsSecret"],
+  "../cluster/backup-openbao-snapshot.fixtures.js": [
+    "completeEntries",
+    "snapshotOf",
+    "tarOf",
+  ],
   "./platform-readiness.fixtures.js": ["readyRows"],
   "./platform-resilience.fixtures.js": ["healthyClusterOutput"],
   "./local-profile.js": ["localSetup"],
@@ -100,6 +106,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "helmTemplateArgs",
     "helmUpgradeArgs",
   ],
+  "../platform/helm-values-input.js": ["helmValuesInput"],
   "../platform/k3d-fixtures.js": [
     "nodePortService",
     "runningK3d",
@@ -215,6 +222,7 @@ const FORWARDS: Record<string, readonly string[]> = {
   "./network-policy-proof.js": [
     "PROBE_PODS",
     "allowPolicy",
+    "clientPods",
     "connectCommand",
     "deleteNamespaceArgs",
     "denyPolicy",
@@ -224,6 +232,7 @@ const FORWARDS: Record<string, readonly string[]> = {
     "throwawayNames",
     "verdict",
   ],
+  "./network-policy-identity.js": ["renderIdentityRule"],
   "./network-policy-pair.js": ["pairEnforces"],
   "./certificate-capture.fixtures.js": [
     "CERT_END_DATE",

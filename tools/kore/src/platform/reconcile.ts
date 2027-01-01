@@ -12,6 +12,7 @@ import {
 } from "./fail-fast.js";
 import {
   desiredFingerprint,
+  helmInputOption,
   helmReleaseArgs,
   type HelmRuntime,
 } from "./fingerprint.js";
@@ -44,7 +45,7 @@ import { upgradeRecovering } from "./upgrade-recovery.js";
 export { recoverUndeployedRelease } from "./upgrade-recovery.js";
 export type { ReconcileOptions } from "./fail-fast.js";
 
-async function helmRuntime(
+export async function helmRuntime(
   repository: Repository,
   runner: Runner,
   component: Component,
@@ -109,6 +110,7 @@ async function applyComponent(
             capture: false,
             cwd: repository.root,
             ...envOption(helmEnv(repository, component)),
+            ...helmInputOption(repository, component),
           },
         ),
       watch,

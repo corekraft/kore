@@ -1,13 +1,13 @@
 import type {
   Caller,
-  SecretStore,
+  SecretDeleteStore,
   SecretsDependencies,
   SecretSummary,
   TokenVerifier,
 } from "../../../src/security/index.js";
 
 export interface SecretsStub {
-  store: SecretStore;
+  store: SecretDeleteStore;
   verifier: TokenVerifier;
   lines: string[];
   dependencies: SecretsDependencies;
@@ -19,12 +19,21 @@ export function createSecretsStub(
   const knownCallers = new Map(Object.entries(callers));
   const valuesByPath = new Map<string, string[]>();
   const lines: string[] = [];
-  const store: SecretStore = {
+  const store: SecretDeleteStore = {
     async write(path, value) {
       const values = valuesByPath.get(path) ?? [];
       values.push(value);
       valuesByPath.set(path, values);
       return { version: values.length };
+    },
+    async currentVersion(path) {
+      const values = valuesByPath.get(path);
+      return values === undefined || values.length === 0
+        ? undefined
+        : values.length;
+    },
+    async delete(path) {
+      valuesByPath.delete(path);
     },
     async list(suborg) {
       const prefix = `${suborg}/`;
@@ -57,12 +66,19 @@ export function createSecretsStub(
       store,
       log,
       flagOn: () => true,
+      environment: "kore-nonprod",
       firstValue: {
         read: async () => ({
-          restoreDrillPassed: true,
-          snapshotJobRan: true,
-          offBoxCopiesConfirmed: true,
+          facts: {
+            restoreDrillPassed: true,
+            snapshotJobRan: true,
+            offBoxCopiesConfirmed: true,
+          },
+          failedReads: [],
         }),
+      },
+      restorableBackup: {
+        holdsVersion: async () => ({ holds: true, reason: "" }),
       },
     },
   };

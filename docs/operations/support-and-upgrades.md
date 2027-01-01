@@ -57,7 +57,7 @@ local` reconciles in catalog order: CRD-owning controllers first
    (Gateway API, cert-manager, Gatekeeper, Policy Controller, Istio,
    Crossplane, External Secrets, CloudNativePG, OpenTelemetry), then the
    configuration phase. A release whose chart or values hash is unchanged is
-   skipped; a changed one is upgraded with `helm upgrade --install`. Helm does
+   skipped; a changed one is upgraded with `helm upgrade --install`. For a release that Argo CD owns, Argo CD applies the change from the chart lock, not Helm. Helm does
    not upgrade CRDs shipped in a chart's `crds/` directory; the catalog's
    `ownsCRDs` and `ownsCRDGroups` name who owns each, and `kore platform
 status` reports CRDs with no owner or several ([Own runtime-installed CRDs by API group, and audit them in status](../domains/catalog-engine/decisions/0057-runtime-crd-ownership.md)); CRDs in an
@@ -65,7 +65,7 @@ status` reports CRDs with no owner or several ([Own runtime-installed CRDs by AP
    **Gap:** CRD conversion and rollback before a controller upgrade is not
    validated (plan Step 15); read the controller's own upgrade notes first.
 7. **Policy bundles.** Gatekeeper templates and constraints and the OPA bundle
-   are catalog components, so step 6 applies them. See
+   are catalog components. Step 6 applies them where kore owns them, and Argo CD applies them where Argo CD owns them. See
    [policy changes](policy-changes.md).
 8. **Applications.** `kore app up <name> --environment local` again; the
    application contract (resources and workload charts, signed digest) does
@@ -76,6 +76,12 @@ status` reports CRDs with no owner or several ([Own runtime-installed CRDs by AP
 
 `kore local up` runs steps 6 and 8 together and is idempotent; a second run
 upgrades nothing.
+
+The version fence of `kore platform up` (flag `platform-up-version-fence`, off in
+every environment) does not stop a run that read the record, paused, and then
+changes the cluster, so the lease file for live runs on kore-nonprod is still
+necessary
+([the version fence and the lease file](../domains/platform-releases/decisions/0442-platform-up-refuses-an-older-commit-by-a-version-fence-and-the-lease-file-stays.md)).
 
 ## Rollback
 

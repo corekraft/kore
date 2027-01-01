@@ -116,6 +116,12 @@
         "components": ["openbao"]
       },
       {
+        "name": "openbao-listener-tls",
+        "step": 8,
+        "capability": "health-condition",
+        "components": ["kore-openbao-listener-certificate"]
+      },
+      {
         "name": "sealed-secrets",
         "step": 8,
         "capability": "health-condition",
@@ -235,10 +241,28 @@
         "components": ["kore-agent-sandbox-runtime-classes"]
       },
       {
+        "name": "signin-test-user",
+        "step": 11,
+        "capability": "shared-configuration",
+        "components": ["kore-signin-test-user"]
+      },
+      {
+        "name": "image-digest-check",
+        "step": 11,
+        "capability": "shared-configuration",
+        "components": ["kore-image-digest-check"]
+      },
+      {
         "name": "agent-runtime-service",
         "step": 11,
         "capability": "controller",
         "components": ["kore-agent-runtime-certificate", "kore-agent-runtime"]
+      },
+      {
+        "name": "grants-service",
+        "step": 11,
+        "capability": "controller",
+        "components": ["kore-grants-certificate"]
       },
       {
         "name": "agent-substrate",

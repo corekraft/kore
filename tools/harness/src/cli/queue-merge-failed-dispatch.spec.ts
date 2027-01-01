@@ -24,7 +24,10 @@ vi.mock("./queue-merge-full.js", () => ({
   runFullSuites: vi.fn(),
   dispatchFull: vi.fn(),
 }));
-vi.mock("./queue-merge-land.js", () => ({ land: vi.fn() }));
+vi.mock("./queue-merge-land.js", () => ({
+  land: vi.fn(),
+  requireLander: vi.fn(),
+}));
 vi.mock("./queue-gh.js", () => ({ repoName: vi.fn() }));
 vi.mock("./queue-error.js", async () => {
   const actual = await vi.importActual<{ QueueError: typeof Error }>(

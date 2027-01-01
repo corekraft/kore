@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The Claude sign-in that the owner makes personally, through the terminal, in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after the conditions and limits of this record are in place.
+summary: The Claude sign-in that the owner makes, through the terminal (a helper session can do the browser part), in the unmodified Claude Code is the one credential that can exist inside one agent sandbox of kore-nonprod, after the conditions and limits of this record are in place, and once in one sandbox of a scratch cluster for one test of a move.
 date: 2026-12-23
 last-verified: 2026-12-23
 ---
@@ -24,7 +24,8 @@ Two records say that no token enters an agent sandbox:
 [Agents run in throwaway Kata Containers agent sandboxes](../../../decisions/0316-agents-run-in-throwaway-kata-containers-agent-sandboxes-on-kubernetes-and-tokens-stay-outside-the-sandbox.md)
 and
 [agent-runtime adopts Agent Substrate](0335-agent-runtime-adopts-agent-substrate-for-its-agent-sandboxes-and-stays-the-one-api-in-front-of-it.md).
-The owner signs in to Claude Code in person, inside an agent sandbox.
+The owner signs in to Claude Code inside an agent sandbox.
+[The helper session](#the-helper-session) says who can do the browser part.
 This puts one credential inside that sandbox. The sign-in is also a secret
 outside the secrets store, and the principle permits that only with a recorded
 exception.
@@ -36,7 +37,8 @@ Permit one exception to the rule that no token enters an agent sandbox.
 ### The credential
 
 - The exception covers one credential only: the Claude sign-in that the owner
-  makes personally, through the terminal, in the unmodified Claude Code.
+  makes through the terminal, in the unmodified Claude Code. A
+  [helper session](#the-helper-session) can do the browser part.
 - It does not cover a GitHub token or any other credential. For each of these,
   no token enters an agent sandbox.
 - Kore does not collect, store, copy or inject the sign-in. The risk section
@@ -69,7 +71,7 @@ These can read it:
    the mark for sign-in. The start of the sandbox sets the mark. Suspend is off
    because the service refuses the suspend call. Substrate itself does not
    refuse a suspend. The service makes no golden snapshot from such a sandbox.
-   A test shows each refusal.
+   A test shows each refusal. The one test of a move is the only exception.
 3. The relay hardening reaches `main`
    ([`fix(agent-runtime): harden the terminal relay before the image is published or runs outside the trial`](https://github.com/corekraft/kore/issues/8424)).
    A recorded proof shows that no other actor and no other pod reaches the
@@ -82,6 +84,8 @@ These can read it:
    package source. A new name needs the approval of owner-main. A recorded run
    shows that a connection to a destination outside the list fails.
 
+   Exception for the hosts: [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md).
+
    A settings file that root owns turns off the claude.ai connectors and the
    Artifact tool.
 
@@ -91,7 +95,40 @@ These can read it:
    owner to end that session in the account settings. Before the first sign-in,
    the owner checks that they can find that place.
 7. A proof with no real account covers the whole path up to the sign-in prompt.
-   Only the owner signs in. No agent types, reads or prints the sign-in.
+   Only the owner signs in. A [helper session](#the-helper-session) can do the browser part. No agent types, reads or prints the sign-in.
+
+### The helper session
+
+On 2026-12-27 the owner said: "yes helper does it for claude logins.. and yes keycloak.. helper does it too". The words of the owner came through a session on the Mac.
+
+The reason: each sandbox needs its own sign-in, and the browser part is a step by hand each time. The owner asked that a helper does it.
+
+A helper session is a Claude session on the computer of the owner. It works in the browser of the owner, on the browser part of a Claude sign-in only.
+
+The owner gives a yes to each sign-in, in the chat of the helper session. A yes from another agent does not count. One yes permits one sign-in in one sandbox.
+
+What the helper does:
+
+- It opens the sign-in page of Claude from the address that Claude Code shows in that one sandbox.
+- It approves the sign-in on that page.
+
+The owner moves the one-time code from the page into the terminal.
+
+What the helper must never do:
+
+- It reads, copies or types no one-time code.
+- It types no password and no code of a second factor. If a page asks for one, the helper stops and calls the owner.
+- It opens no other page and no other tab.
+- It saves no screen picture. It writes the address and the sign-in into no file, chat or log.
+- It reads no token, no cookie and no file of the sandbox.
+
+Four things end it: a no of the owner, an unexpected page, the end of the sitting, and a step that fails. After a failure the owner does the sign-in.
+
+The sign-out stays with the owner. The helper cannot open the settings of the Claude account. Each sandbox that the helper signed in adds one entry that the owner ends by hand.
+
+The rules above are rules for the helper, not a technical limit. The service records the sign-in as the sign-in of the owner.
+
+The approval by the helper is not tested. The first use is the test, with the owner present.
 
 ### Limits on what leaves a marked agent sandbox
 
@@ -150,7 +187,7 @@ No automatic copy does this.
 
 ### Limits of the exception
 
-- kore-nonprod only.
+- kore-nonprod only, except [the one test of a move](#one-test-of-a-move-on-a-scratch-cluster).
 - One sandbox first. A second sandbox needs a new word of owner-main, and each of
   these first:
   - a disk limit for each sandbox
@@ -160,6 +197,13 @@ No automatic copy does this.
     [`feat(agent-runtime): a filter before the Substrate API passes agent-runtime only its actor calls, off`](https://github.com/corekraft/kore/issues/8585)
   - a trial of a separate Unix user inside the sandbox
   - a report on the first sandbox.
+
+  A second sandbox is a sandbox that exists at the same time as the first one.
+  A new sandbox after the one before has ended is not a second one.
+  Reason: [the three text tickets](0425-the-first-ticket-of-a-marked-agent-sandbox-is-given-by-its-owner-and-leaves-the-service-only-as-checked-docs-files.md#when-to-decide-again) need one sandbox each, one after the other, and at one time only one sandbox holds a sign-in.
+  A sandbox has ended when the service has deleted it and its disk.
+  Before the next sign-in, the owner has ended the entry of the sandbox before in the Claude account.
+  Decided by: owner, 2026-12-27.
 - One marked agent sandbox can take many tickets of one lane, each from a
   clean worktree. It never serves two lanes.
 - The sandbox ends after 7 days at most.
@@ -170,6 +214,98 @@ gives each session its own agent sandbox. It ends a held agent sandbox after
 other, this record replaces these rules. The reason for many tickets
 is that only the owner can sign in. A new agent sandbox for each session needs
 the owner each time.
+
+### One test of a move on a scratch cluster
+
+The owner permits this test with a second yes for the exact plan. Owner-main
+ruled its limits on 2026-12-27. The owner wants to see that Claude Code, after a
+sign-in, writes an answer, moves to another worker and goes on. This section
+permits that test one time.
+
+For this test, this section stands in place of these four parts of this
+record:
+
+- the conditions before the first real sign-in
+- the conditions under "Snapshots that Substrate can still make"
+- the limit "kore-nonprod only"
+- the limit "One sandbox first".
+
+The test sandbox is not the second sandbox of that limit. The owner signs in
+there only when no other agent sandbox holds a sign-in.
+
+This section keeps conditions 4, 5 and 7 of the first of these parts.
+
+The snapshot of this test is a copy of the sign-in outside its sandbox. For this
+test only, this record permits that copy.
+
+#### The test
+
+- It runs on one scratch cluster on kore-agent-runner. A script drives Agent
+  Substrate directly. The agent-runtime service has no part in it. So the service
+  does not refuse the pause and does not delete the paused sandbox.
+- It uses one sandbox with the pinned, unmodified Claude Code. The sandbox holds
+  no ticket, no code, no GitHub credential and no other secret.
+- The owner signs in there in person. No agent types, reads or prints the
+  sign-in. No program on the way stores it.
+- The run records no input and no output of the sandbox terminal. It records
+  worker names, process ids, times, the state of the sandbox, the names of the
+  snapshot files and the result of each search. It records nothing from the
+  screen.
+- The sandbox reaches only the four hosts of condition 5.
+- There is one pause for each case: between two answers, and in the middle of an
+  answer. Each pause lasts 4 minutes or less. Then the same sandbox wakes on
+  another worker.
+- The script closes the object store for writes before the sign-in. So the
+  snapshot stays on the disk of that one node until the deletion. The script
+  opens the object store again only when the node holds no snapshot file.
+- The scratch cluster holds Substrate keys. The limit "no real account, token or
+  sign-in" of [the local proof cluster](0358-the-agent-substrate-signing-keys-that-a-job-makes-in-kore-nonprod-are-a-recorded-exception-to-secrets-living-only-in-the-store.md#the-local-proof-cluster)
+  does not apply to this one test. The other limits of that part apply.
+
+#### Who can read the sign-in
+
+The agent in the sandbox and the owner can read it. Root on kore-agent-runner,
+and each identity that controls the containers of that host, can read the
+sandbox and the snapshot. A cluster administrator of the scratch cluster can read
+them too. So can each identity that can call its Substrate API or open a shell
+there. No technical limit stops them.
+
+#### The end, in the same sitting
+
+1. The owner runs `/logout` in the sandbox.
+2. The owner ends the Claude Code entry of this sign-in in the account settings.
+3. The run deletes the sandbox and the snapshot.
+4. A search of the node and of the object store finds no snapshot file. A made-up
+   marker text in the sandbox shows that the search works. The search finds the
+   marker in the snapshot before the deletion, and in no file after it.
+
+The search reads files. It does not read freed disk blocks or the memory of the
+host. So step 2 is the protection. No test shows that step 2 stops a copy.
+
+At a fault, the owner does step 2 first. Then the owner runs `/logout`, if the
+sandbox still answers. Then the run deletes. No second try runs on the same day.
+
+#### Before the test
+
+- This section is on `main`. It reaches `main` only after the second yes of the
+  owner for the exact plan.
+- A sha256 sum names the plan that the owner says yes to. The
+  permission of owner-main names the run script by its sha256 sum. Only that
+  script runs, and a changed plan needs a new yes. The pull request that brings
+  this section to `main` states that sum and the yes of the owner.
+- The yes of the owner also names the delete of this one sandbox. Owner-main
+  records it before the test.
+- The owner checks that they can find the place in the account settings that
+  ends the entry.
+- The same path ran with a made-up secret and passed.
+- A run with no real account covers the path up to the sign-in prompt. It shows
+  that no log holds a made-up text that a person typed. It shows that a
+  connection to a host outside the list fails.
+- Owner-main read the run script and permits a real sign-in on this host.
+
+The exception ends with the sitting, after a pass, a fail or a stop, and at the
+latest on 2026-12-28 at 07:00Z. Another run needs a new change of this record.
+Nothing changes for kore-nonprod.
 
 ### When a marked agent sandbox ends
 
@@ -341,9 +477,10 @@ stays on hold. Kore buys no API key.
 
 - No person signs in with a real account before each condition and each limit of
   this record is in place. This record builds none of the conditions, limits or
-  end rules.
-- Each other agent sandbox keeps the rule: no token enters it.
+  end rules. The one test of a move is the only exception.
+- Each other agent sandbox keeps the rule: no token enters it. A marked agent sandbox can also have one worker identity grant, as [A marked agent sandbox can have a worker identity with one grant, and the value of the grant stays outside the sandbox](0441-a-marked-agent-sandbox-can-have-a-worker-identity-with-one-grant-and-the-value-of-the-grant-stays-outside-the-sandbox.md) says. Its value stays outside the sandbox, so no further token enters. The sign-in rule of this record does not change.
 - Git holds no copy of the sign-in, not even encrypted.
 - Another credential in a sandbox is a violation of this record. A copy of the
-  sign-in outside its sandbox is also a violation. Then the lane stops, and the
+  sign-in outside its sandbox is also a violation. The snapshot of the one test
+  of a move is the only exception. At a violation, the lane stops, and the
   owner ends the session at once.

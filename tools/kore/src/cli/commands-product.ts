@@ -49,7 +49,8 @@ export async function serviceCommand(
   return result.code;
 }
 
-export { ticketWorkCommand } from "./ticket-work.js";
+export { ticketWorkCloseCommand, ticketWorkCommand } from "./ticket-work.js";
+export { consentStopCommand } from "./consent-stop.js";
 
 export const loginFlag = "kore-login";
 

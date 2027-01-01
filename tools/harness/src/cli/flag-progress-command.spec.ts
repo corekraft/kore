@@ -5,6 +5,7 @@ import {
   proofEnvironments,
   readManifest,
   readOverlay,
+  proofMeasuringRule,
   recordedProofs,
   renderProgress,
   type ProgressReport,
@@ -25,6 +26,7 @@ vi.mock("../flag/index.js", async (importOriginal) => ({
   proofEnvironments: vi.fn(),
   readManifest: vi.fn(),
   readOverlay: vi.fn(),
+  proofMeasuringRule: vi.fn(),
   recordedProofs: vi.fn(),
   renderProgress: vi.fn(),
 }));
@@ -87,6 +89,7 @@ beforeEach(() => {
   vi.mocked(recordedProofs).mockResolvedValue(PROOFS);
   vi.mocked(progressOf).mockReturnValue(REPORT);
   vi.mocked(renderProgress).mockReturnValue("TEXT\n");
+  vi.mocked(proofMeasuringRule).mockResolvedValue(() => false);
 });
 
 describe("flag progress refusals before any read of the report", () => {
@@ -121,6 +124,7 @@ describe("flag progress reads the overlay, the manifest and the recorded proofs"
       manifest: MANIFEST,
       features: { "in-cluster-ca": true },
       proofs: PROOFS,
+      measures: expect.any(Function),
     });
     expect(renderProgress).toHaveBeenCalledWith(REPORT);
     expect(out()).toBe("TEXT\n");
@@ -219,5 +223,19 @@ describe("flag progress reads a kore-vps live run for the vps overlay", () => {
       undefined,
       true,
     );
+  });
+});
+
+describe("flag progress reports the measurement proof the rule gives", () => {
+  it("asks the rule about each flag in the overlay it reports, and shows a flag it measures", async () => {
+    vi.mocked(proofMeasuringRule).mockResolvedValue(
+      (flag, overlay) =>
+        flag === "in-cluster-ca" && overlay.environment === "vps",
+    );
+    const { context } = progressContext();
+    expect(await progress.run(context)).toBe(0);
+    const { measures } = vi.mocked(progressOf).mock.calls[0]![0];
+    expect(measures("in-cluster-ca")).toBe(true);
+    expect(measures("other-flag")).toBe(false);
   });
 });

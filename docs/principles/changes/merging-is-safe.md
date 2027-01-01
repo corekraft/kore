@@ -18,6 +18,8 @@ A refactor declares the pattern no behaviour change, so it is free to merge.
 
 A change that fits no safety pattern proves itself before it merges.
 
+owner-main decides each change to the live site, by a merge or by a release. The owner is not asked. [owner-main decides each change to the live site, and the owner is not asked](../../domains/platform-releases/decisions/0438-owner-main-decides-each-change-to-the-live-site-and-the-owner-is-not-asked.md) gives the gates.
+
 **Activation is safe in stages.** Merge and activation are separate steps. The
 merge needs green checks. Each stage of the activation needs proof.
 

@@ -13,7 +13,7 @@ import {
 } from "./lane-publish-support.js";
 
 const UNCLEAN =
-  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address or a file path, and reword a word that starts with / or a web address outside https://github.com/corekraft/. Then run the command again:\n";
+  "The lane record is not clean. Nothing is posted. Fix the source of each field, a line under `## Cockpit` or a terminal name. Remove a token, an owner name, an email address, a network address or a file path, and reword a word that starts with / or a web address that is not an allowed link of https://github.com/corekraft/kore/. Then run the command again:\n";
 
 describe("the checks before a lane record leaves the host", () => {
   it.each([
@@ -165,6 +165,28 @@ describe("the rules that refuse a free text", () => {
     expect(await unsafeTextsOf(input, texts, "texts.json")).toEqual([
       { pointer: "$.first", rule: "path or address" },
       { pointer: "$.second", rule: "owner name or secret" },
+    ]);
+  });
+
+  it("refuses a network address, a local host name and a long run, and takes an allowed link", async () => {
+    const input = {
+      fs: { writeFile: async () => {}, remove: async () => {} },
+      runner: {
+        run: async () => ({ code: 0, stdout: "", stderr: "" }),
+      },
+      root: "/repo",
+    };
+    const texts: [string, string][] = [
+      ["$.address", ["call 10.20.", "30.40"].join("")],
+      ["$.name", ["call db.", "internal"].join("")],
+      ["$.run", "abcdef1234".repeat(4)],
+      ["$.link", "see https://github.com/corekraft/kore/issues/1"],
+    ];
+
+    expect(await unsafeTextsOf(input, texts, "texts.json")).toEqual([
+      { pointer: "$.address", rule: "path or address" },
+      { pointer: "$.name", rule: "path or address" },
+      { pointer: "$.run", rule: "owner name or secret" },
     ]);
   });
 });

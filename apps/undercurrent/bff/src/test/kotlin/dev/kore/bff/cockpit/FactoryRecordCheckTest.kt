@@ -64,6 +64,13 @@ class FactoryRecordCheckTest :
                 ) shouldContainExactly listOf("/colour")
             }
 
+            it("gives only the place of an unknown field with the text check flag on") {
+                val record = factory("refused-factory-unknown-field")
+
+                FactoryRecordCheck.check(record, placesOnly = true) shouldContainExactly
+                    listOf("/<unknown-field>")
+            }
+
             it("names the field release when its text is one character over the limit") {
                 FactoryRecordCheck.check(factory("refused-factory-long-text")) shouldContainExactly
                     listOf("/release")

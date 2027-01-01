@@ -46,11 +46,24 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `names the two new error codes in the one error body`() {
+    fun `names the error codes of the queues contract in the one error body`() {
         assertThat(dig("components", "schemas", "Error", "required").asList())
             .containsExactlyInAnyOrder("code", "message", "next")
         assertThat(dig("components", "schemas", "Error", "properties", "code", "enum").asList())
-            .contains("queue-foreign-leaf", "not-your-turn")
+            .contains(
+                "queue-foreign-leaf",
+                "not-your-turn",
+                "leaf-already-claimed",
+                "leaf-product-changed",
+                "request-id-reused",
+                "no-durable-store",
+                "version-stale",
+                "credential-absent",
+                "github-unavailable",
+                "not-enabled",
+                "too-many-blockers",
+                "issue-not-found",
+            )
     }
 
     @Test
@@ -61,33 +74,148 @@ class QueuesContractTest {
     }
 
     @Test
-    fun `takes the ordered leaves and a reason on PUT queues`() {
+    fun `answers 503 when Lanes cannot read the product label of a leaf`() {
+        assertThat(responseRef("put", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
+        val description = dig("paths", "/queues/{product}", "put", "responses", "503", "description").toString()
+        assertThat(description)
+            .contains("credential-absent", "github-unavailable", "not-enabled", "too-many-blockers", "issue-not-found")
+    }
+
+    @Test
+    fun `answers 503 when Lanes cannot read the open leaves or the labels of the product`() {
+        assertThat(responseRef("get", "/queues/{product}", "503")).isEqualTo("#/components/schemas/Error")
+        val description = dig("paths", "/queues/{product}", "get", "responses", "503", "description").toString()
+        assertThat(description)
+            .contains("github-unavailable", "not-enabled", "too-many-blockers", "page-limit", "issue-not-found")
+            .doesNotContain("credential-absent")
+    }
+
+    @Test
+    fun `takes the ordered leaves, a reason and the version it starts from on PUT queues`() {
         val body = dig("paths", "/queues/{product}", "put", "requestBody", "content", "application/json", "schema")
             .asMap()["\$ref"].toString()
         assertThat(body).isEqualTo("#/components/schemas/OrderQueueRequest")
         assertThat(dig("components", "schemas", "OrderQueueRequest", "required").asList())
-            .containsExactlyInAnyOrder("leaves", "reason")
+            .containsExactlyInAnyOrder("leaves", "reason", "version")
         val leaves = dig("components", "schemas", "OrderQueueRequest", "properties", "leaves").asMap()
         assertThat(leaves["type"]).isEqualTo("array")
         assertThat(leaves["items"].asMap()["type"]).isEqualTo("integer")
+        val version = dig("components", "schemas", "OrderQueueRequest", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
     }
 
     @Test
-    fun `answers GET queues and PUT queues with the queue of the product`() {
-        assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
+    fun `takes an Idempotency-Key header of 1 to 64 characters on PUT queues`() {
+        val header = operation("put", "/queues/{product}")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+        assertThat(header["description"].toString()).contains("keys and versions last only until a restart")
+    }
+
+    @Test
+    fun `says in the 200 answer that a repeat of a completed key writes nothing`() {
+        val response = operation("put", "/queues/{product}")["responses"].asMap()["200"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("writes nothing")
+    }
+
+    @Test
+    fun `names the header and the reused-key cases in the 400 answer`() {
+        val response = operation("put", "/queues/{product}")["responses"].asMap()["400"].asMap()
+        assertThat(response["description"].toString()).contains("Idempotency-Key").contains("bad-request")
+        assertThat(response["description"].toString()).contains("completed for another order")
+    }
+
+    @Test
+    fun `answers 409 with the code version-stale when the version is not current`() {
+        val response = operation("put", "/queues/{product}")["responses"].asMap()["409"].asMap()
+        assertThat(response["description"].toString()).contains("version-stale")
+        assertThat(responseRef("put", "/queues/{product}", "409")).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `answers GET queues with the queue of the product and its missing labels`() {
+        assertThat(responseRef("get", "/queues/{product}", "200")).isEqualTo("#/components/schemas/QueueRead")
+        assertThat(dig("components", "schemas", "QueueRead", "required").asList())
+            .containsExactlyInAnyOrder("product", "leaves", "version", "missingLabels", "roundAgeSeconds")
+        val version = dig("components", "schemas", "QueueRead", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `names the age of the round in whole seconds on GET queues`() {
+        val age = dig("components", "schemas", "QueueRead", "properties", "roundAgeSeconds").asMap()
+        assertThat(age["type"]).isEqualTo("integer")
+        assertThat(age["minimum"]).isEqualTo(0)
+        assertThat(age["description"].toString()).contains("five minutes")
+    }
+
+    @Test
+    fun `answers PUT queues with the stored order of the product`() {
         assertThat(responseRef("put", "/queues/{product}", "200")).isEqualTo("#/components/schemas/Queue")
         assertThat(dig("components", "schemas", "Queue", "required").asList())
-            .containsExactlyInAnyOrder("product", "leaves")
+            .containsExactlyInAnyOrder("product", "leaves", "version")
+        assertThat(dig("components", "schemas", "Queue", "properties").asMap()).doesNotContainKey("missingLabels")
+        val version = dig("components", "schemas", "Queue", "properties", "version").asMap()
+        assertThat(version["type"]).isEqualTo("integer")
+        assertThat(version["minimum"]).isEqualTo(0)
+    }
+
+    @Test
+    fun `names the missing labels of each open leaf after the leaves`() {
+        val list = dig("components", "schemas", "QueueRead", "properties", "missingLabels").asMap()
+        assertThat(list["type"]).isEqualTo("array")
+        assertThat(list["items"].asMap()["\$ref"]).isEqualTo("#/components/schemas/MissingLabel")
+        assertThat(dig("components", "schemas", "MissingLabel", "required").asList())
+            .containsExactlyInAnyOrder("issue", "missing")
+        assertThat(dig("components", "schemas", "MissingLabel", "properties", "issue").asMap()["type"])
+            .isEqualTo("integer")
+        val missing = dig("components", "schemas", "MissingLabel", "properties", "missing").asMap()
+        assertThat(missing["type"]).isEqualTo("array")
+        assertThat(missing["items"].asMap()["enum"].asList()).containsExactly("shape", "rank")
+    }
+
+    @Test
+    fun `takes an Idempotency-Key header of 1 to 64 characters on POST next-claim`() {
+        val header = operation("post", "/next-claim")["parameters"].asList()
+            .map { it.asMap() }
+            .single { it["name"] == "Idempotency-Key" }
+        assertThat(header["in"]).isEqualTo("header")
+        assertThat(header["required"]).isEqualTo(true)
+        assertThat(header["schema"].asMap()["minLength"]).isEqualTo(1)
+        assertThat(header["schema"].asMap()["maxLength"]).isEqualTo(64)
+        assertThat(header["description"].toString()).doesNotContain("restart")
     }
 
     @Test
     fun `refuses a next claim that is not this product's turn with 409 not-your-turn`() {
-        assertThat(responseRef("post", "/next-claim", "409")).isEqualTo("#/components/schemas/NotYourTurnError")
+        val conflict = operation("post", "/next-claim")["responses"].asMap()["409"].asMap()
+        assertThat(conflict["description"].toString())
+            .contains("not-your-turn")
+            .contains("leaf-already-claimed")
+            .contains("skips claimed leaves")
+            .contains("another holder holds the open claim of this sandbox")
+            .contains("give-back")
+            .contains("new Idempotency-Key")
+            .contains("after the give-back")
+            .contains("leaf-product-changed")
+            .contains("skips leaves without the label of the product")
+            .contains("request-id-reused")
+        val schema = conflict["content"].asMap()["application/json"].asMap()["schema"].asMap()
+        assertThat(schema["anyOf"].asList().map { it.asMap()["\$ref"] })
+            .containsExactly("#/components/schemas/NotYourTurnError", "#/components/schemas/Error")
         val refusal = dig("components", "schemas", "NotYourTurnError", "allOf").asList()
         assertThat(refusal[0].asMap()["\$ref"]).isEqualTo("#/components/schemas/Error")
         val fields = refusal[1].asMap()
         assertThat(fields["required"].asList()).containsExactlyInAnyOrder("nextProduct", "waitFor")
         assertThat(fields["properties"].asMap()["waitFor"].asMap()["enum"].asList()).containsExactly("slot-free")
+        assertThat(fields["properties"].asMap()["nextProduct"].asMap()["type"].asList())
+            .containsExactlyInAnyOrder("string", "null")
     }
 
     @Test
@@ -95,6 +223,22 @@ class QueuesContractTest {
         assertThat(responseRef("post", "/next-claim", "201")).isEqualTo("#/components/schemas/Claim")
         assertThat(dig("components", "schemas", "Claim", "required").asList())
             .containsExactlyInAnyOrder("key", "leaf", "sandbox", "role", "startedAt", "endedAt", "endReason")
+    }
+
+    @Test
+    fun `answers next-claim with 200, 404 and 503`() {
+        val responses = operation("post", "/next-claim")["responses"].asMap()
+        assertThat(responses).containsKeys("200", "201", "404", "409", "503")
+        assertThat(responseRef("post", "/next-claim", "200")).isEqualTo("#/components/schemas/Claim")
+        assertThat(responses["200"].asMap()["description"].toString())
+            .contains("same holder already holds an open claim of this sandbox")
+            .contains("another product")
+        assertThat(responseRef("post", "/next-claim", "503")).isEqualTo("#/components/schemas/Error")
+        assertThat(responses["404"].asMap()["description"].toString()).contains("lanes-weights")
+        assertThat(responses["503"].asMap()["description"].toString())
+            .contains("no-durable-store").contains("not-enabled").contains("GitHub")
+        assertThat(dig("components", "schemas", "Error", "properties", "code", "enum").asList())
+            .contains("leaf-already-claimed")
     }
 
     @Test
@@ -111,6 +255,14 @@ class QueuesContractTest {
         assertThat(product["required"]).isEqualTo(true)
         assertThat(dig("components", "schemas", "Event", "properties", "kind", "enum").asList())
             .containsExactlyInAnyOrder("slot-free", "wake", "state-too-old")
+    }
+
+    @Test
+    fun `names the keepalive comment and says the client ignores it and it has no id`() {
+        val description = dig("paths", "/events/stream", "get", "responses", "200", "description").toString()
+        assertThat(description)
+            .contains("keepalive")
+            .contains("A client ignores the comment and the comment has no id.")
     }
 
     @Test

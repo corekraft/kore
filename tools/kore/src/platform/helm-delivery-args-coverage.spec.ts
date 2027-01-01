@@ -45,6 +45,7 @@ const settings: Record<
   backupWatcher: { backupWatcher: true },
   workloadDefaults: { workloadDefaults: true },
   pvcOwnership: { pvcOwnership: true },
+  signinTestUserGuard: { signinTestUserGuard: true },
   listenerSetHostnameOwnership: { listenerSetHostnameOwnership: true },
   externalGatewayAdmission: { externalGatewayAdmission: true },
   externalGatewayIssuer: { externalGatewayIssuer: "letsencrypt-staging" },

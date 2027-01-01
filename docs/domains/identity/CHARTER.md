@@ -14,6 +14,7 @@ owns:
     "infra/charts/opa-authorizer/**",
     "infra/policies/opa/**",
     "tools/kore/src/config/identity*",
+    "tools/kore/src/config/undercurrent-access.spec.ts",
     "tools/kore/src/config/opa-authorizer*",
     "tools/kore/src/platform/identity*",
     "tools/kore/src/platform/keycloak-*",
@@ -104,7 +105,7 @@ Each line below is decided by an accepted ADR and names its capability id in
   (`workload-and-agent-tokens`). A workload named by a SPIFFE ID exchanges its
   platform identity for a short-lived access token, with no stored client secret.
   Each agent role has its own identity, and an agent acts for a person only by
-  token exchange
+  token exchange with one recorded exception, [Lanes gives tickets under a consent of the signed-in person](decisions/0437-lanes-gives-tickets-under-a-consent-of-the-signed-in-person.md)
   ([Workloads prove who they are with their platform identity and get short-lived tokens with no stored secret](decisions/0309-workloads-prove-who-they-are-with-their-platform-identity-and-get-short-lived-tokens-with-no-stored-secret.md#decision);
   [Agents have their own identity for each role and act for a person only by token exchange](decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md#decision)).
 

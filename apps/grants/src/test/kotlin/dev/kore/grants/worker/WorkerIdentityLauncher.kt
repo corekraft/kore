@@ -18,6 +18,7 @@ import kotlin.system.exitProcess
 private const val ROOT = "/api/v1/worker-identities"
 private const val ROUTES_FIX = "Call POST /api/v1/worker-identities, GET /api/v1/worker-identities?sandboxId=<sandboxId>, or GET and DELETE /api/v1/worker-identities/<workerIdentityId>."
 private const val ISSUE_FIX = "Check the id, or issue a worker identity with POST /api/v1/worker-identities."
+internal const val LAUNCHER_CLIENT = "launcher"
 
 class WorkerIdentityLauncher(
     approvals: Map<String, SuborgApprovals>,
@@ -25,10 +26,15 @@ class WorkerIdentityLauncher(
     clock: Clock = Clock.systemUTC(),
 ) : AutoCloseable {
     private val mapper: ObjectMapper = jacksonObjectMapper()
+    private val suborg: String = approvals.keys.singleOrNull()
+        ?: throw IllegalArgumentException("The launcher serves one suborg. Start it with the approvals of one suborg, such as acme.")
+    private val ownCaller = WorkerCaller(LAUNCHER_CLIENT, suborg)
     private val service = WorkerIdentityService(
         clock = clock,
-        approvals = approvals,
+        approvals = { approvals },
+        issuingClients = setOf(LAUNCHER_CLIENT),
         newId = { "wid-${UUID.randomUUID()}" },
+        generation = 1L,
         log = ::println,
     )
     private val server = HttpServer.create(InetSocketAddress("127.0.0.1", port), 0)
@@ -50,22 +56,26 @@ class WorkerIdentityLauncher(
         val sandboxId = exchange.requestURI.rawQuery?.let { query ->
             query.split("&").firstOrNull { it.startsWith("sandboxId=") }?.substringAfter("=")
         }
-        when {
-            exchange.requestMethod == "POST" && path == ROOT -> issue(exchange)
-            exchange.requestMethod == "GET" && path == ROOT && sandboxId != null -> bySandbox(exchange, URLDecoder.decode(sandboxId, StandardCharsets.UTF_8))
-            exchange.requestMethod == "GET" && path.startsWith("$ROOT/") -> read(exchange, path.removePrefix("$ROOT/"))
-            exchange.requestMethod == "DELETE" && path.startsWith("$ROOT/") -> revoke(exchange, path.removePrefix("$ROOT/"))
-            else -> problem(exchange, 404, "No route for ${exchange.requestMethod} $path.", ROUTES_FIX)
+        try {
+            when {
+                exchange.requestMethod == "POST" && path == ROOT -> issue(exchange)
+                exchange.requestMethod == "GET" && path == ROOT && sandboxId != null -> bySandbox(exchange, URLDecoder.decode(sandboxId, StandardCharsets.UTF_8))
+                exchange.requestMethod == "GET" && path.startsWith("$ROOT/") -> read(exchange, path.removePrefix("$ROOT/"))
+                exchange.requestMethod == "DELETE" && path.startsWith("$ROOT/") -> revoke(exchange, path.removePrefix("$ROOT/"))
+                else -> problem(exchange, 404, "No route for ${exchange.requestMethod} $path.", ROUTES_FIX)
+            }
+        } catch (refused: WorkerIdentityRefused) {
+            problem(exchange, refused.code.status, refused.message.orEmpty(), fixFor(refused.code), refused.code.name)
         }
     }
 
     private fun issue(exchange: HttpExchange) {
         try {
-            val outcome = service.issue(requestOf(parse(exchange)))
-            val view = checkNotNull(service.read(outcome.identity.workerIdentityId))
+            val request = requestOf(parse(exchange))
+            val caller = WorkerCaller(LAUNCHER_CLIENT, request.suborg)
+            val outcome = service.issue(caller, request)
+            val view = checkNotNull(service.read(caller, outcome.identity.workerIdentityId))
             answer(exchange, if (outcome.created) 201 else 200, mapper.writeValueAsString(viewJson(view)))
-        } catch (refused: WorkerIdentityRefused) {
-            problem(exchange, refused.code.status, refused.message.orEmpty(), fixFor(refused.code), refused.code.name)
         } catch (malformed: BadBody) {
             problem(exchange, 400, malformed.detail, malformed.fix)
         }
@@ -78,13 +88,13 @@ class WorkerIdentityLauncher(
     }
 
     private fun read(exchange: HttpExchange, workerIdentityId: String) {
-        val view = service.read(workerIdentityId)
+        val view = service.read(ownCaller, workerIdentityId)
         if (view == null) problem(exchange, 404, "No worker identity has id `$workerIdentityId`.", ISSUE_FIX)
         else answer(exchange, 200, mapper.writeValueAsString(viewJson(view)))
     }
 
     private fun revoke(exchange: HttpExchange, workerIdentityId: String) {
-        service.revoke(workerIdentityId)
+        service.revoke(ownCaller, workerIdentityId)
         answer(exchange, 204, "")
     }
 
@@ -146,6 +156,11 @@ class WorkerIdentityLauncher(
     }
 
     private fun fixFor(code: RefusalCode): String = when (code) {
+        RefusalCode.NO_VALID_TOKEN -> "Send the header `Authorization: Bearer <token>`, with a token of the realm platform for the audience `grants`."
+        RefusalCode.KEY_SET_UNREACHABLE -> "Send the call again."
+        RefusalCode.APPROVALS_OUT_OF_DATE -> "Send the call again."
+        RefusalCode.CALLER_NOT_LISTED -> "Send the call from the launcher client, which is the only client that may issue or revoke here."
+        RefusalCode.BODY_NOT_THE_CALLER -> "Send `requestedBy` as `$LAUNCHER_CLIENT`, and the suborg that the launcher started with."
         RefusalCode.INVALID_SANDBOX_ID -> "Send a sandbox id that is not blank and has no control character."
         RefusalCode.INVALID_EXPIRY -> "Send an expiresAt after now and at most 24 hours ahead."
         RefusalCode.SANDBOX_ENDED -> "Start a sandbox with a new sandbox id."

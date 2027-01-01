@@ -108,13 +108,19 @@ export {
   type AuthorFailure,
 } from "./author-check.js";
 export { findingsFrom } from "./review-findings.js";
-export { postReview, type ReviewPosted } from "./review-post.js";
+export {
+  postReview,
+  requirePresentHead,
+  type ReviewPosted,
+} from "./review-post.js";
 export { ruleLabels } from "./review-rules.js";
 export { reviewBody } from "./review-verdict.js";
+export { reviewRunLine, type ReviewRunLine } from "./review-run-line.js";
 export { verdictHeads, type VerdictHeadsInput } from "./verdict-carry.js";
 export {
   MAX_REVIEW_RUNS,
   ReviewRun,
+  type BundleCheck,
   type ReviewPorts,
   type ReviewRunResult,
 } from "./review-run.js";
@@ -246,3 +252,4 @@ export { runQueue, type QueuePorts, type QueueReport } from "./queue-run.js";
 export { mainRedGate, type GateOutcome } from "./main-red-gate.js";
 export { readMainRed, type MainRedRead } from "./main-red-read.js";
 export { fixOf, MAIN_RED_RULE, redSummaryOf, type RedRun } from "./main-red.js";
+export { requireJudge, type JudgeAct } from "./caller.js";

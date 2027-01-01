@@ -38,6 +38,7 @@ async function render(
     "template",
     component,
     join(root, "infra/charts", chart),
+    ...(component === "kore-platform-keycloak" ? ["--namespace", "keycloak"] : []),
     ...(common ?? []).flatMap((file) => ["--values", join(root, file)]),
     ...values,
     ...platformHelmArgs(repository.environment, component),

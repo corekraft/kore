@@ -14,7 +14,6 @@ import { localDrillTarget } from "./backup-drill-target.js";
 import type { WeeklyDrillDeps } from "./backup-main.js";
 import { databaseBackupsFlag } from "./backup-records.js";
 
-export const drillCanaryBucket = "kore-backups";
 export const drillScratchDatabase = "canary_drill";
 export const drillCanaryTable = "canary_rows";
 export const drillS3EnvPath = "/var/lib/kore-drill/s3-read.env";
@@ -41,9 +40,15 @@ export async function weeklyDrillDepsOf(
       `PGHOST is not set: the weekly drill runs under ${databaseBackupsFlag} and restores into the local PostgreSQL on its socket, which makes no cluster call. Set PGHOST to the socket directory of that server (kore-weekly-drill.service sets it to its runtime directory), then run the drill again; nothing was read`,
     );
   }
+  const bucket = repository.environment.backup?.target.bucket;
+  if (bucket === undefined) {
+    throw new Error(
+      `no backup.target is declared for ${environment}, so the weekly drill has no bucket to read; declare backup.target in the ${environment} overlay, and nothing was read`,
+    );
+  }
   const { identity, storage } = await drillAccessOf({
     env,
-    bucket: drillCanaryBucket,
+    bucket,
     credentialPath: env["KORE_DRILL_S3_ENV_PATH"] ?? drillS3EnvPath,
     log: options.log ?? console.log,
     readFile: options.readFile,

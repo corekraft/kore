@@ -13,6 +13,11 @@ class RunStateStale(val status: RunStatus, action: String) : RuntimeException(
         "to change.",
 )
 
+class ResumeNotListening(val status: RunStatus, val retry: Boolean, val withoutOutput: String) : RuntimeException(
+    "The agent sandbox ${status.id} is ${status.runState} at runVersion ${status.runVersion}, and it takes no " +
+        "connection yet.",
+)
+
 class RequestIdReused(val id: String, requestId: String) : RuntimeException(
     "The requestId $requestId was used by another call on the agent sandbox $id, so this call did not run. " +
         "Send a new requestId for this call.",

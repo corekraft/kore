@@ -1,5 +1,6 @@
 package dev.kore.grants.worker
 
+import dev.kore.grants.caller.CallerTokenSettings
 import dev.kore.grants.persistence.JdbiWorkerIdentityStore
 import org.jdbi.v3.core.Jdbi
 import org.slf4j.LoggerFactory
@@ -13,35 +14,42 @@ import java.util.UUID
 import javax.sql.DataSource
 
 @ConfigurationProperties(prefix = "grants.worker-identity")
-data class WorkerIdentityApprovals(val approved: Map<String, SuborgApprovals> = emptyMap())
+data class WorkerIdentitySettings(
+    val approved: Map<String, SuborgApprovals> = emptyMap(),
+    val issuingClients: Set<String> = emptySet(),
+)
 
 @Configuration(proxyBeanMethods = false)
 @ConditionalOnProperty(name = ["grants.worker-identity.enabled"], havingValue = "true")
-@EnableConfigurationProperties(WorkerIdentityApprovals::class)
+@EnableConfigurationProperties(WorkerIdentitySettings::class, CallerTokenSettings::class)
 class WorkerIdentityConfig {
     private val logger = LoggerFactory.getLogger(WorkerIdentityService::class.java)
-
-    init {
-        throw IllegalStateException(
-            "Grants refuses to start: grants.worker-identity.enabled is true, but the worker identity routes do not " +
-                "authenticate the caller yet, so any caller could issue or revoke an identity. Set " +
-                "grants.worker-identity.enabled to false. This refusal ends with [the worker identity routes authenticate " +
-                "the caller](https://github.com/corekraft/kore/issues/8504). The identities live in the database that " +
-                "[worker identities and revocations stay in the Grants database](https://github.com/corekraft/kore/issues/8376) " +
-                "adds.",
-        )
-    }
 
     @Bean
     fun workerIdentityStore(dataSource: DataSource): WorkerIdentityStore = JdbiWorkerIdentityStore(Jdbi.create(dataSource))
 
     @Bean
-    fun workerIdentityService(clock: Clock, approvals: WorkerIdentityApprovals, store: WorkerIdentityStore): WorkerIdentityService =
+    fun workerCallers(settings: CallerTokenSettings): WorkerCallers {
+        require(settings.issuer.isNotBlank()) {
+            "Grants refuses to start: grants.worker-identity.enabled is true, but grants.caller-tokens.issuer " +
+                "is empty. Set it to the issuer of the realm platform, so that Grants can check the tokens of its callers."
+        }
+        require(settings.jwkSetUri.isNotBlank()) {
+            "Grants refuses to start: grants.worker-identity.enabled is true, but grants.caller-tokens.jwk-set-uri " +
+                "is empty. Set it to the key set of the realm platform, so that Grants can check the signature of each token."
+        }
+        return WorkerCallers.of(settings.issuer, settings.jwkSetUri)
+    }
+
+    @Bean
+    fun workerIdentityService(clock: Clock, settings: WorkerIdentitySettings, store: WorkerIdentityStore): WorkerIdentityService =
         WorkerIdentityService(
             clock = clock,
-            approvals = approvals.approved,
+            approvals = { settings.approved },
+            issuingClients = settings.issuingClients,
             newId = { "wid-${UUID.randomUUID()}" },
             log = { line -> logger.info(line) },
+            generation = store.nextGeneration(),
             store = store,
         )
 }

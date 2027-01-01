@@ -1,9 +1,13 @@
 package dev.kore.credentialprovider
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.nio.file.Path
+import java.time.Duration
 
 class ProviderSettingsTest {
     private val defaultServiceAccountToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
@@ -14,7 +18,7 @@ class ProviderSettingsTest {
         put(ProviderSettings.TLS_BUNDLE, "/run/servicedns/credential-bundle.pem")
         put(ProviderSettings.CLIENT_CA, "/run/podidentity/trust-bundle.pem")
         put(ProviderSettings.ATESPACE, "ate-demo-sandbox")
-        put(GrantsSettings.URL, "http://credential-grants.kore-credential-provider.svc:8080")
+        put(GrantsSettings.URL, "https://credential-grants.kore-credential-provider.svc:8080")
         put(ProviderSettings.OPENBAO_ADDRESS, "https://openbao.kore-credential-provider.svc:8200")
         if (openBaoToken != null) put(ProviderSettings.OPENBAO_TOKEN_FILE, openBaoToken)
     }
@@ -97,6 +101,23 @@ class ProviderSettingsTest {
     }
 
     @Test
+    fun `refuses an OpenBao timeout above 3 seconds, and names the variable and the bound`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_TIMEOUT_SECONDS to "4"))
+        }
+
+        assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_TIMEOUT_SECONDS))
+        assertEquals(true, failure.message!!.contains("from 1 to 3"))
+    }
+
+    @Test
+    fun `accepts an OpenBao timeout of 3 seconds, the largest that fits under the fetch limit`() {
+        val settings = ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_TIMEOUT_SECONDS to "3"))
+
+        assertEquals(Duration.ofSeconds(3), settings.openBao!!.timeout)
+    }
+
+    @Test
     fun `refuses a port outside 1 to 65535, and names the variable`() {
         val failure = assertThrows(IllegalArgumentException::class.java) {
             ProviderSettings.from(env(projectedToken) + (ProviderSettings.PORT to "70000"))
@@ -116,31 +137,69 @@ class ProviderSettingsTest {
     }
 
     @Test
-    fun `refuses an OpenBao address with no http or https scheme, and names the variable`() {
+    fun `refuses an OpenBao address with no http or https scheme, names the variable, and does not repeat the address`() {
+        val value = "openbao.example:8200"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "openbao:8200"))
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to value))
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
         assertEquals(true, failure.message!!.contains("http"))
+        assertFalse(failure.message!!.contains(value), failure.message)
     }
 
     @Test
-    fun `refuses an OpenBao address that is not an address, and names the variable`() {
+    fun `refuses an OpenBao address that does not parse, names the variable, and keeps the value and the parse failure out of the error`() {
+        val value = "http://[not-an-address"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://[not-an-address"))
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to value))
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS))
+        assertFalse(failure.message!!.contains("not-an-address"), failure.message)
+        assertNull(failure.cause)
     }
 
     @Test
-    fun `refuses a plain http OpenBao address, and names the setting that chooses it`() {
+    fun `refuses a plain http OpenBao address, names the setting that chooses it, and does not repeat the address`() {
+        val value = "http://openbao.example:8200"
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "http://openbao:8200"))
+            ProviderSettings.from(env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to value))
         }
 
         assertEquals(true, failure.message!!.contains(ProviderSettings.OPENBAO_ALLOW_HTTP))
+        assertFalse(failure.message!!.contains(value), failure.message)
+    }
+
+    @Test
+    fun `refuses an OpenBao address with user information, and names the variable without repeating the user or the password`() {
+        val user = "fake-" + "user"
+        val password = "not-a-real-" + "password"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + (ProviderSettings.OPENBAO_ADDRESS to "https://$user:$password@openbao.example:8200"),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.OPENBAO_ADDRESS), failure.message)
+        assertTrue(failure.message!!.contains("user information"), failure.message)
+        assertFalse(failure.message!!.contains(password), failure.message)
+        assertFalse(failure.message!!.contains(user), failure.message)
+    }
+
+    @Test
+    fun `refuses a Grants address with user information when the provider starts, and does not repeat it`() {
+        val user = "fake-" + "user"
+        val password = "not-a-real-" + "password"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + (GrantsSettings.URL to "https://$user:$password@grants.example:8080"),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.URL), failure.message)
+        assertFalse(failure.message!!.contains(password), failure.message)
+        assertFalse(failure.message!!.contains(user), failure.message)
     }
 
     @Test
@@ -151,5 +210,44 @@ class ProviderSettingsTest {
         )
 
         assertEquals("http://openbao:8200", settings.openBao!!.address.toString())
+    }
+
+    @Test
+    fun `stops at start with a plain http token endpoint and names the setting`() {
+        val value = "http://keycloak.example:8443/realms/platform/protocol/openid-connect/token"
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + mapOf(
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT" to value,
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID" to "credential-provider",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE" to "/run/keycloak/token",
+                ),
+            )
+        }
+
+        assertTrue(
+            failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"),
+            failure.message,
+        )
+        assertTrue(failure.message!!.contains("plain http"), failure.message)
+        assertFalse(failure.message!!.contains(value), failure.message)
+    }
+
+    @Test
+    fun `stops at start when the Grants token file and the token exchange settings are both set, and names both settings`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + mapOf(
+                    GrantsSettings.TOKEN_FILE to "/run/grants/token",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT" to
+                        "https://keycloak.example:8443/realms/platform/protocol/openid-connect/token",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_CLIENT_ID" to "credential-provider",
+                    "KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE" to "/run/keycloak/token",
+                ),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.TOKEN_FILE), failure.message)
+        assertTrue(failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"), failure.message)
     }
 }

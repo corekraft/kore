@@ -10,32 +10,26 @@ permissions:
   contents: read
 
 jobs:
-  integration:
+  release-gate:
     if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 55
     permissions:
       contents: read
+      actions: read
     env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
-        with:
-          install: true
-          install_args: node npm opa gator helm promtool opentofu
-          cache: false
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Run the integration tier
-        run: mise run test-integration
+      - name: Wait for the integration and check push runs on the commit
+        run: bash .github/scripts/wait-release-gate.sh
 
   release-please:
-    needs: integration
+    needs: release-gate
     if: github.ref == 'refs/heads/main' && github.event_name != 'schedule'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -91,6 +85,29 @@ jobs:
       - name: Run the signing workflow at the new tag
         run: gh workflow run release.yaml --ref "refs/tags/$TAG"
 
+  release-checks:
+    needs: release-please
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name != 'schedule' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency:
+      group: release-checks
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Start the checks of the open release pull request on its head
+        run: bash .github/scripts/start-release-checks.sh
+
   guard:
     if: github.event_name == 'schedule' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -114,7 +131,7 @@ jobs:
   release:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -125,6 +142,8 @@ jobs:
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
+    outputs:
+      scan_record: ${{ steps.record.outputs.name }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -134,6 +153,17 @@ jobs:
           install: true
           install_args: cosign
           cache: false
+      - name: Install the pinned Node, Syft and Grype for the image scans
+        timeout-minutes: 3
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          mise install node syft grype
+          node_binary="$(mise which node)"
+          syft_binary="$(mise which syft)"
+          grype_binary="$(mise which grype)"
+          tool_path="$(dirname "$node_binary"):$(dirname "$syft_binary"):$(dirname "$grype_binary")"
+          echo "IMAGE_SCAN_PATH=$tool_path" >> "$GITHUB_ENV"
       - name: Install Gradle
         run: mise install gradle
       - name: Check the tag is a release version
@@ -147,6 +177,7 @@ jobs:
       - name: Build and push the reference image
         run: |
           docker build --tag "$IMAGE:$TAG" apps/reference
+          bash .github/scripts/scan-release-image.sh reference "$IMAGE:$TAG" || true
           docker push "$IMAGE:$TAG"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE:$TAG")"
           echo "DIGEST=${DIGEST##*@}" >> "$GITHUB_ENV"
@@ -174,6 +205,7 @@ jobs:
           TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/static-frontend
         run: |
           docker build --tag "$TEMPLATE_IMAGE:$TAG" templates/static-frontend
+          bash .github/scripts/scan-release-image.sh static-frontend "$TEMPLATE_IMAGE:$TAG" || true
           docker push "$TEMPLATE_IMAGE:$TAG"
           TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$TEMPLATE_IMAGE:$TAG")"
           TEMPLATE_DIGEST="${TEMPLATE_DIGEST##*@}"
@@ -210,6 +242,12 @@ jobs:
           # Controller reads only this form; the bundle above is cosign 3's default.
           # Both flags are deprecated in cosign 3.1.x and accepted until it drops them.
           mise exec -- cosign sign --yes --new-bundle-format=false --use-signing-config=false "${BFF_TEMPLATE_IMAGE}@${BFF_TEMPLATE_DIGEST}"
+      - name: Scan the pushed Kotlin BFF template image by digest
+        timeout-minutes: 9
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          bash .github/scripts/scan-release-image.sh kotlin-bff "registry:$BFF_TEMPLATE_IMAGE@$BFF_TEMPLATE_DIGEST" || true
       - name: Write the template image lock
         run: |
           # Step-level env does not carry over, so stop on an empty value
@@ -245,6 +283,7 @@ jobs:
           BACKSTAGE_IMAGE: ghcr.io/corekraft/kore/backstage
         run: |
           docker build --tag "$BACKSTAGE_IMAGE:$TAG" images/backstage
+          bash .github/scripts/scan-release-image.sh backstage "$BACKSTAGE_IMAGE:$TAG" || true
           docker push "$BACKSTAGE_IMAGE:$TAG"
           BACKSTAGE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BACKSTAGE_IMAGE:$TAG")"
           BACKSTAGE_DIGEST="${BACKSTAGE_DIGEST##*@}"
@@ -282,6 +321,7 @@ jobs:
           KORE_BACKUP_IMAGE: ghcr.io/corekraft/kore/kore-backup
         run: |
           docker build --file images/kore-backup/Dockerfile --tag "$KORE_BACKUP_IMAGE:$TAG" tools/kore
+          bash .github/scripts/scan-release-image.sh kore-backup "$KORE_BACKUP_IMAGE:$TAG" || true
           docker push "$KORE_BACKUP_IMAGE:$TAG"
           KORE_BACKUP_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_BACKUP_IMAGE:$TAG")"
           KORE_BACKUP_DIGEST="${KORE_BACKUP_DIGEST##*@}"
@@ -330,6 +370,12 @@ jobs:
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
         run: bash images/keycloak/check-provider.sh "$KEYCLOAK_IMAGE:$TAG"
+      - name: Scan the Keycloak image before its push
+        timeout-minutes: 9
+        continue-on-error: true
+        env:
+          KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
+        run: bash .github/scripts/scan-release-image.sh keycloak "$KEYCLOAK_IMAGE:$TAG" || true
       - name: Push, sign and verify the Keycloak image
         env:
           KEYCLOAK_IMAGE: ghcr.io/corekraft/kore/keycloak
@@ -373,6 +419,7 @@ jobs:
           CANARY_PROBER_IMAGE: ghcr.io/corekraft/kore/canary-prober
         run: |
           docker build --file images/canary-prober/Dockerfile --tag "$CANARY_PROBER_IMAGE:$TAG" tools/kore
+          bash .github/scripts/scan-release-image.sh canary-prober "$CANARY_PROBER_IMAGE:$TAG" || true
           docker push "$CANARY_PROBER_IMAGE:$TAG"
           CANARY_PROBER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$CANARY_PROBER_IMAGE:$TAG")"
           CANARY_PROBER_DIGEST="${CANARY_PROBER_DIGEST##*@}"
@@ -405,43 +452,67 @@ jobs:
           name: canary-prober-image.lock.json
           path: canary-prober-image.lock.json
           if-no-files-found: error
-      - name: Build, push, sign and verify the kore-uptime-publisher image
-        env:
-          KORE_UPTIME_PUBLISHER_IMAGE: ghcr.io/corekraft/kore/kore-uptime-publisher
-        run: |
-          docker build --file images/uptime-publisher/Dockerfile --tag "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG" tools/harness
-          docker push "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG"
-          KORE_UPTIME_PUBLISHER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_UPTIME_PUBLISHER_IMAGE:$TAG")"
-          KORE_UPTIME_PUBLISHER_DIGEST="${KORE_UPTIME_PUBLISHER_DIGEST##*@}"
-          echo "KORE_UPTIME_PUBLISHER_IMAGE=$KORE_UPTIME_PUBLISHER_IMAGE" >> "$GITHUB_ENV"
-          echo "KORE_UPTIME_PUBLISHER_DIGEST=$KORE_UPTIME_PUBLISHER_DIGEST" >> "$GITHUB_ENV"
-          mise exec -- cosign sign --yes "${KORE_UPTIME_PUBLISHER_IMAGE}@${KORE_UPTIME_PUBLISHER_DIGEST}"
-          mise exec -- cosign verify \
-            --certificate-identity "$IDENTITY" \
-            --certificate-oidc-issuer "$ISSUER" \
-            "${KORE_UPTIME_PUBLISHER_IMAGE}@${KORE_UPTIME_PUBLISHER_DIGEST}"
-      - name: Write the kore-uptime-publisher image lock
-        run: |
-          jq -n --arg signer "$IDENTITY" \
-            --arg image "$KORE_UPTIME_PUBLISHER_IMAGE" --arg digest "$KORE_UPTIME_PUBLISHER_DIGEST" \
-            '{version: 1, authorizedSigners: [$signer], entries: {
-              "kore-uptime-publisher": {image: $image, digest: $digest, signer: $signer}}}' \
-            > kore-uptime-publisher-image.lock.json
-          cat kore-uptime-publisher-image.lock.json
-      - name: Verify every kore-uptime-publisher lock entry
+      - name: Collect the image scan database records
+        timeout-minutes: 3
+        if: always()
+        continue-on-error: true
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.image)@\(.digest)"' kore-uptime-publisher-image.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
+          records="$RUNNER_TEMP/image-scan-records"
+          mkdir -p "$records" "$RUNNER_TEMP/image-scan"
+          for name in reference static-frontend kotlin-bff backstage kore-backup keycloak canary-prober; do
+            file="$RUNNER_TEMP/image-scan/$name.database.json"
+            if [ ! -f "$file" ]; then
+              printf '{"target":"%s","database":{"cause":"scan incomplete"}}\n' "$name" > "$file"
+              echo "$name: scan failed: scan incomplete"
+            fi
           done
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/image-scan/*.database.json)
+          jq -s '.' "${files[@]}" > "$records/image-scan-database.json"
+      - id: record
+        name: Name the image scan database record
+        timeout-minutes: 3
+        if: always()
+        continue-on-error: true
+        run: echo "name=image-scan-database-${{ github.run_id }}-${{ github.run_attempt }}" >> "$GITHUB_OUTPUT"
+      - name: Upload the image scan database records
+        timeout-minutes: 3
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: kore-uptime-publisher-image.lock.json
-          path: kore-uptime-publisher-image.lock.json
+          name: ${{ steps.record.outputs.name }}
+          path: ${{ runner.temp }}/image-scan-records/image-scan-database.json
           if-no-files-found: error
+
+  attach-scan-database:
+    needs: release
+    if: always() && github.ref_type == 'tag'
+    continue-on-error: true
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: ${{ needs.release.outputs.scan_record }}
+      - name: Attach the image scan database record to the release
+        env:
+          RECORD: ${{ needs.release.outputs.scan_record }}.json
+        run: |
+          set -euo pipefail
+          mv image-scan-database.json "$RECORD"
+          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx "$RECORD"; then
+            echo "release $TAG already carries $RECORD"
+          else
+            gh release upload "$TAG" "$RECORD"
+          fi
 
   mirror:
     if: github.ref_type == 'tag'
@@ -797,35 +868,6 @@ jobs:
             gh release upload "$TAG" canary-prober-image.lock.json
           fi
 
-  attach-kore-uptime-publisher-lock:
-    needs: release
-    if: github.ref_type == 'tag' && github.event_name != 'schedule'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: write
-    env:
-      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      GH_REPO: ${{ github.repository }}
-      TAG: ${{ github.ref_name }}
-    steps:
-      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
-        with:
-          name: kore-uptime-publisher-image.lock.json
-      - name: Attach the kore-uptime-publisher lock to the release
-        run: |
-          set -euo pipefail
-          if gh release view "$TAG" --json assets --jq '.assets[].name' | grep -qx kore-uptime-publisher-image.lock.json; then
-            gh release download "$TAG" --pattern kore-uptime-publisher-image.lock.json --dir published
-            cmp published/kore-uptime-publisher-image.lock.json kore-uptime-publisher-image.lock.json || {
-              echo "release $TAG already has a different kore-uptime-publisher-image.lock.json; refusing to replace it: keep the published lock, and to ship a new image, release a new tag" >&2
-              exit 1
-            }
-            echo "release $TAG already carries this lock"
-          else
-            gh release upload "$TAG" kore-uptime-publisher-image.lock.json
-          fi
-
   charts:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -839,11 +881,14 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
     steps:
+      - name: Record the job start time
+        run: echo "CHARTS_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -854,65 +899,46 @@ jobs:
           cache: false
       - name: Check the tag is a release version
         run: |
+          started="$(date +%s)"
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $TAG is not vX.Y.Z" >&2; exit 1; }
+          .github/scripts/note-step-time.sh "check tag" "$started"
       - name: Log in to the registry
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          started="$(date +%s)"
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          .github/scripts/note-step-time.sh "login" "$started"
       - name: Package, push, sign and verify each configuration chart
         run: |
           set -euo pipefail
+          started="$(date +%s)"
           mise exec -- .github/scripts/package-platform-charts.sh packaged > packaged.ndjson
-          : > entries.ndjson
-          while IFS= read -r row; do
-            name="$(jq -r .name <<< "$row")"
-            version="$(jq -r .version <<< "$row")"
-            file="$(jq -r .file <<< "$row")"
-            CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$CHARTS/$name"
-            if digest="$(mise exec -- crane digest "$CHARTS/$name:$version" 2> /dev/null)"; then
-              echo "$name $version already published as $digest; not pushing again"
-            else
-              mise exec -- helm push "packaged/$file" "oci://$CHARTS" 2>&1 | tee push.log
-              digest="$(sed -n 's/^Digest: //p' push.log | tail -n 1)"
-              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "$name: helm push reported no digest" >&2; exit 1; }
-              [ "$(mise exec -- crane digest "$CHARTS/$name:$version")" = "$digest" ] || {
-                echo "$name $version already published with a different digest" >&2
-                exit 1
-              }
-            fi
-            mise exec -- cosign sign --yes "$CHARTS/$name@$digest"
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$CHARTS/$name@$digest" > /dev/null
-            jq -nc --arg name "$name" --arg chart "$CHARTS/$name" --arg version "$version" \
-              --arg digest "$digest" --arg signer "$IDENTITY" \
-              '{key: $name, value: {chart: $chart, version: $version, digest: $digest, signer: $signer}}' >> entries.ndjson
-          done < packaged.ndjson
+          mise exec -- .github/scripts/publish-platform-charts.sh tag
+          .github/scripts/note-step-time.sh "package and publish charts" "$started"
       - name: Write the platform chart lock
         run: |
+          started="$(date +%s)"
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
+          .github/scripts/note-step-time.sh "write lock" "$started"
       - name: Verify every chart lock entry
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
-          done
+          .github/scripts/verify-platform-charts-lock.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: platform-charts.lock.json
           path: platform-charts.lock.json
           if-no-files-found: error
           retention-days: 30
+      - name: Write the job time to the summary
+        if: always()
+        run: .github/scripts/note-step-time.sh "charts job" "$CHARTS_JOB_STARTED_AT"
 
   charts-main:
     if: github.ref == 'refs/heads/main'
@@ -927,10 +953,14 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/heads/main
     steps:
+      - name: Record the job start time
+        if: github.event_name != 'schedule'
+        run: echo "CHARTS_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name != 'schedule'
         with:
@@ -947,59 +977,32 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          started="$(date +%s)"
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          .github/scripts/note-step-time.sh "login" "$started"
       - name: Package, push and sign each configuration chart
         if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
+          started="$(date +%s)"
           mise exec -- .github/scripts/package-platform-charts.sh packaged > packaged.ndjson
-          : > entries.ndjson
-          while IFS= read -r row; do
-            name="$(jq -r .name <<< "$row")"
-            version="$(jq -r .version <<< "$row")"
-            file="$(jq -r .file <<< "$row")"
-            CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$CHARTS/$name"
-            if digest="$(mise exec -- crane digest "$CHARTS/$name:$version" 2> /dev/null)"; then
-              echo "$name $version already published as $digest; not pushing again"
-            else
-              mise exec -- helm push "packaged/$file" "oci://$CHARTS" 2>&1 | tee push.log
-              digest="$(sed -n 's/^Digest: //p' push.log | tail -n 1)"
-              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "$name: helm push reported no digest" >&2; exit 1; }
-              [ "$(mise exec -- crane digest "$CHARTS/$name:$version")" = "$digest" ] || {
-                echo "$name $version already published with a different digest" >&2
-                exit 1
-              }
-            fi
-            # A digest the main identity already verifies gets no new signature,
-            # so a push that changes no chart adds nothing to the registry.
-            if ! mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$CHARTS/$name@$digest" > /dev/null 2>&1; then
-              mise exec -- cosign sign --yes "$CHARTS/$name@$digest"
-            fi
-            jq -nc --arg name "$name" --arg chart "$CHARTS/$name" --arg version "$version" \
-              --arg digest "$digest" --arg signer "$IDENTITY" \
-              '{key: $name, value: {chart: $chart, version: $version, digest: $digest, signer: $signer}}' >> entries.ndjson
-          done < packaged.ndjson
+          mise exec -- .github/scripts/publish-platform-charts.sh main
+          .github/scripts/note-step-time.sh "package and publish charts" "$started"
       - name: Write the platform chart lock
         if: github.event_name != 'schedule'
         run: |
+          started="$(date +%s)"
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
+          .github/scripts/note-step-time.sh "write lock" "$started"
       - name: Verify every chart lock entry
         if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
-          done
+          .github/scripts/verify-platform-charts-lock.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name != 'schedule'
         with:
@@ -1007,6 +1010,9 @@ jobs:
           path: platform-charts.lock.json
           if-no-files-found: error
           retention-days: 30
+      - name: Write the job time to the summary
+        if: github.event_name != 'schedule'
+        run: .github/scripts/note-step-time.sh "charts job" "$CHARTS_JOB_STARTED_AT"
 
   attach-chart-lock:
     needs: charts

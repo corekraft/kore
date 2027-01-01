@@ -24,6 +24,7 @@ vi.mock("../judge/index.js", async (original) => ({
     (
       request: {
         pr: number;
+        head?: string;
         findings: readonly string[];
         dryRun: boolean;
         sender: Sender;
@@ -57,7 +58,8 @@ vi.mock("./judge-shared.js", () => ({
 }));
 
 const URL = "https://github.com/corekraft/kore/pull/42#issuecomment-1";
-const VIEW = { headSha: "abc1234def5678" } as unknown as PrView;
+const HEAD = "abc1234def5678abc1234def5678abc1234def56";
+const VIEW = { headSha: HEAD } as unknown as PrView;
 
 const posted = (over: Partial<ReviewPosted> = {}): ReviewPosted => ({
   pr: 42,
@@ -80,7 +82,7 @@ const unposted = (): ReviewPosted => ({
 });
 
 function fixture(
-  options: Record<string, string | boolean>,
+  options: Record<string, string | boolean | undefined>,
   stdin: string,
   json = false,
 ) {
@@ -97,7 +99,7 @@ function fixture(
   io.view.mockResolvedValue(VIEW);
   const context = {
     operand: "42",
-    options,
+    options: { head: HEAD, ...options },
     json,
     deps: {
       stdin: () => Promise.resolve(stdin),
@@ -134,7 +136,7 @@ describe("harness review post posts the verdict the domain formats", () => {
     expect(await reviewPostRun(f.context, f.load)).toBe(0);
     expect(f.io.view).toHaveBeenCalledWith(42);
     expect(postReview).toHaveBeenCalledWith(
-      { pr: 42, findings: [], dryRun: false, sender: SENDER },
+      { pr: 42, head: HEAD, findings: [], dryRun: false, sender: SENDER },
       VIEW,
       expect.any(Function),
     );
@@ -264,5 +266,25 @@ describe("harness review post wires the GitHub port into the command", () => {
     vi.mocked(ghReviewIo).mockResolvedValue(f.io as unknown as ReviewIo);
     expect(await reviewCommands["post"]?.run(f.context)).toBe(0);
     expect(ghReviewIo).toHaveBeenCalledWith(f.context);
+  });
+});
+
+describe("harness review run's help says what a posted verdict carries and when a re-review reads the whole difference", () => {
+  it("names the review-run line, and the three cases that give a full review", () => {
+    const help = JSON.stringify(reviewCommands["run"]?.help);
+
+    expect(help).toContain("review-run line");
+    expect(help).toContain("the earlier verdict has no review-run line");
+    expect(help).toContain(
+      "its review-run line names another head than that verdict",
+    );
+    expect(help).toContain("bundle is not the harness of the merge base");
+    expect(help).not.toContain("The verdict format is unchanged");
+  });
+
+  it("says in its effects that the same verdict posts again when the review-run line differs", () => {
+    const effects = JSON.stringify(reviewCommands["run"]?.help.effects);
+
+    expect(effects).toContain("posts again when the review-run line differs");
   });
 });

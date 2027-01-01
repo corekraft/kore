@@ -81,6 +81,46 @@ class ClaimsContractTest {
     }
 
     @Test
+    fun `names the GitHub refusal in the 503 answer of POST claims`() {
+        val response = claimsPost()["responses"].asMap()["503"].asMap()
+        assertThat(response["description"].toString())
+            .contains("no-durable-store")
+            .contains("GitHub")
+            .contains("credential-absent")
+        assertThat(schemaRef("503")).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `names each sandbox refusal in the 502 answer of POST claims`() {
+        val response = claimsPost()["responses"].asMap()["502"].asMap()
+        assertThat(response["description"].toString())
+            .contains("sandbox-waiting")
+            .contains("sandbox-token-refused")
+            .contains("sandbox-starts-off")
+            .contains("sandbox-action-failed")
+            .contains("sandbox-ask-refused")
+            .contains("sandbox-ask-failed")
+            .contains("sandbox-ask-unavailable")
+            .contains("sandbox-ask-bad-answer")
+            .contains("agent-runtime-base-url-absent")
+        assertThat(schemaRef("502")).isEqualTo("#/components/schemas/Error")
+    }
+
+    @Test
+    fun `describes the holder rule on POST claims and takes only leaf and role`() {
+        val request = dig("components", "schemas", "MakeClaimRequest").asMap()
+        assertThat(request["description"].toString()).contains("holder")
+        assertThat(request["properties"].asMap().keys).containsExactlyInAnyOrder("leaf", "role")
+        val ok = claimsPost()["responses"].asMap()["200"].asMap()["description"].toString()
+        assertThat(ok).contains("same holder").contains("no second sandbox")
+        val conflict = claimsPost()["responses"].asMap()["409"].asMap()["description"].toString()
+        assertThat(conflict)
+            .contains("leaf-already-claimed")
+            .contains("request-id-reused")
+            .contains("sandbox-key-conflict")
+    }
+
+    @Test
     fun `makes POST claims need the make-claim scope`() {
         val requirement = claimsPost()["security"].asList()[0].asMap()
         assertThat(requirement["oauth2"].asList()).containsExactly("make-claim")
@@ -255,7 +295,11 @@ class ClaimsContractTest {
         val ERROR_CODES = listOf(
             "unauthorized", "forbidden", "bad-request", "claim-not-found",
             "leaf-already-claimed", "claim-already-ended", "leaf-not-eligible",
-            "not-enabled", "credential-absent", "github-unavailable",
+            "request-id-reused", "no-durable-store",
+            "not-enabled", "credential-absent", "github-unavailable", "too-many-blockers", "issue-not-found",
+            "sandbox-waiting", "sandbox-token-refused", "sandbox-key-conflict", "sandbox-starts-off",
+            "sandbox-action-failed", "sandbox-ask-refused", "sandbox-ask-failed",
+            "sandbox-ask-unavailable", "sandbox-ask-bad-answer", "agent-runtime-base-url-absent",
         )
         val ELIGIBILITY_REASONS = listOf(
             "issue-closed", "has-sub-issues", "has-open-blocker", "not-ready-for-agent",

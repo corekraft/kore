@@ -76,6 +76,37 @@ class HttpLanesApiTest {
     }
 
     @Test
+    fun `sends the PUT body and the Idempotency-Key header to the API`() {
+        val received = AtomicReference<List<String?>>()
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/weights/alpha") { exchange ->
+            received.set(
+                listOf(
+                    exchange.requestMethod,
+                    exchange.requestHeaders.getFirst("Idempotency-Key"),
+                    exchange.requestBody.readAllBytes().toString(Charsets.UTF_8),
+                ),
+            )
+            exchange.sendResponseHeaders(204, -1)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val put = ApiRoute(
+                "PUT",
+                "/weights/alpha",
+                mapOf("Content-Type" to "application/json", "Idempotency-Key" to "key-7f3a"),
+                """{"weight":3,"reason":"more lanes","version":1}""",
+            )
+            val answer = HttpLanesApi("http://127.0.0.1:${server.address.port}").send(put, authorizationHeaders("tok-1"))
+            assertThat(answer).isEqualTo(ApiAnswer(204, ""))
+            assertThat(received.get()).containsExactly("PUT", "key-7f3a", """{"weight":3,"reason":"more lanes","version":1}""")
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `refuses a call while lanesApiBase is blank, and names the setting`() {
         assertThatThrownBy { HttpLanesApi("").httpRequestFor(route, emptyMap()) }
             .isInstanceOf(IllegalStateException::class.java)
