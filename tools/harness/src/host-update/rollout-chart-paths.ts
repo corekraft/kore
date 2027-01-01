@@ -17,9 +17,15 @@ export const CHART_SOURCES: Readonly<Record<string, string>> = {
   "kore-pvc-ownership-templates": "infra/charts/kore-pvc-ownership-templates",
   "kore-pvc-ownership": "infra/charts/kore-pvc-ownership",
   "kore-local-tls": "infra/charts/platform-certificate",
-  "kore-agent-sandbox-runtime-classes":
-    "infra/charts/platform-runtime-classes",
+  "kore-agent-sandbox-runtime-classes": "infra/charts/platform-runtime-classes",
   "kore-platform-config": "infra/charts/platform-config",
+  "kore-canary-prober": "infra/charts/canary-prober",
+  "kore-signin-test-user": "infra/charts/signin-test-user",
+  "kore-image-digest-check": "infra/charts/image-digest-check",
+  "kore-hostname-ownership-listener-sets-templates":
+    "infra/charts/kore-hostname-ownership-listener-sets-templates",
+  "kore-hostname-ownership-listener-sets":
+    "infra/charts/kore-hostname-ownership-listener-sets",
 };
 
 export const CHART_PACKAGE_SCRIPT =

@@ -7,8 +7,8 @@ import {
   errorText,
 } from "./backup-controller-credentials.js";
 import { pruneBackups, type PruneOptions } from "./backup-prune.js";
-import { prunableBackups, retentionReason } from "./backup-retention.js";
-import type { ObjectAdmin } from "./backup-s3-admin.js";
+import { retentionPlan } from "./backup-retention.js";
+import type { ObjectAdmin, ObjectReader } from "./backup-s3-admin.js";
 import type { S3Credentials } from "./backup-s3.js";
 import { MANIFEST_SUFFIX, SIGNATURE_SUFFIX } from "./export-manifest.js";
 
@@ -18,8 +18,16 @@ vi.mock("./backup-controller-credentials.js", () => ({
   errorText: vi.fn(),
 }));
 vi.mock("./backup-retention.js", () => ({
-  prunableBackups: vi.fn(),
-  retentionReason: vi.fn(),
+  retentionPlan: vi.fn(),
+  RetentionRefusedError: class RetentionRefusedError extends Error {
+    constructor(
+      message: string,
+      readonly selected: string[],
+    ) {
+      super(message);
+      this.name = "RetentionRefusedError";
+    }
+  },
 }));
 
 const READ: S3Credentials = { accessKeyId: "AK-READ", secretAccessKey: "SK-R" };
@@ -79,25 +87,28 @@ function world(
       return secret.endsWith("-read") ? READ : DELETE;
     },
   );
-  const admin = vi.fn((credentials: S3Credentials): ObjectAdmin => ({
-    list: async (prefix) => {
-      log.push(`list:${credentials.accessKeyId}:${prefix}`);
-      if (options.listFailure !== undefined) {
-        throw new Error(options.listFailure);
-      }
-      return options.store === undefined ? LISTING : [...options.store];
-    },
-    remove: async (key) => {
-      log.push(`remove:${credentials.accessKeyId}:${key}`);
-      if (options.failOn === key) {
-        throw new Error(
-          options.removeFailure ??
-            `removing ${key} from backups failed with HTTP 500`,
-        );
-      }
-      options.store?.delete(key);
-    },
-  }));
+  const admin = vi.fn(
+    (credentials: S3Credentials): ObjectAdmin & ObjectReader => ({
+      list: async (prefix) => {
+        log.push(`list:${credentials.accessKeyId}:${prefix}`);
+        if (options.listFailure !== undefined) {
+          throw new Error(options.listFailure);
+        }
+        return options.store === undefined ? LISTING : [...options.store];
+      },
+      get: async () => "",
+      remove: async (key) => {
+        log.push(`remove:${credentials.accessKeyId}:${key}`);
+        if (options.failOn === key) {
+          throw new Error(
+            options.removeFailure ??
+              `removing ${key} from backups failed with HTTP 500`,
+          );
+        }
+        options.store?.delete(key);
+      },
+    }),
+  );
   const confirm = vi.fn(async (_question: string) => {
     log.push("confirm");
     return true;
@@ -114,8 +125,10 @@ function world(
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(featureEnabled).mockReturnValue(true);
-  vi.mocked(prunableBackups).mockReturnValue([OLDER]);
-  vi.mocked(retentionReason).mockReturnValue(undefined);
+  vi.mocked(retentionPlan).mockResolvedValue({
+    selected: [OLDER],
+    unverified: [],
+  });
   vi.mocked(errorText).mockImplementation((error) =>
     error instanceof Error ? error.message : String(error),
   );
@@ -191,7 +204,11 @@ test("the listing uses the controller's read credential and the deletes its dele
 test("only the backups retention selects are removed, each manifest before its object, and only after consent", async () => {
   const { deps, log, confirm } = world();
   const report = await pruneBackups(repository(), deps);
-  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 14);
+  expect(retentionPlan).toHaveBeenCalledWith(
+    LISTING,
+    14,
+    expect.objectContaining({ environment: "vps" }),
+  );
   expect(confirm).toHaveBeenCalledWith(
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 14 per database? Type y to delete: ",
   );
@@ -236,7 +253,11 @@ test("prune keeps the copies its overlay names, so a nonprod run keeps 3 and its
   } as unknown as Repository;
   const { deps, confirm } = world();
   await pruneBackups(nonprod, deps);
-  expect(prunableBackups).toHaveBeenCalledWith(LISTING, 3);
+  expect(retentionPlan).toHaveBeenCalledWith(
+    LISTING,
+    3,
+    expect.objectContaining({ environment: "nonprod" }),
+  );
   expect(confirm).toHaveBeenCalledWith(
     "Delete 1 backup object(s) from backups at https://s3.example.com, keeping the newest 3 per database? Type y to delete: ",
   );
