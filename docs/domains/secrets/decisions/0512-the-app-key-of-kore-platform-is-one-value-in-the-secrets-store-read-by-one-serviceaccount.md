@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 summary: The App key of kore-platform is one value at a platform path. One ServiceAccount reads it. The owner writes it through a platform table.
 date: 2027-01-01
 last-verified: 2027-01-01
@@ -7,9 +7,9 @@ last-verified: 2027-01-01
 
 # ADR 0512: the App key of kore-platform is one value in the secrets store, read by one ServiceAccount
 
-Refines: [the record 0432 of the secrets API](0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md). It adds a platform table, a platform route on the mount secret, and a role that no suborg holds.
+Refines: [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md). It adds a platform table, a platform route on the mount secret, and a role that no suborg holds.
 
-Status: proposed. Owner-main decided the five points on 2027-01-01 in its decision for P5 v3. This record holds them.
+Owner-main decided the five points on 2027-01-01. This record holds them.
 
 ## Context
 
@@ -25,7 +25,7 @@ No policy on main reads this path. The other policies name `kore-workers` and `k
 
 ### Point 2: the reader
 
-The OpenBao role `kore-platform-key-reader` binds to the ServiceAccount `kore-platform-key-reader` in the namespace `kore-platform-key`. The pass job runs as this ServiceAccount. Nothing else runs in that namespace.
+The OpenBao role `kore-platform-key-reader` binds to the ServiceAccount `kore-platform-key-reader` in the namespace `kore-platform-key`. The pass job runs as this ServiceAccount. Nothing else runs in that namespace. The reader reads the version that its configuration names. The old version stays in the store. No automatic delete of versions on this path may remove the version in use.
 
 The value is not copied into a Kubernetes Secret. The token has the audience `openbao`. It lives 60 seconds. It has no default policy.
 
@@ -39,7 +39,7 @@ The writer has two parts. This record names both.
 
 The caller is the owner. The owner signs in with a person's sign-in, in the Keycloak group `platform-secret-writers`. Only the owner is in that group. No suborg token can hold it.
 
-The store login of the secrets API is a separate role, `kore-platform-app-key-writer`. It has `create` and `update` on `secret/data/kore-platform/app-key`. It has no `read`, no `list` and no `delete`. No suborg policy contains this role. The login pattern follows [ADR 0432](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), step 3.
+The store login of the secrets API is a separate role, `kore-platform-app-key-writer`. It has `create` and `update` on `secret/data/kore-platform/app-key`. It has no `read`, no `list` and no `delete`. No suborg policy contains this role. The login pattern follows [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), step 3.
 
 Each write names the version it replaces. The route sends the check-and-set value of the store, with 0 for the first write. The route refuses a write that names no version.
 
@@ -47,7 +47,7 @@ Each write names the version it replaces. The route sends the check-and-set valu
 
 The route sits behind a flag. The flag is off in every environment. It turns on only for a sitting of the owner.
 
-The route uses the first-value gate of the suborg route. Without the three facts, the route refuses. The route follows [ADR 0432](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
+The route uses the first-value gate of the suborg route. Without the three facts, the route refuses. The route follows [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
 
 No answer and no log line holds a value.
 
@@ -72,10 +72,8 @@ The API must refuse these requests:
 The proof has three parts. Owner-main gives the GO for each live run.
 
 1. The store part runs before the facts exist, in the throwaway OpenBao of the proof run on kore-local.
-   The login of the writer role writes a made-up value straight to `secret/data/kore-platform/app-key`.
-   The reader reads it back.
+   The login of the writer role writes a made-up value straight to `secret/data/kore-platform/app-key`, and the reader reads it back.
    The proof shows each OpenBao refusal of this point.
-   Step 6 of ADR 0432 is a rule of the API gate, so it does not apply to this part.
    No real value enters the throwaway OpenBao.
 2. The API part runs before the facts exist.
    The flag is on in that run only.
@@ -91,6 +89,8 @@ The proof has three parts. Owner-main gives the GO for each live run.
    Then the gate opens by its own rule.
    The rule needs no exception.
 
+Step 6 of the API gate does not apply to the store part. The rule comes from [The secrets API verifies a Keycloak token and logs in to OpenBao per suborg with its own identity](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
+
 ### The platform write table (owner-main's decision of 2027-01-01, 18:15Z)
 
 Identity-lead owns the group and the client, in a pull request of its own. Identity-lead confirms them in writing before that pull request.
@@ -104,7 +104,7 @@ Identity-lead owns the group and the client, in a pull request of its own. Ident
 
 ## Limits of the downloaded key file
 
-The rules follow record 0511, which comes first. Record 0511 models [ADR 0362](../../agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md), section "The downloaded file".
+The rules follow [the downloaded key file of the App of kore-platform is a recorded exception](0511-the-downloaded-key-file-of-the-app-of-kore-platform-is-a-recorded-exception.md), which comes first. That record models [The GitHub App private key of agent-runtime is a recorded exception to secrets living only in the store](../../agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md), section "The downloaded file".
 
 - The file sits on the owner's workstation only.
 - The owner saves it in a folder that no sync or backup service reads.
@@ -138,6 +138,6 @@ Each head goes to owner-main for its OK.
 ## Open items
 
 - **First-value gate.** Layer 3 of the gate is not built. The gate checks the SHA-256 of the drill value against the store. Until [the first-value gate ticket](https://github.com/corekraft/kore/issues/9464) closes, the route refuses every real value.
-- **Record 0511.** Record 0511 merges before this record, so the rules above have a record to follow.
+- The record [the downloaded key file of the App of kore-platform is a recorded exception](0511-the-downloaded-key-file-of-the-app-of-kore-platform-is-a-recorded-exception.md) merges before this record. The rules above then have a record to follow.
 - **Owner's sign-in.** Identity-lead confirms the group and the client in writing before its pull request.
 - **Namespace and pass job.** Nothing on main names the namespace `kore-platform-key` or the pass job. Identity-lead confirms both before the second pull request.
