@@ -4,13 +4,28 @@ import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.redaction.refusal
 
+enum class AddLineResult {
+    Stored,
+    Repeated,
+    Conflict,
+    Off,
+}
+
 class TimelineLog(
     private val store: TimelineStore,
     private val flags: FlagSource,
 ) {
-    fun addLine(request: String, line: TimelineLine) {
-        if (!isOn(FLAG, flags)) return
-        store.append(request, line.copy(text = storedText(line.text)))
+    fun addLine(request: String, line: TimelineLine): AddLineResult {
+        if (!isOn(FLAG, flags)) return AddLineResult.Off
+        val stored =
+            line.copy(
+                rule = storedText(line.rule),
+                event = storedText(line.event),
+                before = line.before?.let(::storedText),
+                after = line.after?.let(::storedText),
+                text = storedText(line.text),
+            )
+        return store.add(request, stored)
     }
 
     private fun storedText(text: String): String {

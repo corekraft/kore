@@ -1,11 +1,30 @@
 package dev.kore.lanes.timeline
 
+import dev.kore.lanes.redaction.refusal
+import java.time.Instant
+
+enum class TimelineResult {
+    FIRED,
+    REFUSED,
+    DRY_RUN,
+}
+
 data class TimelineLine(
-    val at: String,
+    val lineId: String,
+    val at: Instant,
     val rule: String,
     val event: String,
     val before: String?,
     val after: String?,
-    val result: String,
+    val result: TimelineResult,
     val text: String,
-)
+) {
+    init {
+        require(LINE_ID_PATTERN.matches(lineId)) { "lineId must match ${LINE_ID_PATTERN.pattern}" }
+        require(refusal(lineId) == null) { "lineId must pass the redaction check" }
+    }
+
+    companion object {
+        val LINE_ID_PATTERN = Regex("^[A-Za-z0-9._:-]{1,128}$")
+    }
+}
