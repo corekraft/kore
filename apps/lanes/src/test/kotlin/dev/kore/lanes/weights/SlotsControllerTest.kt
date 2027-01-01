@@ -178,7 +178,7 @@ class SlotsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("bad-request")
-        assertThat(error.message).contains("key reused").contains("keys and versions last only until a restart")
+        assertThat(error.message).contains("key reused").contains("keys and versions stay in the Lanes database")
     }
 
     @Test
