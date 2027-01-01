@@ -1,6 +1,5 @@
 import type { Repository } from "../config/index.js";
 import type { Runner } from "../runtime/index.js";
-import type { DrillRecord } from "../security/index.js";
 import { controllerCredentials } from "./backup-controller-credentials.js";
 import { parseOpenBaoSnapshotObject } from "./backup-layout.js";
 import {
@@ -8,6 +7,11 @@ import {
   parseOpenBaoSnapshotManifest,
 } from "./backup-openbao-manifest.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
+import {
+  DRILL_TICKET,
+  checkDrillRecord,
+  type DrillRecord,
+} from "./restore-openbao-checks.js";
 import { checkOpenBaoSnapshot } from "./restore-openbao.js";
 
 const RESTORE = "kore data openbao-restore";
@@ -21,7 +25,6 @@ export interface OpenBaoDrillRecordReader {
 export function openBaoDrillRecordReader(): OpenBaoDrillRecordReader {
   return {
     async read(): Promise<never> {
-      const { DRILL_TICKET } = await import("./restore-openbao-checks.js");
       throw new OpenBaoRefusedError(
         `no drill recorder yet: the recorder that writes the drill record is not built yet; ${DRILL_TICKET} builds it, and no flag or file path lets a person hand a record to the OpenBao restore`,
       );
@@ -158,7 +161,6 @@ export async function readOpenBaoRestore(
   ).createdAt;
   const now = (options.now ?? (() => new Date()))();
   const record = await reader.read();
-  const { checkDrillRecord } = await import("./restore-openbao-checks.js");
   checkDrillRecord(
     record,
     {

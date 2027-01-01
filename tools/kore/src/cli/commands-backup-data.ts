@@ -76,7 +76,7 @@ export interface OpenBaoRestoreCommandDeps {
   now?: (() => Date) | undefined;
 }
 
-const RESTORE_NOT_BUILT = `decryption and restore are not built yet: it is built by ${restoreOpenBaoSnapshot.title} (${restoreOpenBaoSnapshot.url})`;
+const RESTORE_NOT_BUILT = `decryption and restore are not built yet: ticket ${restoreOpenBaoSnapshot.title} (${restoreOpenBaoSnapshot.url}) builds them`;
 
 export async function openbaoSnapshotRestoreCommand(
   context: CommandContext,

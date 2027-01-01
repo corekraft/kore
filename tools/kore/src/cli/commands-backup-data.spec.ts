@@ -179,7 +179,7 @@ test("the OpenBao snapshot restore runs the read stage after the object precondi
   await expect(
     actionsOf()["openbao-restore"]!(context, runner),
   ).rejects.toThrow(
-    "decryption and restore are not built yet: it is built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660)",
+    "decryption and restore are not built yet: ticket Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660) builds them",
   );
   expect(featureEnabled).toHaveBeenCalledWith(
     context.repository.environment,

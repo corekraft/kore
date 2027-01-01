@@ -243,9 +243,9 @@ test("checkDrillRecord refuses a missing drill record with the drill advice", ()
 });
 test("checkDrillRecord refuses a record the shared rule rejects with the drill advice", async () => {
   vi.resetModules();
-  vi.doMock("../security/index.js", async (importOriginal) => {
+  vi.doMock("./drill-record-rule.js", async (importOriginal) => {
     const original =
-      await importOriginal<typeof import("../security/index.js")>();
+      await importOriginal<typeof import("./drill-record-rule.js")>();
     return { ...original, judgeDrillRecord: () => false };
   });
   const module = await import("./restore-openbao-checks.js");
@@ -255,7 +255,7 @@ test("checkDrillRecord refuses a record the shared rule rejects with the drill a
   expect(refusal).toThrow(manifest.OpenBaoRefusedError);
   expect(refusal).toThrow(/shared drill record rule/);
   expect(refusalMessage(refusal)).toContain(drillAdvice(EXPECTED.snapshotId));
-  vi.doUnmock("../security/index.js");
+  vi.doUnmock("./drill-record-rule.js");
 });
 test("checkDrillRecord refuses without wording that tells the reader to edit a record", () => {
   const snapshotId = "2026-12-20T10-00-00Z";

@@ -39,7 +39,7 @@ const SECRET_DOCUMENT = JSON.stringify({
 });
 const READ = { accessKeyId: "AK-READ", secretAccessKey: "SK-READ-SECRET" };
 const NOT_BUILT =
-  "decryption and restore are not built yet: it is built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660)";
+  "decryption and restore are not built yet: ticket Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660) builds them";
 const FACTS = {
   environment: "nonprod",
   snapshotId: SNAPSHOT_ID,

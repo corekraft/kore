@@ -1,5 +1,8 @@
-import { judgeDrillRecord, type DrillRecord } from "../security/index.js";
+import type { DrillRecord } from "../security/index.js";
 import { OpenBaoRefusedError } from "./backup-openbao-manifest.js";
+import { judgeDrillRecord } from "./drill-record-rule.js";
+
+export type { DrillRecord };
 
 const DRILL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_ID_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;

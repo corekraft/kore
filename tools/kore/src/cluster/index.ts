@@ -20,6 +20,7 @@ export {
   refuseIfRestoreObjectsAbsent,
 } from "./restore-openbao-objects.js";
 export type { RestoreObjectReader } from "./restore-openbao-objects.js";
+export { judgeDrillRecord } from "./drill-record-rule.js";
 export {
   openBaoDrillRecordReader,
   readOpenBaoRestore,
