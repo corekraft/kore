@@ -329,7 +329,10 @@ components:
       required: [reason]
       properties:
         reason: {$ref: '#/components/schemas/EndReason'}
-        note: {type: string, maxLength: 500, description: Why the request closed. Optional.}
+        note:
+          type: string
+          maxLength: 500
+          description: Why the request closed. Optional.
     TimelineEvent:
       type: string
       enum:
