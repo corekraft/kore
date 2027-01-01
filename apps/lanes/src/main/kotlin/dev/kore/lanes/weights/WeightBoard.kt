@@ -1,7 +1,10 @@
 package dev.kore.lanes.weights
 
 import dev.kore.lanes.audit.AuditLog
+import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
+import dev.kore.lanes.github.productSlugOf
+import dev.kore.lanes.wayfinder.eligibility
 import org.springframework.dao.DuplicateKeyException
 
 data class ProductWeight(
@@ -34,6 +37,7 @@ class WeightBoard(
     private val store: WeightStore,
     private val claims: OpenClaimCounter,
     private val audit: AuditLog,
+    private val port: GitHubPort,
     private val transaction: WriteTransaction = WithoutTransaction,
 ) {
     @Synchronized
@@ -75,28 +79,60 @@ class WeightBoard(
         return SetWeightOutcome.Written
     }
 
+    private data class WeightState(val weights: Map<String, Long>, val versions: Map<String, Long>)
+
     @Synchronized
-    fun listWeights(): ListWeightsOutcome {
+    private fun readState(): WeightState {
         val weights = store.currentWeights()
-        val versions = store.entries().filter { it.changed }.groupingBy { it.product }.eachCount()
+        val versions =
+            store.entries().filter { it.changed }.groupingBy { it.product }.eachCount()
+                .mapValues { (_, count) -> count.toLong() }
+        return WeightState(weights, versions)
+    }
+
+    fun listWeights(): ListWeightsOutcome {
+        val state = readState()
         val openClaims =
             when (val counted = claims.openClaimsByProduct()) {
                 is GitHubResult.Done -> counted.value
                 is GitHubResult.Refused -> return ListWeightsOutcome.Refused(counted)
             }
-        val products = (weights.keys + openClaims.keys).sorted()
-        val weightTotal = products.sumOf { weights[it] ?: 0L }
+        val products = (state.weights.keys + openClaims.keys).sorted()
+        val leafPort = OpenPullRequestsReadOnce(port)
+        val eligibleProducts = mutableSetOf<String>()
+        for (product in products) {
+            if ((state.weights[product] ?: 0L) == 0L) continue
+            val leaves =
+                when (val open = leafPort.openLeaves(product)) {
+                    is GitHubResult.Done -> open.value
+                    is GitHubResult.Refused -> return ListWeightsOutcome.Refused(open)
+                }
+            for (leaf in leaves) {
+                if ("ready-for-agent" !in leaf.labels) continue
+                val leafProduct = productSlugOf(leaf.labels) ?: continue
+                if (leafProduct !in products) continue
+                when (val result = eligibility(leaf.number, leafPort)) {
+                    is GitHubResult.Done ->
+                        if (result.value == "eligible") {
+                            eligibleProducts += leafProduct
+                            break
+                        }
+                    is GitHubResult.Refused -> return ListWeightsOutcome.Refused(result)
+                }
+            }
+        }
+        val weightTotal = products.filter { it in eligibleProducts }.sumOf { state.weights[it] ?: 0L }
         val claimTotal = products.sumOf { (openClaims[it] ?: 0).toLong() }
         val listed =
             products.map { product ->
-                val weight = weights[product] ?: 0L
+                val weight = state.weights[product] ?: 0L
                 val claimCount = (openClaims[product] ?: 0).toLong()
                 ProductWeight(
                     product = product,
                     weight = weight,
-                    share = ratio(weight, weightTotal),
+                    share = if (product in eligibleProducts) ratio(weight, weightTotal) else 0.0,
                     realShare = ratio(claimCount, claimTotal),
-                    version = (versions[product] ?: 0).toLong(),
+                    version = state.versions[product] ?: 0L,
                 )
             }
         return ListWeightsOutcome.Done(listed)

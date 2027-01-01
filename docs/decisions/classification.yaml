@@ -1842,4 +1842,9 @@
       "home": "identity",
       "why": "Decides that the Grants readiness group always includes the database health, that the liveness group never includes it, and that Grants still does not start without a database address, which the identity domain owns.",
     },
+  "0500":
+    {
+      "home": "lanes",
+      "why": "The MCP write tools set_weight and order_queue run through the flag lanes-mcp, which carries the criteria of lanes-weights because the tools change weights and queues, and they refuse a negative weight, version or leaf.",
+    },
 }

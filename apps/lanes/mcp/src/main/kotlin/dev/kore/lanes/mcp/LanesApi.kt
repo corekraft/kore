@@ -5,7 +5,12 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 
-data class ApiRoute(val method: String, val path: String)
+data class ApiRoute(
+    val method: String,
+    val path: String,
+    val headers: Map<String, String> = emptyMap(),
+    val body: String? = null,
+)
 
 data class ApiAnswer(val status: Int, val body: String)
 
@@ -26,8 +31,11 @@ class HttpLanesApi(private val base: String) : LanesApi {
             "No lanesApiBase is set. Set the setting `lanesApiBase` to the base address of the Lanes API, such as `https://lanes.example`."
         }
         val builder = HttpRequest.newBuilder(URI.create(base.trimEnd('/') + route.path))
-            .method(route.method, HttpRequest.BodyPublishers.noBody())
-        headers.forEach { (name, value) ->
+            .method(
+                route.method,
+                route.body?.let { HttpRequest.BodyPublishers.ofString(it) } ?: HttpRequest.BodyPublishers.noBody(),
+            )
+        (route.headers + headers).forEach { (name, value) ->
             if (value.any { it.code !in PRINTABLE_ASCII }) {
                 throw LanesMcpException(
                     "The header `$name` holds a character outside printable ASCII, such as a line break or a zero-width space. " +

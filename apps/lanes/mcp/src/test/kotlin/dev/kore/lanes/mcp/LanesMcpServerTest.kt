@@ -54,10 +54,17 @@ class LanesMcpServerTest {
     }
 
     @Test
-    fun `lists read_weights and read_queue when lanes-mcp is true`() {
+    fun `lists read_weights, read_queue, set_weight and order_queue when lanes-mcp is true`() {
         val server = serverWithFlags(mapOf("lanes-mcp" to true))
 
-        assertThat(server.toolList()).containsExactly("read_weights", "read_queue")
+        assertThat(server.toolList()).containsExactly("read_weights", "read_queue", "set_weight", "order_queue")
+    }
+
+    @Test
+    fun `does not list set_weight or order_queue while lanes-mcp is off`() {
+        val server = serverWithFlags(mapOf("lanes-mcp" to false))
+
+        assertThat(server.toolList()).doesNotContain("set_weight", "order_queue")
     }
 
     @Test
