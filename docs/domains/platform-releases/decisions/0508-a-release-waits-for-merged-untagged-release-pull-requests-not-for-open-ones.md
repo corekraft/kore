@@ -35,6 +35,7 @@ A merged release pull request that has no tag yet carries the label `autorelease
 - An open release pull request no longer blocks a release.
 - A merged untagged release pull request still blocks a release until its push runs pass.
 - The time between a pass and the start of release-please is not promised. On 2027-01-01, in the 16 successful push runs of the release workflow on main, release-please started 1 to 140 seconds after the gate ended. The median was 8 seconds. GitHub schedules the job, so the gap can change.
+- A release pull request that merges after the last read of the gate and before release-please reads the list can be tagged without a check of its merge commit. So a release pull request merges only while no push or dispatch run of release.yaml on main is active. This is a rule for the merger; no code enforces it.
 - Removing the label `autorelease: pending` from a merged untagged release pull request is not a safe way out. Release-please tags only the pull requests that carry the label, so the pull request is never tagged.
 - Release-please 17.6.0 then bases the next release pull request on the version in the manifest, which has no tag. No tag SHA matches that version. So the next release pull request counts every commit that the walk reads, up to the commit search depth. It bumps the version again, and the commits that an earlier release already shipped count in that bump. The skip therefore does not leave the next version right.
 
