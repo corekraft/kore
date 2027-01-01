@@ -112,7 +112,7 @@ test('the product cards show the services of their domains while the product car
   const { container } = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} productCards />);
   const cards = [...container.querySelectorAll('article.product-card')];
   const itemsOf = (index: number) => [...(cards[index]?.querySelectorAll('ul.product-services > li') ?? [])];
-  expect(itemsOf(0).map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api not-measured']);
+  expect(itemsOf(0).map((item) => item.textContent)).toStrictEqual(['undercurrent up', 'kore-api no reading']);
   expect(itemsOf(0).map((item) => item.getAttribute('data-grey'))).toStrictEqual(['false', 'true']);
   expect(itemsOf(1).map((item) => item.textContent)).toStrictEqual(['flag-service down']);
   expect(cards.map((card) => card.textContent).join(' ')).not.toContain('delivery-probe');
