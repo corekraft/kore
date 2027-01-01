@@ -167,13 +167,13 @@ internal class ClientCaTrustManager(caFile: Path, private val writeLine: (String
     override fun getAcceptedIssuers(): Array<X509Certificate> = current.get().acceptedIssuers
 }
 
-internal class GrantsCaTrustManager(caFile: Path) : X509ExtendedTrustManager() {
+internal class GrantsCaTrustManager(caFile: Path, ca: GrantsCa, writeLine: (String) -> Unit) : X509ExtendedTrustManager() {
     private val current = CurrentFile(
         caFile,
-        GrantsSettings.CA_FILE,
-        "a PEM file of the CA that signs the certificates of Grants and of the realm",
-        {},
-        { trustManagerOf("Grants and realm CA", it) },
+        ca.setting,
+        ca.holds,
+        writeLine,
+        { trustManagerOf(ca.purpose, it) },
     )
 
     override fun checkClientTrusted(chain: Array<X509Certificate>?, authType: String?, socket: Socket?) =

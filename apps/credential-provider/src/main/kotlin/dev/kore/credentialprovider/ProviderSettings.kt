@@ -36,7 +36,10 @@ data class ProviderSettings(
         private const val DEFAULT_PORT = 8443
         private const val DEFAULT_CLIENT_SPIFFE_ID = "spiffe://cluster.local/ns/ate-system/sa/atenet-egress"
 
-        fun from(env: Map<String, String>): ProviderSettings {
+        fun from(
+            env: Map<String, String>,
+            serviceAccountDirs: List<Path> = OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS,
+        ): ProviderSettings {
             val enabled = when (val value = env[ENABLED] ?: "false") {
                 "true" -> true
                 "false" -> false
@@ -50,8 +53,8 @@ data class ProviderSettings(
                 clientCaPath = env[CLIENT_CA]?.let { Path.of(it) },
                 clientSpiffeId = env[CLIENT_SPIFFE_ID] ?: DEFAULT_CLIENT_SPIFFE_ID,
                 atespace = env[ATESPACE].orEmpty(),
-                grants = if (enabled) GrantsSettings.from(env) else null,
-                openBao = if (enabled) openBaoOf(env) else null,
+                grants = if (enabled) GrantsSettings.from(env, serviceAccountDirs) else null,
+                openBao = if (enabled) openBaoOf(env, serviceAccountDirs) else null,
             )
         }
 
@@ -107,12 +110,14 @@ data class ProviderSettings(
             return address
         }
 
-        private fun openBaoOf(env: Map<String, String>): OpenBaoSettings {
+        private fun openBaoOf(env: Map<String, String>, serviceAccountDirs: List<Path>): OpenBaoSettings {
             val tokenFile = Path.of(env.getValue(OPENBAO_TOKEN_FILE))
-            require(OpenBaoSecretStore.SERVICE_ACCOUNT_DIRS.none { tokenFile.toAbsolutePath().normalize().startsWith(it) }) {
-                "$OPENBAO_TOKEN_FILE is the default ServiceAccount token, which also works against the Kubernetes API. " +
-                    "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path."
-            }
+            requireNotServiceAccountToken(
+                OPENBAO_TOKEN_FILE,
+                tokenFile,
+                "Mount a projected token with the audience openbao, and set $OPENBAO_TOKEN_FILE to its path.",
+                serviceAccountDirs,
+            )
             return OpenBaoSettings(
                 address = openBaoAddressOf(env.getValue(OPENBAO_ADDRESS), allowHttp = env[OPENBAO_ALLOW_HTTP] == "true"),
                 caFile = env[OPENBAO_CA_FILE]?.let { Path.of(it) },
