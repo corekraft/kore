@@ -105,7 +105,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod refuses a sixth lane name and a lane record over 6144 bytes with 422, and accepts a record within the limits"],
+        "criteria": ["a live run on kore-nonprod refuses a sixth lane name and a lane record over 6144 bytes with 422 when the flag undercurrent.cockpit-lane-limits is on, and accepts a record within the limits"],
         "soakHours": 24
       }
     },

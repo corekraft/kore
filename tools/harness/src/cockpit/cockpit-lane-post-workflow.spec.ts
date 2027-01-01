@@ -29,7 +29,9 @@ describe("the cockpit lane post workflow runs on dispatch only", () => {
     expect(inputs.match(/^ {6}[\w-]+:$/gm)).toEqual(["      record:"]);
     expect(inputs).toMatch(/^ {8}required: true$/m);
     expect(inputs).toMatch(/^ {8}type: string$/m);
-    expect(inputs).toMatch(/6144 bytes/);
+    expect(inputs).toMatch(
+      /At most 16384 bytes; at most 6144 bytes when the flag undercurrent\.cockpit-lane-limits is on\./,
+    );
   });
 
   it("runs the job only on the main branch with the variable on", () => {
