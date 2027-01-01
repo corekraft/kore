@@ -4,9 +4,12 @@ import {
   exited,
   fakeDeps,
   grypeClean,
+  grypeWithFinding,
   ok,
   runArgs,
+  sbom,
   timedOut,
+  took,
 } from "./image-scan.fixtures.js";
 
 const now = "2027-01-10T06:00:00Z";
@@ -52,6 +55,32 @@ test("prints scan failed with the fixed cause when a tool is missing", () => {
 test("prints scan failed with the fixed cause when the scan does not complete", () => {
   const { publicLines } = runImageScan(runArgs, runDeps({ syft: timedOut() }));
   expect(publicLines).toContain("reference: scan failed: scan incomplete");
+});
+
+test("reports scan incomplete for the scans after the whole run budget of eight minutes is used", () => {
+  const targets = Array.from({ length: 8 }, (_, index) => `image-${index}`);
+  const files = Object.fromEntries(
+    targets.map((name) => [`out/${name}.spdx.json`, sbom]),
+  );
+  const deps = runDeps({
+    files,
+    syft: took(4 * 60_000, ok()),
+    grype: took(4 * 60_000, ok(grypeWithFinding)),
+  });
+  const args = [
+    ...targets.flatMap((name) => [
+      "--target",
+      `${name}=ghcr.io/corekraft/kore/${name}:v1`,
+    ]),
+    "--out",
+    "out",
+  ];
+  const { publicLines } = runImageScan(args, deps);
+  expect(publicLines).toContain("image-0: scan ran");
+  for (const name of targets.slice(1)) {
+    expect(publicLines).toContain(`${name}: scan failed: scan incomplete`);
+  }
+  expect(deps.calls.filter((call) => call.command === "syft")).toHaveLength(1);
 });
 
 test("keeps a finding's name and number out of the public output, and writes them only to the private report when asked", () => {

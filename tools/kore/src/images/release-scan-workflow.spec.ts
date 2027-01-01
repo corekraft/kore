@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "vitest";
 import { parse } from "yaml";
+import { toolBudgetMs, wholeRunBudgetMs } from "./image-scan-budget.js";
 
 interface Step {
   name?: string;
@@ -11,6 +12,7 @@ interface Step {
   env?: Record<string, string>;
   with?: Record<string, string>;
   "continue-on-error"?: boolean;
+  "working-directory"?: string;
 }
 
 interface Job {
@@ -26,14 +28,19 @@ const repository = fileURLToPath(new URL("../../../../", import.meta.url));
 const workflow = parse(
   readFileSync(`${repository}.github/workflows/release.yaml`, "utf8"),
 ) as { jobs: Record<string, Job> };
+const scanScriptPath = ".github/scripts/scan-release-image.sh";
+const scanScript = readFileSync(`${repository}${scanScriptPath}`, "utf8");
 const mise = readFileSync(`${repository}.mise.toml`, "utf8");
 const toolPin = (name: string) =>
   new RegExp(`^${name} = "([^"]+)"$`, "m").exec(mise)?.[1];
 const releaseSteps = workflow.jobs.release?.steps ?? [];
+const scriptLinesOf = (step: Step | undefined): string[] =>
+  (step?.run ?? "")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.includes("scan-release-image.sh"));
 
-const scanCalls = releaseSteps
-  .flatMap((step) => (step.run ?? "").split("\n"))
-  .filter((line) => line.includes("image-scan-run.ts"));
+const scanCalls = releaseSteps.flatMap(scriptLinesOf);
 
 const stepNamed = (name: string) =>
   releaseSteps.find((step) => step.name === name);
@@ -49,28 +56,37 @@ function commandIndex(lines: string[], pattern: RegExp): number {
 const inlineScans = [
   {
     step: "Build and push the reference image",
-    scan: "image-scan-run.ts --target reference=",
+    scan: "scan-release-image.sh reference ",
   },
   {
     step: "Build, push, sign and verify the static frontend template image",
-    scan: "--target static-frontend=",
+    scan: "scan-release-image.sh static-frontend ",
   },
   {
     step: "Build, push, sign and verify the Backstage image",
-    scan: "--target backstage=",
+    scan: "scan-release-image.sh backstage ",
   },
   {
     step: "Build, push, sign and verify the kore-backup image",
-    scan: "--target kore-backup=",
+    scan: "scan-release-image.sh kore-backup ",
   },
   {
     step: "Build, push, sign and verify the canary-prober image",
-    scan: "--target canary-prober=",
+    scan: "scan-release-image.sh canary-prober ",
   },
   {
     step: "Build, push, sign and verify the kore-uptime-publisher image",
-    scan: "--target kore-uptime-publisher=",
+    scan: "scan-release-image.sh kore-uptime-publisher ",
   },
+];
+
+const scanStepNames = [
+  "Install the pinned Node, Syft and Grype for the image scans",
+  "Build and scan the Kotlin BFF image tar before its push",
+  "Scan the Keycloak image before its push",
+  "Collect the image scan database records",
+  "Name the image scan database record",
+  "Upload the image scan database records",
 ];
 
 test("pins Syft and Grype to exact versions in the mise tools", () => {
@@ -89,11 +105,27 @@ test("installs the pinned Node, Syft and Grype through mise, and a failed instal
   ).toBe(false);
 });
 
-test("scans each of the eight images it builds", () => {
+test("keeps the scan tool folders in one variable that only the scan command reads", () => {
+  const install = stepNamed(
+    "Install the pinned Node, Syft and Grype for the image scans",
+  );
+  expect(install?.run).toContain("IMAGE_SCAN_PATH");
+  expect(install?.run).not.toContain("GITHUB_PATH");
+  expect(
+    releaseSteps.filter((step) => (step.run ?? "").includes("IMAGE_SCAN_PATH")),
+  ).toHaveLength(1);
+  for (const step of releaseSteps) {
+    expect(step.run ?? "").not.toContain("GITHUB_PATH");
+  }
+  expect(scanScript).toContain("IMAGE_SCAN_PATH");
+  expect(scanScript).toContain("PATH=");
+});
+
+test("scans each of the eight images it builds with the one scan script", () => {
   expect(scanCalls).toHaveLength(8);
   const targets = new Set(
     scanCalls
-      .map((line) => /--target ([a-z-]+)=/.exec(line)?.[1])
+      .map((line) => /scan-release-image\.sh ([a-z-]+) /.exec(line)?.[1])
       .filter((name): name is string => name !== undefined),
   );
   expect([...targets].sort((a, b) => a.localeCompare(b))).toEqual([
@@ -106,6 +138,12 @@ test("scans each of the eight images it builds", () => {
     "reference",
     "static-frontend",
   ]);
+  for (const line of scanCalls) {
+    expect(line).toContain("bash .github/scripts/scan-release-image.sh ");
+    expect(line.endsWith("|| true")).toBe(true);
+  }
+  expect(scanScript).toContain("image-scan-loader.mjs");
+  expect(scanScript).toContain("image-scan-run.ts");
 });
 
 test.each(inlineScans)(
@@ -137,35 +175,48 @@ test("scans the Keycloak image in a step before its push and signature", () => {
   const push = names.indexOf("Push, sign and verify the Keycloak image");
   expect(scan).toBeGreaterThan(-1);
   expect(scan).toBeLessThan(push);
-  expect(stepNamed("Scan the Keycloak image before its push")?.run).toContain(
-    "--target keycloak=",
-  );
+  expect(
+    scriptLinesOf(stepNamed("Scan the Keycloak image before its push")),
+  ).toEqual([
+    'bash .github/scripts/scan-release-image.sh keycloak "$KEYCLOAK_IMAGE:$TAG" || true',
+  ]);
 });
 
-test("builds and scans the Kotlin BFF image once before its push and signature", () => {
+test("scans the Kotlin BFF tar before the unchanged jib push and signature", () => {
   const names = releaseSteps.map((step) => step.name);
-  const buildAndScan = names.indexOf(
-    "Build and scan the Kotlin BFF image before its push",
+  const scan = names.indexOf(
+    "Build and scan the Kotlin BFF image tar before its push",
   );
   const publish = names.indexOf(
-    "Push, sign and verify the Kotlin BFF template image",
+    "Build, push, sign and verify the Kotlin BFF template image",
   );
-  expect(buildAndScan).toBeGreaterThan(-1);
-  expect(buildAndScan).toBeLessThan(publish);
-  const buildLines = linesOf(
-    "Build and scan the Kotlin BFF image before its push",
+  expect(scan).toBeGreaterThan(-1);
+  expect(scan).toBeLessThan(publish);
+  const scanLines = linesOf(
+    "Build and scan the Kotlin BFF image tar before its push",
   );
-  expect(buildLines).toContain(
-    'mise exec -- gradle --no-daemon -p templates/kotlin-bff jibDockerBuild --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  expect(scanLines).toContain(
+    'mise exec -- gradle --no-daemon -p templates/kotlin-bff jibBuildTar --image="$BFF_TEMPLATE_IMAGE:$TAG"',
   );
-  expect(buildLines.join("\n")).toContain(
-    '--target kotlin-bff="$BFF_TEMPLATE_IMAGE:$TAG"',
+  expect(scanLines.join("\n")).toContain(
+    'bash .github/scripts/scan-release-image.sh kotlin-bff "docker-archive:templates/kotlin-bff/build/jib-image.tar" || true',
   );
+  const publishStep = stepNamed(
+    "Build, push, sign and verify the Kotlin BFF template image",
+  );
+  expect(publishStep?.["working-directory"]).toBe("templates/kotlin-bff");
   const publishLines = linesOf(
-    "Push, sign and verify the Kotlin BFF template image",
+    "Build, push, sign and verify the Kotlin BFF template image",
   );
+  expect(publishLines).toContain(
+    'mise exec -- gradle --no-daemon jib --image="$BFF_TEMPLATE_IMAGE:$TAG"',
+  );
+  expect(publishLines.join("\n")).toContain(
+    'BFF_TEMPLATE_DIGEST="$(cat build/jib-image.digest)"',
+  );
+  expect(publishLines.join("\n")).not.toContain("docker push");
   expect(
-    publishLines.findIndex((line) => line.startsWith("docker push ")),
+    publishLines.findIndex((line) => line.includes("jib --image=")),
   ).toBeLessThan(
     publishLines.findIndex((line) => line.includes("cosign sign ")),
   );
@@ -175,11 +226,35 @@ test("builds and scans the Kotlin BFF image once before its push and signature",
   expect(gradleLines).toHaveLength(1);
 });
 
-test("runs every scan through the source loader and lets a failed scan stop no release", () => {
-  for (const call of scanCalls) {
-    expect(call).toContain("image-scan-loader.mjs");
-    expect(call.endsWith("|| true")).toBe(true);
+test("every step of the scan fails no release through continue-on-error or a fixed exit 0", () => {
+  const scanSteps = releaseSteps.filter(
+    (step) =>
+      scanStepNames.includes(step.name ?? "") ||
+      (step.run ?? "").includes("scan-release-image.sh"),
+  );
+  const names = new Set(scanSteps.map((step) => step.name));
+  for (const name of scanStepNames) {
+    expect(names.has(name), name).toBe(true);
   }
+  for (const step of scanSteps) {
+    const commands = scriptLinesOf(step);
+    const fixedExitZero =
+      commands.length > 0 && commands.every((line) => line.endsWith("|| true"));
+    const safe = step["continue-on-error"] === true || fixedExitZero;
+    expect(
+      safe,
+      `${step.name ?? step.uses ?? "step"} needs continue-on-error: true or a scan command that ends in || true`,
+    ).toBe(true);
+  }
+});
+
+test("caps each scan tool at 5 minutes and the eight scans at 8 minutes, under the 30-minute release job", () => {
+  const releaseJobMinutes = workflow.jobs.release?.["timeout-minutes"] ?? 0;
+  expect(releaseJobMinutes).toBe(30);
+  expect(toolBudgetMs).toBe(5 * 60 * 1000);
+  expect(wholeRunBudgetMs).toBe(8 * 60 * 1000);
+  expect(wholeRunBudgetMs).toBeLessThan(30 * 60 * 1000);
+  expect(wholeRunBudgetMs).toBeLessThan(releaseJobMinutes * 60 * 1000);
 });
 
 test("uploads no SBOM and no report, and passes no report flag to the release scans", () => {
@@ -194,9 +269,14 @@ test("uploads no SBOM and no report, and passes no report flag to the release sc
 
 test("collects and uploads the database records even when the release stops", () => {
   const collect = stepNamed("Collect the image scan database records");
+  const name = stepNamed("Name the image scan database record");
   const upload = stepNamed("Upload the image scan database records");
   expect(collect?.if).toBe("always()");
+  expect(collect?.["continue-on-error"]).toBe(true);
+  expect(name?.if).toBe("always()");
+  expect(name?.["continue-on-error"]).toBe(true);
   expect(upload?.if).toBe("always()");
+  expect(upload?.["continue-on-error"]).toBe(true);
   expect(upload?.with?.path).toBe(
     "${{ runner.temp }}/image-scan-records/image-scan-database.json",
   );

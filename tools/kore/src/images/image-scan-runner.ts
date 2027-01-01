@@ -59,7 +59,7 @@ export function scanTarget(
   const syftRun = runWithinBudget(deps, outDir, "Syft", {
     command: "syft",
     args: [
-      `docker:${reference}`,
+      syftSource(reference),
       "-o",
       `spdx-json=${spdx}`,
       "-o",
@@ -263,6 +263,12 @@ function readFindings(target: string, reference: string, report: string) {
   } catch {
     return undefined;
   }
+}
+
+function syftSource(reference: string): string {
+  return /^(docker|docker-archive|oci-archive):/.test(reference)
+    ? reference
+    : `docker:${reference}`;
 }
 
 function imageDigest(reference: string): string | undefined {

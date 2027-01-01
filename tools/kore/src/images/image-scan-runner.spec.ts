@@ -48,6 +48,20 @@ test("runs Syft on the built image and Grype on its SBOM, then reads the finding
   });
 });
 
+test("scans a docker archive by its local path", () => {
+  const deps = fakeDeps({
+    files: { "out/kotlin-bff.spdx.json": sbom },
+  });
+  scanTarget(deps, {
+    name: "kotlin-bff",
+    reference: "docker-archive:templates/kotlin-bff/build/jib-image.tar",
+    outDir: "out",
+  });
+  expect(deps.calls[0]?.args[0]).toBe(
+    "docker-archive:templates/kotlin-bff/build/jib-image.tar",
+  );
+});
+
 test("gives each finding the digest of the scanned image reference", () => {
   const digest = `sha256:${"a".repeat(64)}`;
   const scan = scanTarget(fakeDeps({}), {

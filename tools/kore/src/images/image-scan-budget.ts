@@ -1,7 +1,7 @@
 import type { CommandResult, ScanDeps } from "./image-scan-runner.js";
 
-export const commandLimitMs = 5 * 60 * 1000;
-export const scanBudgetMs = 10 * 60 * 1000;
+export const toolBudgetMs = 5 * 60 * 1000;
+export const wholeRunBudgetMs = 8 * 60 * 1000;
 const scanBudgetFile = "scan-budget.json";
 
 export interface Invocation {
@@ -26,14 +26,14 @@ export function runWithinBudget(
       problem: `The scan budget file ${path} cannot be read. ${fixFor(path)}`,
     };
   }
-  const remainingMs = scanBudgetMs - used;
+  const remainingMs = wholeRunBudgetMs - used;
   if (remainingMs <= 0) {
     return {
       problem: `The scan budget of the job is used up before ${tool} starts. The time used is kept in ${path}. ${fixFor(path)}`,
     };
   }
   const result = deps.run(invocation.command, invocation.args, {
-    timeoutMs: Math.min(commandLimitMs, remainingMs),
+    timeoutMs: Math.min(toolBudgetMs, remainingMs),
     env: invocation.env,
   });
   deps.write(path, JSON.stringify({ runId, usedMs: used + result.durationMs }));

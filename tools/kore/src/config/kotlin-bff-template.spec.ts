@@ -111,8 +111,7 @@ test("the release job builds, signs and verifies the Kotlin BFF template image w
     workflow,
     /BFF_TEMPLATE_IMAGE: ghcr\.io\/corekraft\/kore\/templates\/kotlin-bff/,
   );
-  assert.match(workflow, /jibDockerBuild --image="\$BFF_TEMPLATE_IMAGE:\$TAG"/);
-  assert.match(workflow, /docker push "\$BFF_TEMPLATE_IMAGE:\$TAG"/);
+  assert.match(workflow, /jib --image="\$BFF_TEMPLATE_IMAGE:\$TAG"/);
   assert.match(
     workflow,
     /cosign sign --yes "\$\{BFF_TEMPLATE_IMAGE\}@\$\{BFF_TEMPLATE_DIGEST\}"/,
@@ -174,7 +173,7 @@ test("the release job writes the image lock before the template steps so a templ
   const upload = workflow.indexOf("name: images.lock.json");
   for (const step of [
     "Build, push, sign and verify the static frontend template image",
-    "Push, sign and verify the Kotlin BFF template image",
+    "Build, push, sign and verify the Kotlin BFF template image",
   ]) {
     const at = workflow.indexOf(`- name: ${step}`);
     assert.ok(at > upload, step);
