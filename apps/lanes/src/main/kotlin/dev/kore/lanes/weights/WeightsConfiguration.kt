@@ -24,4 +24,11 @@ class WeightsConfiguration {
     @Bean
     fun weightBoard(store: WeightStore, claims: OpenClaimCounter, audit: AuditLog): WeightBoard =
         WeightBoard(store, claims, audit)
+
+    @Bean
+    fun slotStore(): SlotStore = InMemorySlotStore()
+
+    @Bean
+    fun slotBoard(store: SlotStore, claims: OpenClaimCounter, audit: AuditLog): SlotBoard =
+        SlotBoard(store, claims, audit)
 }
