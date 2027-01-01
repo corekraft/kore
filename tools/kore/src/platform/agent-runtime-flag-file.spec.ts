@@ -17,6 +17,7 @@ const fourNames = [
   "agent-runtime.substrate",
   "agent-runtime.caller-tokens",
   "agent-runtime.start-waits",
+  "agent-runtime.unknown-flags-warn",
 ];
 const fourFalse = JSON.stringify({
   flags: Object.fromEntries(fourNames.map((name) => [name, false])),
