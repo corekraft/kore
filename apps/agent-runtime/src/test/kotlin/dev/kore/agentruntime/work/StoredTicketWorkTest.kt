@@ -177,6 +177,79 @@ class StoredTicketWorkTest {
     }
 
     @Test
+    fun `with the flag of the refused codes off, a start refused with 409 names no cause and does not retry`() {
+        relay.startFailure = RelayRefused(409, "CLAUDE_WORKING")
+        val refused = assertThrows<WorkRefused> { work().call("sb", 1) }
+        assertEquals(WorkRefusal.CLAUDE_NOT_WAITING, refused.reason)
+        assertNull(refused.causeCode)
+        assertFalse(refused.retry)
+    }
+
+    @Test
+    fun `with the flag of the refused codes on, a 409 names its known code as the cause, and only two codes retry`() {
+        listOf(
+            "CLAUDE_WORKING",
+            "INPUT_LINE_NOT_EMPTY",
+            "OPEN_DIALOG",
+            "NO_CLAUDE_CODE",
+            "WRONG_FOLDER",
+            "FOLDER_UNREADABLE",
+            "TERMINAL_NO_ANSWER",
+            "RUN_OPEN",
+            "RUN_REPLACED",
+            "RUN_TAKEN",
+        ).forEachIndexed { index, code ->
+            relay.startFailure = RelayRefused(409, code)
+            val refused = assertThrows<WorkRefused> { work().call("known$index", 1, refusedCodes = true) }
+            assertEquals(WorkRefusal.CLAUDE_NOT_WAITING, refused.reason, code)
+            assertEquals(code, refused.causeCode, code)
+            assertEquals(code == "CLAUDE_WORKING" || code == "INPUT_LINE_NOT_EMPTY", refused.retry, code)
+        }
+    }
+
+    @Test
+    fun `with the flag of the refused codes on, a 409 with a missing or unknown code names RELAY_CAUSE_UNKNOWN and does not retry`() {
+        listOf<String?>(null, "MADE_UP_CODE").forEachIndexed { index, code ->
+            relay.startFailure = RelayRefused(409, code)
+            val refused = assertThrows<WorkRefused> { work().call("unknown$index", 1, refusedCodes = true) }
+            assertEquals(WorkRefusal.CLAUDE_NOT_WAITING, refused.reason, "code $code")
+            assertEquals("RELAY_CAUSE_UNKNOWN", refused.causeCode, "code $code")
+            assertFalse(refused.retry, "code $code")
+        }
+    }
+
+    @Test
+    fun `with the flag of the refused codes on, a start refused with 400 or 413 names SOURCE_REFUSED as the cause and does not retry`() {
+        listOf(400, 413).forEachIndexed { index, status ->
+            relay.startFailure = RelayRefused(status)
+            val refused = assertThrows<WorkRefused> { work().call("source$index", 1, refusedCodes = true) }
+            assertEquals(WorkRefusal.SOURCE_REFUSED, refused.reason, "status $status")
+            assertEquals("SOURCE_REFUSED", refused.causeCode, "status $status")
+            assertFalse(refused.retry, "status $status")
+        }
+    }
+
+    @Test
+    fun `with the flag of the refused codes on, another refused status names RELAY_NOT_STARTED as the cause and does not retry`() {
+        relay.startFailure = RelayRefused(403)
+        val refused = assertThrows<WorkRefused> { work().call("sb", 1, refusedCodes = true) }
+        assertEquals(WorkRefusal.RELAY_NOT_STARTED, refused.reason)
+        assertEquals("RELAY_NOT_STARTED", refused.causeCode)
+        assertFalse(refused.retry)
+    }
+
+    @Test
+    fun `with the flag of the refused codes on, a start answered with 500 whose read answers 404 names RELAY_NOT_STARTED as the cause`() {
+        relay.startFailure = RelayErrored()
+        relay.readState = null
+        val refused = assertThrows<WorkRefused> { work().call("sb", 1, refusedCodes = true) }
+        assertEquals(WorkRefusal.RELAY_NOT_STARTED, refused.reason)
+        assertEquals("RELAY_NOT_STARTED", refused.causeCode)
+        assertFalse(refused.retry)
+        assertFalse(Files.exists(file("work.json")))
+    }
+
+    @Test
     fun `a start that gets no answer keeps its work file, and the next call starts the same ticket when the relay holds no run`() {
         relay.startFailure = RelayFailed()
         assertThrows<RelayFailed> { work().call("sb", 1) }

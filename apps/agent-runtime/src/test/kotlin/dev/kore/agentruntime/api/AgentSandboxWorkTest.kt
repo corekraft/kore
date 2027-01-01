@@ -7,6 +7,7 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.TICKET_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
+import dev.kore.agentruntime.flags.WORK_REFUSED_CODES
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.ArchiveResult
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
@@ -59,17 +60,20 @@ private val ticketAndFiles = FlagSource { flag, _ -> flag == SANDBOX_API || flag
 private class Stand(private val answer: (Int) -> WorkStatus) : TicketWork {
     val calls = mutableListOf<Pair<String, Int>>()
     val filesFlags = mutableListOf<Boolean>()
+    val refusedCodesFlags = mutableListOf<Boolean>()
 
     override fun call(
         sandbox: String,
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        refusedCodes: Boolean,
         admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {
         calls += sandbox to ticket
         filesFlags += files
+        refusedCodesFlags += refusedCodes
         return answer(ticket)
     }
 
@@ -86,6 +90,7 @@ private class SizedBy : TicketWork {
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        refusedCodes: Boolean,
         admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus =
@@ -306,6 +311,71 @@ class AgentSandboxWorkTest {
             sendTicket(personToken(), sandboxOf())
                 .refusedWith(409, "WORK_REFUSED")
                 .andExpect(jsonPath("$.message").value(containsString("Nothing runs.")))
+        }
+    }
+
+    @Test
+    fun `a refusal that names its cause answers WORK_REFUSED with retry and the cause in detail`() {
+        val refusal = WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING, retry = true, causeCode = "CLAUDE_WORKING")
+        withRealm(person = person, tickets = Stand { throw refusal }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(409, "WORK_REFUSED")
+                .andExpect(jsonPath("$.retry").value(true))
+                .andExpect(jsonPath("$.detail.cause").value("CLAUDE_WORKING"))
+        }
+    }
+
+    @Test
+    fun `a refusal with no cause answers WORK_REFUSED with retry false, an empty detail and the text of the wait`() {
+        withRealm(person = person, tickets = Stand { throw WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING) }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(409, "WORK_REFUSED")
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.detail").isEmpty())
+                .andExpect(
+                    jsonPath("$.message").value(
+                        "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
+                            "Attach, bring it there, then send the same call again.",
+                    ),
+                )
+        }
+    }
+
+    @ParameterizedTest
+    @CsvSource(
+        delimiter = '|',
+        value = [
+            "RUN_OPEN|Nothing runs. Another run is open in the relay of this agent sandbox. Wait until its work ends in terminal main, then send the same call again.",
+            "RUN_REPLACED|Nothing runs. The relay of this agent sandbox already replaced the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox.",
+            "RUN_TAKEN|Nothing runs. The relay of this agent sandbox no longer takes the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox.",
+        ],
+    )
+    fun `a refusal by a run cause answers its fixed text with retry false and the cause in detail`(cause: String, message: String) {
+        val refusal = WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING, causeCode = cause)
+        withRealm(person = person, tickets = Stand { throw refusal }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(409, "WORK_REFUSED")
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.detail.cause").value(cause))
+                .andExpect(jsonPath("$.message").value(message))
+        }
+    }
+
+    @Test
+    fun `the refused codes flag is read with the suborg of the sandbox and passed on each ticket call`() {
+        val stand = Stand(::working)
+        val flags =
+            FlagSource { flag, subject ->
+                flag == SANDBOX_API || flag == CREDENTIAL_FILTER || flag == TICKET_WORK || (flag == WORK_REFUSED_CODES && subject == "factory")
+            }
+        withRealm(person = person, tickets = stand, ticketFlags = flags) {
+            val factoryId = sandboxOf()
+            val acmeId = service.start(SandboxRequest("acme", "a6", "agent-runtime", "trial", "lane-writer", false, signIn = true)).id
+
+            sendTicket(personToken(), factoryId).andExpect(status().isOk)
+            sendTicket(personToken(), acmeId).andExpect(status().isOk)
+
+            assertEquals(listOf(true, false), stand.refusedCodesFlags)
         }
     }
 
