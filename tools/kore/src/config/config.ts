@@ -12,6 +12,7 @@ import {
   loadOpenBaoSealKeyId,
   loadRegistryComponentValues,
   loadSandboxEgressHosts,
+  loadSandboxGrants,
   loadSopsRecipients,
   loadSuborgNames,
   withBackstageAfterConfig,
@@ -60,6 +61,7 @@ export type {
   Versions,
 } from "./types.js";
 export { checkedValuesPath } from "./checked-values-path.js";
+export type { SandboxGrant } from "./sandbox-grant.js";
 export { orderedComponents } from "./order.js";
 export { exemptionCheckMode, validateRepository } from "./validate.js";
 
@@ -150,6 +152,7 @@ export async function loadRepository(
     ),
     sopsRecipients: await loadSopsRecipients(root, environmentName),
     sandboxEgressHosts: await loadSandboxEgressHosts(root, environment),
+    sandboxGrants: await loadSandboxGrants(root, environment),
     suborgs: await loadSuborgNames(
       root,
       environment,

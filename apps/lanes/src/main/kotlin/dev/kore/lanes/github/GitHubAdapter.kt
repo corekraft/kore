@@ -1,5 +1,6 @@
 package dev.kore.lanes.github
 
+import dev.kore.lanes.credentials.chartVariableName
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import java.net.http.HttpClient
@@ -9,7 +10,7 @@ import tools.jackson.databind.JsonNode
 class GitHubAdapter(
     baseUrl: String,
     private val repository: String,
-    credential: String,
+    private val credential: String?,
     private val flagSource: FlagSource,
     client: HttpClient = defaultGitHubHttpClient(),
     private val requestTimeout: Duration = Duration.ofSeconds(10),
@@ -158,16 +159,22 @@ class GitHubAdapter(
         }
     }
 
-    override fun openLeaves(productSlug: String): GitHubResult<List<Int>> {
+    override fun openLeaves(productSlug: String): GitHubResult<List<OpenLeaf>> {
         if (!SLUG.matches(productSlug)) return badProductSlug()
         return try {
-            val leaves = mutableListOf<Int>()
+            val leaves = mutableMapOf<Int, OpenLeaf>()
             var page = 1
             var hasMore = true
             while (hasMore) {
                 if (page > PAGE_LIMIT) return pageLimitReached(productSlug)
                 val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
-                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again.", method = "GET"))
+                val notFound =
+                    if (credential == null) {
+                        "GitHub answered 404 to GET $path. The repository $repository may be private, and no credential is set. Set the variable ${chartVariableName(GitHubPortSelector.REFERENCE)} for the credential ${GitHubPortSelector.REFERENCE}, then restart the service and read again."
+                    } else {
+                        "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again."
+                    }
+                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = notFound, method = "GET"))
                 if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
                 if (response.isEmpty) {
                     hasMore = false
@@ -190,7 +197,12 @@ class GitHubAdapter(
                         }
                         val totalCount = totalField.asInt()
                         if (totalCount == 0) {
-                            leaves += issueNode.path("number").asInt()
+                            val labelsField = issueNode.path("labels")
+                            if (labelsField.isNull || labelsField.isMissingNode) {
+                                return unavailable(GitHubRequestFailed(path, null, reason = "absent labels. Lanes cannot tell which labels an open leaf holds. Check the base address and the GitHub API version, then read again.", method = "GET"))
+                            }
+                            val number = issueNode.path("number").asInt()
+                            leaves.putIfAbsent(number, OpenLeaf(number, fieldsOf(issueNode, "labels", "name")))
                         }
                     }
                     if (response.size() < 100) {
@@ -200,7 +212,7 @@ class GitHubAdapter(
                     }
                 }
             }
-            GitHubResult.Done(leaves.sorted())
+            GitHubResult.Done(leaves.values.sortedBy { it.number })
         } catch (failure: GitHubRequestFailed) {
             unavailable(failure)
         }

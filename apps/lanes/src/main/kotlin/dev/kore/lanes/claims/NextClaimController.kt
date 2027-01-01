@@ -239,7 +239,7 @@ class NextClaimController(
         val ordered = queueOrder.orderedLeaves(product)
         val candidates = if (ordered.isNotEmpty()) ordered else {
             when (val open = port.openLeaves(product)) {
-                is GitHubResult.Done -> open.value.sorted()
+                is GitHubResult.Done -> open.value.map { it.number }.sorted()
                 is GitHubResult.Refused -> return FirstLeaf.Refused(open)
             }
         }

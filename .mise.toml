@@ -156,15 +156,23 @@ run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon
 
 [tasks.test-integration-grants-image]
 description = "Run the config spec of the Grants image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image.spec.ts"
+run = "mise run test-related tools/kore/src/config/grants-image.spec.ts"
 
 [tasks.test-integration-grants-layout]
-description = "Run the Grants image layout spec, the Grants charts spec and the Grants resources chart spec: the Dockerfile unpacks the jar so the class path of the migration Job matches, and the charts render. Renders with helm, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/grants-image-layout.spec.ts integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
+description = "Run the Grants charts spec and the Grants resources chart spec: the charts render. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
+
+[tasks.test-unit-grants-layout]
+description = "Run the unit config spec of the Grants image layout: the Dockerfile unpacks the jar so the class path of the migration Job matches. Reads files only, no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/grants-image-layout.spec.ts"
 
 [tasks.test-integration-credential-provider]
-description = "Run the config specs of the credential provider: its chart renders with helm and refuses an empty or plain http value while its flag is on, its image starts from the Grants base digest and the Gradle release that Grants pins, runs as user 65532, and no publish list or release list takes it. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/credential-provider-chart.spec.ts integration/config/credential-provider-chart-checks.spec.ts integration/config/credential-provider-image.spec.ts"
+description = "Run the config specs of the credential provider: its chart renders with helm and refuses an empty or plain http value while its flag is on. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/credential-provider-chart.spec.ts integration/config/credential-provider-chart-checks.spec.ts"
+
+[tasks.test-unit-credential-provider-image]
+description = "Run the unit config spec of the credential provider image: it starts from the Grants base digest and the Gradle release that Grants pins, runs as user 65532, and no publish list or release list takes it. Reads files only, no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/credential-provider-image.spec.ts"
 
 [tasks.test-integration-agent-runtime-managed-settings]
 description = "Run the config spec of the agent sandbox image: the Dockerfile creates the folder of the Claude managed settings for root alone and copies the settings file into it, and the settings file turns off the claude.ai connectors, Artifacts, and the nonessential traffic and telemetry of Claude Code. No cluster and no Docker"
@@ -208,19 +216,19 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/grants
 
 [tasks.test-integration-flag-service-image]
 description = "Run the config spec of the flag service image: its Jib plugin, base image, user, main class and build task, and that no task, workflow or chart pushes or deploys it. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/flag-service-image.spec.ts"
+run = "mise run test-related tools/kore/src/config/flag-service-image.spec.ts"
 
 [tasks.test-integration-base-image-pins]
-description = "Run the integration config specs that pin the Node base images of the canary-prober Dockerfile and the reference app Dockerfile by digest, and the version catalog that records them. Reads files only; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/canary-prober-dockerfile.spec.ts integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts integration/config/base-image-node-version.spec.ts"
+description = "Run the integration config specs that pin the reference app Dockerfile by digest and the version catalog that records the pins. Reads files only; no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/config-pins.spec.ts integration/config/image-pins.spec.ts"
 
 [tasks.test-unit-base-image-pins]
-description = "Run the unit config specs that pin the Node base images of the Backstage and kore-backup Dockerfiles and the release steps of the uptime publisher image. Reads files only; no cluster and no Docker"
-run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/kore-uptime-publisher-image.spec.ts"
+description = "Run the unit config specs that pin the Node base images of the Backstage, kore-backup and canary-prober Dockerfiles, the release steps of the uptime publisher image, and the Node version job of check.yml. Reads files only; no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/backstage-dockerfile.spec.ts tools/kore/src/config/kore-backup-dockerfile.spec.ts tools/kore/src/config/kore-uptime-publisher-image.spec.ts tools/kore/src/config/canary-prober-dockerfile.spec.ts tools/kore/src/config/base-image-node-version.spec.ts"
 
 [tasks.test-integration-lanes-image]
 description = "Run the config spec of the lanes image: its Jib plugin, base image, Spring Boot pins in the lanes build and its mcp subproject, and its user. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-image.spec.ts"
+run = "mise run test-related tools/kore/src/config/lanes-image.spec.ts"
 
 [tasks.test-integration-app-images-proof]
 description = "Run the specs of the app images proof script: the digest folder that download_digests removes on every exit, and the build-only and run paths. gh, git, crane and docker are stubs on the PATH, so no GitHub, no registry and no cluster are touched"
@@ -257,6 +265,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/agent-
 [tasks.test-integration-platform-keycloak-lanes-service-client]
 description = "Run the config spec of the Lanes service client in the platform Keycloak chart, rendered by helm alone: the flag is off in local and nonprod and in no other overlay, with the flag off, only the local render holds the Kubernetes identity provider, for its test clients, and with the flag on the client takes federated-jwt with no client secret, the client credentials grant only, a 300-second access token, the audience agent-runtime, the claim kore_suborg, a Kubernetes identity provider, and no authentication step, because a new realm already holds federated-jwt in the clients flow. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-lanes-service-client.spec.ts"
+
+[tasks.test-integration-platform-keycloak-service-clients]
+description = "Run the config spec of the agent-runtime and credential-provider service clients in the platform Keycloak chart, rendered by helm alone: both flags are off in every overlay, with both flags off no object of the two clients renders, the Lanes objects stay the same with the new flags on or off, each client takes federated-jwt with no secret, the client credentials grant only, a 300-second token, the audience grants and the exact SPIFFE subject, only agent-runtime renders kore_suborg from the chart value, a Kubernetes identity provider trusts the local issuer, and the disabled value renders each Client with enabled false with its flag on or off. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-service-clients.spec.ts integration/config/platform-keycloak-service-clients-refusals.spec.ts"
 
 [tasks.test-integration-agent-runtime-owner-client]
 description = "Run the config spec of the kore-terminal client in the platform Keycloak chart, rendered by helm alone: the device grant only, an access token of five minutes with refresh tokens on, one audience mapper for agent-runtime, the default scopes of basic only, optional scopes without offline_access, and nothing rendered with the flag off. No cluster"
@@ -304,7 +316,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/underc
 
 [tasks.test-integration-overlay-feature-keys]
 description = "Run the config spec that keeps each overlay's features map free of a flag name that appears twice: both readers keep the last value, so the earlier entry has no effect. Reads the overlay files, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/overlay-feature-keys.spec.ts"
+run = "mise run test-related tools/kore/src/config/overlay-feature-keys.spec.ts"
 
 [tasks.test-integration-apprule-overlay]
 description = "Run the config spec that proves no install component and no overlay names the app-required-labels rule's template or suite, so no overlay render changes. Reads the catalog and the overlay files, no cluster and no Docker"
@@ -328,7 +340,7 @@ npm --prefix tools/kore run test:keycloak-image
 
 [tasks.test-integration-keycloak-image-release]
 description = "Run the config spec of the Keycloak image release job alone: the session mapper jar built under pinned Java and Gradle before the image, the image signed and verified by digest, tag-only, the lock written, verified and attached, and every release action pinned by digest. Reads release.yaml, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/keycloak-image-release.spec.ts"
+run = "mise run test-related tools/kore/src/config/keycloak-image-release.spec.ts"
 
 [tasks.test-integration-keycloak-image-lock]
 description = "Run the lock spec of the Keycloak image alone: the approved list's keycloak entry names the v0.75.0 digest and its release signer, its source names the release, and the mirror check exempts the image. Reads the catalog, no cluster and no Docker"
@@ -336,7 +348,11 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/keyclo
 
 [tasks.test-integration-mirror-images]
 description = "Run the integration specs that check the approved image list against each platform mirror: managed-example, nonprod, prod and vps, the agent substrate mirror, and the managed lock. Each image needs a mirror rewrite or an exemption in every mirror environment. Reads the catalog and renders charts with helm; no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts integration/config/agent-runtime-next-digest.spec.ts"
+run = "npm --prefix tools/kore run test:integration -- integration/config/config-mirror.spec.ts integration/config/config-nonprod-prod-mirror.spec.ts integration/config/agent-substrate-nonprod-mirror.spec.ts integration/config/vps-gated-layers-load.spec.ts integration/images/managed-lock.spec.ts"
+
+[tasks.test-unit-agent-runtime-next-digest]
+description = "Run the unit config spec that checks the next digest entry of the agent-runtime images against the approved image list. Reads files only, no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/agent-runtime-next-digest.spec.ts"
 
 [tasks.test-kotlin-bff-app-flags]
 description = "Run the app flag specs of the kotlin-bff template: the memory-only request path, the cold start that reads off, the missing entry and the stub OFREP server, under pinned Gradle and Java. No Docker and no network to a real service"
@@ -500,7 +516,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/vps-ag
 
 [tasks.test-integration-vps-agents-housekeeping-fstrim-flag]
 description = "Run the integration spec of the flag that gates the fstrim drop-ins on kore-agent-runner: its catalog entry for prod, its false value in the prod overlay, the play's default-false read, the flag-off skip of every new task, and the flag-off restore of both units. It reads files only: no playbook, no host, no cluster"
-run = "npm --prefix tools/kore run test:integration -- integration/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
+run = "mise run test-related tools/kore/src/config/vps-agents-housekeeping-fstrim-flag.spec.ts"
 
 [tasks.test-integration-vps-agents-housekeeping-prune]
 description = "Run the integration spec of the worktree prune service of the agent runner: its PATH holds the folder where the agents role links hc, and keeps the mise shims and the system folders. It renders a template to a temporary file, with no host, cluster or Docker"
@@ -701,7 +717,7 @@ run = "mise run test-related tools/kore/src/config/vps-k3s-epyc-vms.spec.ts"
 
 [tasks.test-integration-vps-k3s-upgrade-window]
 description = "Run the integration spec of the k3s upgrade window alone: the window refusals name the VM play of epyc.yaml, the window is read only while k3s_upgrade_window is true, and an upgrade outside the window is refused. No cluster and no host"
-run = "npm --prefix tools/kore run test:integration -- integration/config/vps-k3s-upgrade-window.spec.ts"
+run = "mise run test-related tools/kore/src/config/vps-k3s-upgrade-window.spec.ts"
 
 [tasks.test-integration-app-subjects]
 description = "Run the integration specs of the app workflow subjects: the nonprod and prod image-policy lists, and the subjects that verify-release checks. No cluster and no Docker"
@@ -717,7 +733,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/acme
 
 [tasks.test-integration-kotlin-bff-template]
 description = "Run the integration spec of the kotlin-bff template alone: its pins, the migrate command, the migration file and the squawk wiring. No cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/kotlin-bff-template.spec.ts"
+run = "mise run test-related tools/kore/src/config/kotlin-bff-template.spec.ts"
 
 [tasks.test-external-gateway-static-listener]
 description = "Render the platform-config chart with real helm and check the external Gateway's static HTTPS listener and its wildcard Certificate, with external-gateway-static-listener on and off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
@@ -748,8 +764,12 @@ description = "Render the kore-epyc ingress proxy config with ansible-playbook, 
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/vps-epyc-ingress.spec.ts"
 
 [tasks.test-golden-path-ghcr-pull-chart]
-description = "Render the golden-path charts with real helm and check that app-image-ghcr-pull gives a released service its ghcr.io digest and no pull secret, and that the catalog and overlays keep it off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
-run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ghcr-pull-chart.spec.ts integration/config/app-image-ghcr-pull-flag.spec.ts"
+description = "Render the golden-path charts with real helm and check that app-image-ghcr-pull gives a released service its ghcr.io digest and no pull secret. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-ghcr-pull-chart.spec.ts"
+
+[tasks.test-unit-app-image-ghcr-pull-flag]
+description = "Run the unit config spec that keeps the app-image-ghcr-pull flag off in the catalog and overlays. Reads files only, no cluster and no Docker"
+run = "mise run test-related tools/kore/src/config/app-image-ghcr-pull-flag.spec.ts"
 
 [tasks.test-golden-path-app-migrations-chart]
 description = "Render the golden-path delivery and workload charts with real helm and check that appMigrations gives a listed service its migrate Job from the ghcr.io digest image of its release file, gives no other service a Job, and leaves every render unchanged while it is absent. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
@@ -797,7 +817,7 @@ run = "npm --prefix tools/kore run test:scanner-options"
 
 [tasks.test-integration-lanes-images-contract]
 description = "Check that every image apps/lanes lists in images.json is named frontend or bff, the components the app image lock knows"
-run = "npm --prefix tools/kore run test:integration -- integration/images/lanes-images-contract.spec.ts"
+run = "mise run test-related tools/kore/src/images/lanes-images-contract.spec.ts"
 
 [tasks.test-integration-harness]
 description = "Run the integration tier of tools/harness alone: the integration merge check's integration-harness job"
@@ -809,7 +829,7 @@ run = "npm --prefix tools/harness run test:integration -- integration/quick-chec
 
 [tasks.test-integration-tofu-stack]
 description = "Run the spec of the OpenTofu stacks: each stack pins OpenTofu and its providers, declares no backend, and carries no credential material beyond the one operator token line that the credential-provider stack allows."
-run = "npm --prefix tools/kore run test:integration -- integration/diagnostics/tofu-stack.spec.ts"
+run = "mise run test-related tools/kore/src/config/tofu-stack.spec.ts"
 
 [tasks.test-integration-path-filter]
 description = "Run the spec of the integration merge check's path filter, and the tier spec that reads its gates: each job's paths in integration.yml, and the workflow's triggers and jobs. Yq only, no cluster and no build"
@@ -1058,7 +1078,7 @@ run = "node tools/harness/src/judge/release-closing-words-main.ts"
 
 [tasks.test-integration-release-closing-words]
 description = "Run the config spec of the release-please job alone: the closing-words step runs after the release-please step, even after a failed one, reads the job token and adds no permission, and its mise task runs the closing-words module. Reads release.yaml and .mise.toml, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/config/release-closing-words.spec.ts"
+run = "mise run test-related tools/kore/src/config/release-closing-words.spec.ts"
 
 [tasks.secrets-api-proof]
 description = "Run the live proof of the secrets API on kore-local: builds its image, loads it into the cluster, starts a scratch OpenBao and a made-up token issuer in the throwaway namespace secrets-api-proof, installs the chart with the flag on, checks the list, the two refusals and the first-value gate, and removes everything it made. Needs a running kore-local cluster"
@@ -1084,3 +1104,7 @@ run = "npm --prefix tools/kore run test:integration -- integration/platform/nonp
 [tasks.test-integration-platform-readiness-image-policy]
 description = "Run the platform spec of the image policy component: it waits on each ClusterImagePolicy by its fully qualified kind, and the enforce rule of the service image in the platform mirror waits with the flag agent-runtime-service. Renders with no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/platform/platform.readiness-image-policy.spec.ts"
+
+[tasks.test-integration-lanes-local-record]
+description = "Run the config specs of the Lanes local record: the local environment carries the lanes Service record from its local records folder, the record names one database claim lanes-db on Postgres 18 with a retained backup, kore-nonprod and kore-prod carry no lanes record, and loading the repository carries exactly the Service names the registration files and the local records folder declare. No cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/config/lanes-local-record.spec.ts integration/config/service-registrations.spec.ts"
