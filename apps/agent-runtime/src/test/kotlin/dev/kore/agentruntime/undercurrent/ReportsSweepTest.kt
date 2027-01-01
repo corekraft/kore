@@ -308,6 +308,7 @@ class ReportsSweepTest {
                     ticket: Int,
                     files: Boolean,
                     furtherTickets: Boolean,
+                    refusedCodes: Boolean,
                     admit: (TicketSource) -> Unit,
                     beforeStart: () -> Unit,
                 ): WorkStatus = error("not expected")

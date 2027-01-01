@@ -151,6 +151,21 @@
       }
     },
     {
+      "name": "agent-runtime.work-refused-codes",
+      "default": false,
+      "owner": "agent-runtime-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": [
+          "a live run on kore-nonprod refuses a ticket whose relay answer names a known code, and the answer names that code in detail.cause",
+          "a live run on kore-nonprod refuses a ticket whose relay answer names no code, and the answer names RELAY_CAUSE_UNKNOWN with retry false"
+        ],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "agent-runtime.ticket-work-lanes",
       "default": false,
       "owner": "agent-runtime-lead",

@@ -3,11 +3,13 @@ package dev.kore.agentruntime.substrate
 import dev.kore.agentruntime.result.DeletedFile
 import dev.kore.agentruntime.result.FileChange
 import dev.kore.agentruntime.result.WrittenFile
+import dev.kore.agentruntime.work.KNOWN_RELAY_CAUSES
 import dev.kore.agentruntime.work.RelayErrored
 import dev.kore.agentruntime.work.RelayFailed
 import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.WorkRelay
+import java.io.IOException
 import java.util.Base64
 import org.slf4j.LoggerFactory
 import tools.jackson.core.JacksonException
@@ -40,8 +42,13 @@ class RouterWorkRelay(
                     if (endedWithoutChanges(node)) RelayState.Working else state(node)
                 }
                 in CLIENT_ERRORS -> {
-                    log.warn("The relay answered status {} to the start, so the start is refused", answer.status)
-                    throw RelayRefused(answer.status)
+                    val code = refusalCode(answer)
+                    log.warn(
+                        "The relay answered status {} to the start with cause {}, so the start is refused",
+                        answer.status,
+                        code ?: "unknown",
+                    )
+                    throw RelayRefused(answer.status, code)
                 }
                 SERVER_ERROR -> {
                     log.warn("The relay answered status {} to the start, so the start failed", answer.status)
@@ -104,6 +111,16 @@ class RouterWorkRelay(
             throw failed("the body is not JSON, cause ${error.javaClass.simpleName}")
         }
     }
+
+    private fun refusalCode(answer: Answer): String? =
+        try {
+            val code = bodyOf(answer).path("code")
+            if (code.isString) code.asString("").takeIf { it in KNOWN_RELAY_CAUSES } else null
+        } catch (unreadable: RelayFailed) {
+            null
+        } catch (broken: IOException) {
+            null
+        }
 
     private fun endedWithoutChanges(node: JsonNode): Boolean =
         node.path("state").asString("") == "ended" && node.path("changes").isMissingNode

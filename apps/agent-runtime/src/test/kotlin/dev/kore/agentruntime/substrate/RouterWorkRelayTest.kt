@@ -10,6 +10,7 @@ import dev.kore.agentruntime.work.RelayState
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.SequenceInputStream
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -169,6 +170,63 @@ class RouterWorkRelayTest {
 
             assertFalse(MARKER in refused.stackTraceToString(), refused.stackTraceToString())
         }
+    }
+
+    @Test
+    fun `a start answered with 409 whose body names a code throws RelayRefused with that code as its cause`() {
+        val refused = assertThrows(RelayRefused::class.java) {
+            relayAnswering(answer("409 Conflict", """{"code": "CLAUDE_WORKING", "state": "refused"}""")).start("7", "fix", ByteArray(0))
+        }
+
+        assertEquals("CLAUDE_WORKING", refused.causeCode)
+    }
+
+    @Test
+    fun `a start answered with 409 whose body names no code throws RelayRefused with no cause`() {
+        val refused = assertThrows(RelayRefused::class.java) {
+            relayAnswering(answer("409 Conflict", """{"state": "refused"}""")).start("7", "fix", ByteArray(0))
+        }
+
+        assertNull(refused.causeCode)
+    }
+
+    @Test
+    fun `a start answered with 409 whose body breaks while it is read still throws RelayRefused with no cause`() {
+        val broken = object : InputStream() {
+            override fun read(): Int = throw IOException("connection reset")
+        }
+        val head = "HTTP/1.1 409 Conflict\r\ncontent-length: 20\r\n\r\n".toByteArray()
+        val refused = assertThrows(RelayRefused::class.java) {
+            relayAnsweringWith { SequenceInputStream(ByteArrayInputStream(head), broken) }.start("7", "fix", ByteArray(0))
+        }
+
+        assertNull(refused.causeCode)
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `a start answered with 409 logs the status and the cause, and never the rest of the body`(output: CapturedOutput) {
+        assertThrows(RelayRefused::class.java) {
+            relayAnswering(answer("409 Conflict", """{"code": "RUN_OPEN", "text": "$MARKER"}""")).start("7", "fix", ByteArray(0))
+        }
+
+        assertTrue("status 409" in output.toString(), output.toString())
+        assertTrue("RUN_OPEN" in output.toString(), output.toString())
+        assertFalse(MARKER in output.toString(), output.toString())
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
+    fun `a start answered with 409 whose code is not in the fixed list logs unknown and keeps no cause`(output: CapturedOutput) {
+        val refused = assertThrows(RelayRefused::class.java) {
+            relayAnswering(answer("409 Conflict", """{"code": "made-up\n$MARKER"}""")).start("7", "fix", ByteArray(0))
+        }
+
+        assertNull(refused.causeCode)
+        assertTrue("status 409" in output.toString(), output.toString())
+        assertTrue("unknown" in output.toString(), output.toString())
+        assertFalse(MARKER in output.toString(), output.toString())
+        assertFalse("made-up" in output.toString(), output.toString())
     }
 
     @Test

@@ -20,7 +20,9 @@ MODE_FOOTER = re.compile(
 
 
 class NotWaiting(Exception):
-    pass
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
 
 
 class NotStarted(Exception):
@@ -41,7 +43,7 @@ def ensure_waiting(run=subprocess.run, proc="/proc"):
         found = terminal(run)
         refuse_unless_waiting(found, run, proc)
     except HcFailed as failed:
-        raise NotWaiting("%s. %s" % (failed, OPEN_AGAIN)) from None
+        raise NotWaiting("%s. %s" % (failed, OPEN_AGAIN), "TERMINAL_NO_ANSWER") from None
     return found
 
 
@@ -69,7 +71,7 @@ def hc(run, seconds, *arguments, shown=None):
     except OSError as failed:
         raise HcFailed("%s did not start: %s" % (command, failed)) from None
     if done.returncode == BLOCKED_EXIT and arguments[0] == "send":
-        raise NotWaiting("A dialog opened in terminal main. The owner answers it, then call again.")
+        raise NotWaiting("A dialog opened in terminal main. The owner answers it, then call again.", "OPEN_DIALOG")
     if done.returncode:
         raise HcFailed("%s exited %d: %s" % (command, done.returncode, done.stderr.strip()[-300:]))
     return done.stdout
@@ -89,7 +91,7 @@ def terminal(run):
 
 
 def folder_unread(cause, then):
-    return NotWaiting("The relay cannot read the folder of Claude Code in terminal main: %s. %s" % (cause, then))
+    return NotWaiting("The relay cannot read the folder of Claude Code in terminal main: %s. %s" % (cause, then), "FOLDER_UNREADABLE")
 
 
 def foreground_group(stat):
@@ -131,20 +133,22 @@ def folder_of_the_foreground(shell, proc):
 def refuse_unless_waiting(found, run, proc):
     status = found.get("status") or {}
     if (status.get("app"), status.get("state")) == ("claude-code", "working"):
-        raise NotWaiting("Claude Code is working in terminal main. Wait until its turn ends, then call again.")
+        raise NotWaiting("Claude Code is working in terminal main. Wait until its turn ends, then call again.", "CLAUDE_WORKING")
     if status.get("app") != "claude-code" or status.get("state") not in AT_INPUT:
         raise NotWaiting(
             "No Claude Code waits for input in terminal main. The owner signs in to Claude Code there, answers "
-            "each dialog and leaves it open. Then call again."
+            "each dialog and leaves it open. Then call again.",
+            "NO_CLAUDE_CODE",
         )
     foreground = found.get("foreground")
     folder = folder_of_the_foreground(found.get("pid"), proc) if foreground is None else (foreground or {}).get("cwd")
     if folder != work_folder():
-        raise NotWaiting("Claude Code in terminal main did not start in the folder ~/work. " + RESTART)
+        raise NotWaiting("Claude Code in terminal main did not start in the folder ~/work. " + RESTART, "WRONG_FOLDER")
     if not shows_an_empty_input_line(hc(run, HC_SECONDS, "read", TERMINAL, "--lines", "0")):
         raise NotWaiting(
             "The screen of terminal main does not show an empty input line. The owner closes each menu and "
-            "clears the line. Then call again."
+            "clears the line. Then call again.",
+            "INPUT_LINE_NOT_EMPTY",
         )
 
 

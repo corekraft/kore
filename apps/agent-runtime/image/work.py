@@ -50,7 +50,9 @@ UNREADABLE = "The relay cannot read the record of the ticket: %s. Remove that ca
 
 
 class Busy(Exception):
-    pass
+    def __init__(self, message, code):
+        super().__init__(message)
+        self.code = code
 
 
 class BadSource(Exception):
@@ -140,12 +142,12 @@ class Work:
                 if number == self.number:
                     return {"state": "ended" if ended else "working"}
                 if not ended and not self.closed:
-                    raise Busy("The work of run number %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number))
+                    raise Busy("The work of run number %d is open. Read it with GET /work/%d until it ends." % (self.number, self.number), "RUN_OPEN")
             if number in self.started:
-                raise Busy("A later ticket replaced run number %d in the relay. It takes no run number twice: drop this request." % number)
+                raise Busy("A later ticket replaced run number %d in the relay. It takes no run number twice: drop this request." % number, "RUN_REPLACED")
             highest = max(self.started | {self.number or 0})
             if number < highest:
-                raise Busy(taken_before(number, highest))
+                raise Busy(taken_before(number, highest), "RUN_TAKEN")
             self.claude.ensure_waiting()
             return self.begin(number, ticket, archive)
 

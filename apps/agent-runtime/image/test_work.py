@@ -57,7 +57,7 @@ class Claude:
 
     def ensure_waiting(self):
         if not self.waits:
-            raise claude_input.NotWaiting("No Claude Code waits.")
+            raise claude_input.NotWaiting("No Claude Code waits.", "NO_CLAUDE_CODE")
 
     def is_working(self):
         return self.works
@@ -200,6 +200,29 @@ class WorkTest(WorkCase):
         self.assertIn("8519", str(refused.exception))
         self.assertEqual(TICKET, self.read("ticket.md"))
 
+    def test_gives_the_code_run_open_while_another_run_is_open(self):
+        self.work.start(8519, TICKET, SOURCE)
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8520, "other", SOURCE)
+        self.assertEqual("RUN_OPEN", refused.exception.code)
+
+    def test_gives_the_code_run_replaced_to_a_run_that_a_later_ticket_replaced(self):
+        self.claude.starts = False
+        self.work.start(8519, TICKET, SOURCE)
+        self.claude.starts = True
+        self.work.start(8520, "next", archive({"new": "x"}))
+        self.end()
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8519, TICKET, SOURCE)
+        self.assertEqual("RUN_REPLACED", refused.exception.code)
+
+    def test_gives_the_code_run_taken_to_a_number_below_a_taken_one(self):
+        self.work.start(8520, TICKET, SOURCE)
+        self.end()
+        with self.assertRaises(work.Busy) as refused:
+            self.work.start(8519, "older", SOURCE)
+        self.assertEqual("RUN_TAKEN", refused.exception.code)
+
     def test_takes_the_next_ticket_over_a_closed_run_once_claude_waits(self):
         self.work.start(8519, TICKET, SOURCE)
         self.claude.works = False
@@ -263,7 +286,7 @@ class WorkTest(WorkCase):
         self.end()
 
         def opens(sentence):
-            raise claude_input.NotWaiting("A dialog opened.")
+            raise claude_input.NotWaiting("A dialog opened.", "OPEN_DIALOG")
 
         self.claude.say = opens
         with self.assertRaises(claude_input.NotWaiting):
@@ -363,7 +386,7 @@ class WorkTest(WorkCase):
 
                 def opens(sentence):
                     stop.start()
-                    raise claude_input.NotWaiting("A dialog opened.")
+                    raise claude_input.NotWaiting("A dialog opened.", "OPEN_DIALOG")
 
                 self.claude.say = opens
                 with self.assertRaises(Killed):
@@ -396,7 +419,7 @@ class WorkTest(WorkCase):
         self.work.start(8519, TICKET, SOURCE)
 
         def opens(sentence):
-            raise claude_input.NotWaiting("A dialog opened.")
+            raise claude_input.NotWaiting("A dialog opened.", "OPEN_DIALOG")
 
         self.claude.say = opens
         with self.assertRaises(claude_input.NotWaiting):
@@ -472,7 +495,7 @@ class ReadWorkTest(WorkCase):
         self.end()
 
         def opens(sentence):
-            raise claude_input.NotWaiting("A dialog opened.")
+            raise claude_input.NotWaiting("A dialog opened.", "OPEN_DIALOG")
 
         self.claude.say = opens
         with self.assertRaises(claude_input.NotWaiting):
@@ -1020,15 +1043,15 @@ class PutWorkTest(unittest.TestCase):
 
     def test_answers_why_it_started_nothing(self):
         causes = (
-            (409, work.Busy("The work of run number 1 is open.")),
-            (409, claude_input.NotWaiting("No Claude Code waits.")),
-            (400, work.BadSource("The source holds no file.")),
-            (500, work.BaseFailed("git cannot make the base commit.")),
+            (409, work.Busy("The work of run number 1 is open.", "RUN_OPEN"), {"error": "The work of run number 1 is open.", "code": "RUN_OPEN"}),
+            (409, claude_input.NotWaiting("No Claude Code waits.", "NO_CLAUDE_CODE"), {"error": "No Claude Code waits.", "code": "NO_CLAUDE_CODE"}),
+            (400, work.BadSource("The source holds no file."), {"error": "The source holds no file."}),
+            (500, work.BaseFailed("git cannot make the base commit."), {"error": "git cannot make the base commit."}),
         )
-        for status, cause in causes:
+        for status, cause, body in causes:
             with self.subTest(cause=cause):
                 self.work.answer = cause
-                self.assertEqual((status, {"error": str(cause)}), self.put())
+                self.assertEqual((status, body), self.put())
 
     def test_says_to_free_the_disk_when_the_disk_cannot_take_the_source(self):
         for code in (errno.ENOSPC, errno.EDQUOT, errno.EROFS):
