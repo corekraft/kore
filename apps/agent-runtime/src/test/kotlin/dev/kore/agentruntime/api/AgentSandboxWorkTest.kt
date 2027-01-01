@@ -310,6 +310,33 @@ class AgentSandboxWorkTest {
     }
 
     @Test
+    fun `a refusal that names its cause answers WORK_REFUSED with retry and the cause in detail`() {
+        val refusal = WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING, retry = true, causeCode = "CLAUDE_WORKING")
+        withRealm(person = person, tickets = Stand { throw refusal }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(409, "WORK_REFUSED")
+                .andExpect(jsonPath("$.retry").value(true))
+                .andExpect(jsonPath("$.detail.cause").value("CLAUDE_WORKING"))
+        }
+    }
+
+    @Test
+    fun `a refusal with no cause answers WORK_REFUSED with retry false, an empty detail and the text of the wait`() {
+        withRealm(person = person, tickets = Stand { throw WorkRefused(WorkRefusal.CLAUDE_NOT_WAITING) }) {
+            sendTicket(personToken(), sandboxOf())
+                .refusedWith(409, "WORK_REFUSED")
+                .andExpect(jsonPath("$.retry").value(false))
+                .andExpect(jsonPath("$.detail").isEmpty())
+                .andExpect(
+                    jsonPath("$.message").value(
+                        "Nothing runs. Claude Code must wait at an empty input line in ~/work. " +
+                            "Attach, bring it there, then send the same call again.",
+                    ),
+                )
+        }
+    }
+
+    @Test
     fun `a source that the network does not let through answers WORK_SOURCE with the host and the address`() {
         val unreached = SourceUnreadable("The service cannot connect to codeload.github.com port 443 at 140.82.121.9.")
         withRealm(person = person, tickets = Stand { throw unreached }) {

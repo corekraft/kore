@@ -409,7 +409,14 @@ class ApiErrors {
 
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
-        refuse(HttpStatus.CONFLICT, "WORK_REFUSED", error, emptyMap(), message = workRefusedNext(error.reason))
+        refuse(
+            HttpStatus.CONFLICT,
+            "WORK_REFUSED",
+            error,
+            error.causeCode?.let { mapOf("cause" to it) } ?: emptyMap(),
+            retry = error.retry,
+            message = workRefusedNext(error.reason),
+        )
 
     private fun workRefusedNext(reason: WorkRefusal): String =
         when (reason) {

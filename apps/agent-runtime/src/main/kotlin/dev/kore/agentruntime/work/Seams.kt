@@ -65,7 +65,7 @@ interface WorkRelay {
 
 class RelayFailed : RuntimeException()
 
-class RelayRefused(val status: Int) : RuntimeException()
+class RelayRefused(val status: Int, val causeCode: String? = null) : RuntimeException()
 
 class RelayErrored : RuntimeException()
 
@@ -120,7 +120,7 @@ class WorkTicketTaken : RuntimeException()
 
 class WorkRecordUnreadable : RuntimeException()
 
-class WorkRefused(val reason: WorkRefusal) : RuntimeException()
+class WorkRefused(val reason: WorkRefusal, val retry: Boolean = false, val causeCode: String? = null) : RuntimeException()
 
 enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }
 

@@ -23,6 +23,7 @@ import dev.kore.agentruntime.flags.SANDBOX_API
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
+import dev.kore.agentruntime.flags.WORK_REFUSED_CODES
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HttpGitHubTransport
@@ -267,10 +268,16 @@ class AgentRuntimeConfiguration {
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
         sources: TicketSources,
+        flags: FlagSource,
     ): TicketWork? {
         val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
         val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
-        return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
+        return StoredTicketWork(
+            Path.of(settings.substrate.records),
+            sources,
+            relay,
+            refusedCodesOn = { flags.isOn(WORK_REFUSED_CODES, CLUSTER_SUBJECT) },
+        ) { sandbox, text ->
             log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
         }
     }
