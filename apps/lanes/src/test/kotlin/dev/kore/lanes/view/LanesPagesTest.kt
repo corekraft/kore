@@ -8,6 +8,7 @@ import dev.kore.lanes.requests.RequestStore
 import dev.kore.lanes.timeline.TimelineLine
 import dev.kore.lanes.timeline.TimelineResult
 import dev.kore.lanes.timeline.TimelineStore
+import dev.kore.lanes.weights.ProductWeight
 import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -40,6 +41,9 @@ class LanesPagesTest {
     private lateinit var source: FakeRequestSource
 
     @Autowired
+    private lateinit var weights: FakeProductWeights
+
+    @Autowired
     private lateinit var requestStore: RequestStore
 
     @Autowired
@@ -54,6 +58,7 @@ class LanesPagesTest {
             .build()
         catalog.hold("alpha")
         source.hold(emptyList())
+        weights.hold()
     }
 
     @Test
@@ -190,6 +195,32 @@ class LanesPagesTest {
         assertThat(response.contentAsString)
             .contains("<a href=\"https://example.test/quiet/1\">Quiet request</a>")
             .contains("No lines yet.")
+    }
+
+    @Test
+    fun `shows the weight, the share and the real share of the product on its page`() {
+        weights.hold(ProductWeight(product = "alpha", weight = 3, share = 0.75, realShare = 0.5, version = 1))
+
+        val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
+
+        assertThat(response.status).isEqualTo(200)
+        assertThat(response.contentAsString).contains(
+            "<section class=\"weight\"><p class=\"weight-value\">Weight: 3</p>" +
+                "<p class=\"share\">Share: 75 %</p>" +
+                "<p class=\"real-share\">Real share: 50 %</p></section>",
+        )
+    }
+
+    @Test
+    fun `shows No weight yet on the page of a product with no weight`() {
+        weights.hold(ProductWeight(product = "beta", weight = 3, share = 1.0, realShare = 0.5, version = 1))
+
+        val response = mvc.perform(get("/lanes/alpha").session(signedInSession())).andReturn().response
+
+        assertThat(response.status).isEqualTo(200)
+        assertThat(response.contentAsString)
+            .contains("<section class=\"weight\"><p class=\"empty\">No weight yet.</p></section>")
+            .doesNotContain("Weight: 3")
     }
 
     @Test
