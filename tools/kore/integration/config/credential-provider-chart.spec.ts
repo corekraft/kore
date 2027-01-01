@@ -175,13 +175,26 @@ test("the Deployment runs as user 65532 with a read-only root, no privilege esca
   const deployment = oneOf(documents, "Deployment");
   const pod = deployment.spec.template.spec;
   assert.equal(pod.automountServiceAccountToken, false);
-  assert.deepEqual(pod.securityContext, { runAsNonRoot: true, runAsUser: 65532, runAsGroup: 65532 });
+  assert.deepEqual(pod.securityContext, {
+    runAsNonRoot: true,
+    runAsUser: 65532,
+    runAsGroup: 65532,
+    seccompProfile: { type: "RuntimeDefault" },
+  });
   assert.deepEqual(pod.containers[0]!.securityContext, {
     allowPrivilegeEscalation: false,
     readOnlyRootFilesystem: true,
     capabilities: { drop: ["ALL"] },
+    seccompProfile: { type: "RuntimeDefault" },
   });
   assert.equal(oneOf(documents, "ServiceAccount").automountServiceAccountToken, false);
+});
+
+test("the pod and the provider container both run under the RuntimeDefault seccomp profile, so the container runtime's default syscall filter applies", async () => {
+  const deployment = oneOf(await render(true), "Deployment");
+  const pod = deployment.spec.template.spec;
+  assert.deepEqual(pod.securityContext.seccompProfile, { type: "RuntimeDefault" });
+  assert.deepEqual(pod.containers[0]!.securityContext.seccompProfile, { type: "RuntimeDefault" });
 });
 
 test("the Deployment takes its image from the digest in the values, so the image is pinned", async () => {

@@ -1862,4 +1862,9 @@
       "home": "identity",
       "why": "Decides that the Grants readiness group always includes the database health, that the liveness group never includes it, and that Grants still does not start without a database address, which the identity domain owns.",
     },
+  "0505":
+    {
+      "home": "identity",
+      "why": "Sets the RuntimeDefault seccomp profile on the credential provider pod and container, and refuses an OpenBao address whose URL scheme is not lowercase, which the identity domain owns.",
+    },
 }
