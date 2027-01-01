@@ -95,7 +95,9 @@ describe("the files that the pinned Envoy validates its config with", () => {
   test("names each validation container uniquely", () => {
     expect(containerName()).not.toBe(containerName());
   });
+});
 
+describe("the /etc/envoy files of the rendered gateway", () => {
   test("the rendered ConfigMap holds each /etc/envoy file that the Envoy config reads", async () => {
     const config = await envoyConfig(grantsOff);
     const read = [

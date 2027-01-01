@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { envoy, tunnelled } from "./agent-substrate-egress-support.js";
+import {
+  envoy,
+  renderText,
+  tunnelled,
+} from "./agent-substrate-egress-support.js";
 import {
   admits,
   cleartextChain,
@@ -211,4 +215,18 @@ test("keeps the loopback refusal of the egress DNS cache while the grant route h
   expect(grant!.port).toBe(80);
   expect(ranges("egress_dns_cache")).toContain("10.0.0.0/8");
   expect(ranges("egress_dns_cache")).toContain("127.0.0.0/8");
+});
+
+test("refuses a service CIDR whose octet is above 255, and names egress.serviceCidr in the form 10.96.0.0/12", async () => {
+  const [grant] = await listedGrants();
+
+  await expect(
+    renderText([
+      ...grantsOn([grant!]),
+      "--set",
+      "egress.serviceCidr=10.96.999.999/12",
+    ]),
+  ).rejects.toThrow(
+    'egress.serviceCidr is "10.96.999.999/12". Write the service CIDR of the environment in the form 10.96.0.0/12, because each grant address must lie inside it.',
+  );
 });
