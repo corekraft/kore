@@ -20,23 +20,45 @@ import type { Runner } from "../../src/runtime/index.js";
 
 test("kore app up of grants on local passes the Crossplane binding and installs both grants releases", async () => {
   registryReference.mockImplementation(passthroughRegistry);
-  const repository = withGatewayFlagsOff(await loadRepository("local"));
+  const loaded = withGatewayFlagsOff(await loadRepository("local"));
+  const repository = {
+    ...loaded,
+    environment: {
+      ...loaded.environment,
+      features: { ...loaded.environment.features, "grants-service": true },
+    },
+  };
   const generation = platformGeneration(repository);
   const calls: Call[] = [];
   const inner = healthyRunner(calls);
-  const gate =
-    "koreapplicationadmission.constraints.gatekeeper.sh/kore-application-admission";
+  const answer = (stdout: string) =>
+    Promise.resolve({ stdout, stderr: "", code: 0 });
+  const gate = "koreapplicationadmission.constraints.gatekeeper.sh";
+  const activationLabel = "platform\\.kore\\.dev/activation";
   const runner: Runner = {
-    run: (command, args, options) =>
-      command === "kubectl" && args.includes(gate)
-        ? Promise.resolve({
-            stdout: JSON.stringify({
-              spec: { parameters: { generation, state: "open" } },
-            }),
-            stderr: "",
-            code: 0,
-          })
-        : inner.run(command, args, options),
+    run: (command, args, options) => {
+      if (command === "kubectl" && args.includes(gate)) {
+        return answer(
+          JSON.stringify({
+            spec: { parameters: { generation, state: "open" } },
+          }),
+        );
+      }
+      if (
+        command === "kubectl" &&
+        args.some((arg) => arg.includes(activationLabel))
+      ) {
+        return answer(generation);
+      }
+      if (
+        command === "helm" &&
+        args[0] === "status" &&
+        args[1] === "kore-grants-certificate"
+      ) {
+        return answer('{"info":{"status":"deployed"}}');
+      }
+      return inner.run(command, args, options);
+    },
   };
 
   await appUp(repository, runner, "grants", lockedImage(), {
