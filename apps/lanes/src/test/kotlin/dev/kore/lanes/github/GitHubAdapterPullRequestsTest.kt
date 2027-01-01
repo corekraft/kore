@@ -77,14 +77,28 @@ class GitHubAdapterPullRequestsTest {
     }
 
     @Test
-    fun `keeps only the linked issues of the repository it reads`() {
+    fun `marks a pull request unreadable when a linked issue lies in another repository`() {
         GitHubStubWithForeignLinkedIssue().use { stub ->
             val result = adapter(stub).openPullRequests()
 
             val pullRequests = (result as GitHubResult.Done).value
-            assertThat(pullRequests.single().issues.map { it.number }).containsExactly(11)
+            val pullRequest = pullRequests.single()
+            assertThat(pullRequest.unreadable).isTrue()
+            assertThat(pullRequest.issues).isEmpty()
             val body = stub.testRequests().first { it.path == "/graphql" }.body
             assertThat(body).contains("nameWithOwner")
+        }
+    }
+
+    @Test
+    fun `marks a pull request unreadable when a linked issue has no repository name`() {
+        GitHubStubWithLinkedIssueWithoutRepository().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            val pullRequest = pullRequests.single()
+            assertThat(pullRequest.unreadable).isTrue()
+            assertThat(pullRequest.issues).isEmpty()
         }
     }
 
