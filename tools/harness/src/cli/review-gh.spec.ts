@@ -82,7 +82,7 @@ describe("the review port reads and comments the PR on the bundle's repository",
     const io = await ghReviewIo(context);
     await expect(io.comment(42, BODY)).rejects.toThrow(JudgeError);
     await expect(io.comment(42, BODY)).rejects.toThrow(
-      "gh pr comment failed for PR #42: not found. Check `gh auth status` and the PR number, then rerun `harness review post 42`.",
+      "gh pr comment failed for PR #42: not found. Check `gh auth status` and the PR number, then rerun `harness review post 42 --head <40 hex>`.",
     );
   });
 });

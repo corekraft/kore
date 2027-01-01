@@ -46,7 +46,7 @@ export async function ghReviewIo(
       );
       if (done.code !== 0) {
         throw new JudgeError(
-          `gh pr comment failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness review post ${pr}\`.`,
+          `gh pr comment failed for PR #${pr}: ${done.stderr.trim()}. Check \`gh auth status\` and the PR number, then rerun \`harness review post ${pr} --head <40 hex>\`.`,
         );
       }
       return done.stdout.trim();
