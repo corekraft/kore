@@ -45,6 +45,24 @@ class TimelineLineTest {
             .hasMessageNotContaining(value)
     }
 
+    @Test
+    fun `maps a line to its six contract fields with the result in lower case`() {
+        val view = line(lineId = "event-1:move-grilling").toView()
+
+        assertThat(view).isEqualTo(
+            TimelineLineView(
+                at = "2026-12-23T12:00:00Z",
+                rule = "move-grilling",
+                event = "ci-finished",
+                before = "received",
+                after = "grilling",
+                result = "fired",
+            ),
+        )
+        assertThat(line(lineId = "event-2").copy(result = TimelineResult.REFUSED).toView().result).isEqualTo("refused")
+        assertThat(line(lineId = "event-3").copy(result = TimelineResult.DRY_RUN).toView().result).isEqualTo("dry-run")
+    }
+
     private fun line(lineId: String) =
         TimelineLine(
             lineId = lineId,
