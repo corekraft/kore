@@ -1,13 +1,22 @@
 package dev.kore.lanes.admission
 
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataAccessResourceFailureException
 
 class AdmissionRestartTest {
     private val store = FakeAdmissionStore()
 
     private fun ledger() = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = store)
+
+    @Test
+    fun `starts the service when its admission store fails to load`() {
+        store.refuseNextLoad = true
+
+        assertThatCode { ledger() }.doesNotThrowAnyException()
+    }
 
     @Test
     fun `counts a sandbox admitted before a restart against the cpu of the node`() {
@@ -179,10 +188,17 @@ class AdmissionRestartTest {
         var refuseNextRunningSave = false
         var refuseNextReleasedSave = false
         var refuseNextDelete = false
+        var refuseNextLoad = false
 
         fun stateOf(sandboxId: String): AdmissionState? = rows[sandboxId]?.state
 
-        override fun load(): List<StoredAdmission> = rows.values.toList()
+        override fun load(): List<StoredAdmission> {
+            if (refuseNextLoad) {
+                refuseNextLoad = false
+                throw DataAccessResourceFailureException("The database that holds the admissions is down.")
+            }
+            return rows.values.toList()
+        }
 
         override fun save(admission: StoredAdmission) {
             if (refuseNextRunningSave && admission.state == AdmissionState.RUNNING) {

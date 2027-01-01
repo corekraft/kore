@@ -161,6 +161,43 @@ class AdmissionsControllerTest {
     }
 
     @Test
+    fun `answers 503 on the first call when the store fails to load, then admits with the stored rows`() {
+        admitted()
+        val held = StoredAdmission(
+            sandboxId = "held",
+            attempt = 1,
+            refusedAttempt = null,
+            state = AdmissionState.RUNNING,
+            order = 1L,
+            shape = AdmissionShape("lanes", 2000, 1024, "routes", listOf("db")),
+        )
+        val flaky = FlakyLoadStore(held)
+        val live = AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = flaky)
+        val liveController = AdmissionsController(live, gate) { it == "lanes-weights" }
+
+        val first = liveController.admit("late", "Bearer t", body())
+
+        assertThat(first.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(codeOf(first.body)).isEqualTo("admission-store-unavailable")
+
+        val second = liveController.admit("late", "Bearer t", body())
+
+        assertThat(second.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat((second.body as AdmissionAnswer).admission).isEqualTo("wait")
+        assertThat(live.get("held")).isEqualTo(Admission.Start)
+    }
+
+    @Test
+    fun `never reads the store while the lanes-weights flag is off`() {
+        val counting = CountingStore()
+        val off = AdmissionsController(AdmissionLedger(nodeCpuMillis = 2000, nodeMemoryMiB = 21280, store = counting), gate) { false }
+
+        listOf(off.admit("s", "Bearer t", body()), off.read("s", "Bearer t"), off.release("s", "Bearer t", "1"))
+            .forEach { assertThat(it.statusCode).isEqualTo(HttpStatus.NOT_FOUND) }
+        assertThat(counting.loads).isZero()
+    }
+
+    @Test
     fun `answers 503 admission-store-unavailable when the store fails on the database`() {
         admitted()
         val failingStore = object : AdmissionStore {
@@ -254,5 +291,33 @@ class AdmissionsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(codeOf(response.body)).isEqualTo("shape-conflict")
         assertThat((response.body as ErrorBody).next).contains("DELETE /admissions/s?attempt=3", "an attempt above 4")
+    }
+
+    private class FlakyLoadStore(private val stored: StoredAdmission) : AdmissionStore {
+        private var loads = 0
+
+        override fun load(): List<StoredAdmission> {
+            loads++
+            if (loads == 1) throw DataAccessResourceFailureException("The database that holds the admissions is down.")
+            return listOf(stored)
+        }
+
+        override fun save(admission: StoredAdmission) = Unit
+
+        override fun delete(sandboxId: String) = Unit
+    }
+
+    private class CountingStore : AdmissionStore {
+        var loads = 0
+            private set
+
+        override fun load(): List<StoredAdmission> {
+            loads++
+            return emptyList()
+        }
+
+        override fun save(admission: StoredAdmission) = Unit
+
+        override fun delete(sandboxId: String) = Unit
     }
 }

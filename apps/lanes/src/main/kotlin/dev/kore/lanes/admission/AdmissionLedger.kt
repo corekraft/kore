@@ -42,10 +42,7 @@ class AdmissionLedger(
     private val pendingRollbacks = ArrayDeque<PendingRollback>()
     private var grants = 0L
     private var arrivalCount = 0L
-
-    init {
-        store.load().sortedBy { it.order }.forEach(::restore)
-    }
+    private var loaded = false
 
     @Synchronized
     fun admit(
@@ -57,6 +54,7 @@ class AdmissionLedger(
         lane: String = "",
         services: List<String> = emptyList(),
     ): Admission {
+        ensureLoaded()
         val latest = latestAttempts[sandboxId]
         val shape = AdmissionShape(product, cpuMillis, memoryMiB, lane, services.sorted())
         val held = running[sandboxId] ?: waiting[sandboxId]
@@ -126,6 +124,7 @@ class AdmissionLedger(
 
     @Synchronized
     fun release(sandboxId: String, attempt: Int) {
+        ensureLoaded()
         val latest = latestAttempts[sandboxId]
         if (latest != null && attempt < latest) return
         val refused = refusedAttempts[sandboxId] ?: attempt
@@ -142,8 +141,17 @@ class AdmissionLedger(
     }
 
     @Synchronized
-    fun get(sandboxId: String): Admission? =
-        if (sandboxId in running || sandboxId in waiting) answerFor(sandboxId, startWaiters()) else null
+    fun get(sandboxId: String): Admission? {
+        ensureLoaded()
+        return if (sandboxId in running || sandboxId in waiting) answerFor(sandboxId, startWaiters()) else null
+    }
+
+    private fun ensureLoaded() {
+        if (loaded) return
+        val stored = store.load().sortedBy { it.order }
+        stored.forEach(::restore)
+        loaded = true
+    }
 
     private fun answerFor(sandboxId: String, blocking: FullLimit?): Admission =
         if (sandboxId in running) Admission.Start else Admission.Wait(checkNotNull(blocking))

@@ -29,6 +29,7 @@ holds the admission routes, not the choice of the store.
   database, and a restart keeps them.
 - The flag `lanes-weights` holds the routes, not the store. The routes check
   the flag, and the ledger always uses the store.
+- The ledger loads the stored admissions at its first admit, answer or release, not when Lanes starts, so Lanes starts while the database is down, and with `lanes-weights` off it never reads the store.
 - With no database, the admissions and their attempts live in memory, and a
   restart forgets them.
 - A released row stays in the database. No timer deletes a row.
