@@ -1376,7 +1376,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 12],
+    [check(), 13],
     [full(), 8],
   ]) {
     const jobs = text
