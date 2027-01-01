@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { readDatabase, scanTarget } from "./image-scan-runner.js";
+import {
+  readDatabase,
+  scanTarget,
+  updateDatabase,
+} from "./image-scan-runner.js";
 import {
   dbJson,
   exited,
@@ -236,4 +240,17 @@ test("gives grype db status only the variables it needs", () => {
   const deps = fakeDeps({ environment: hostEnvironment });
   readDatabase(deps, "out");
   expect(deps.calls.map((call) => call.options.env)).toEqual([toolEnvironment]);
+});
+
+test("updates the Grype database with only the variables it needs, and reports whether it succeeded", () => {
+  const deps = fakeDeps({ environment: hostEnvironment });
+  expect(updateDatabase(deps, "out")).toBe(true);
+  expect(deps.calls.map((call) => [call.command, call.args])).toEqual([
+    ["grype", ["db", "update"]],
+  ]);
+  expect(deps.calls.map((call) => call.options.env)).toEqual([toolEnvironment]);
+});
+
+test("reports a failed database update without throwing", () => {
+  expect(updateDatabase(fakeDeps({ db: exited(1) }), "out")).toBe(false);
 });
