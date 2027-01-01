@@ -44,7 +44,7 @@ class ProductNumbersController(
         return ResponseEntity.ok(
             ProductNumbers(
                 spendCents = result.spendCents,
-                currency = result.currency,
+                currency = if (result.spendCents == null) null else result.currency,
                 byRequest = result.byRequest,
                 currencies = result.currencies,
                 ideaToLive = null,

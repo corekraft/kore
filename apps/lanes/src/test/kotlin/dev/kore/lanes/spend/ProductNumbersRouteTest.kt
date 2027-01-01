@@ -87,6 +87,21 @@ class ProductNumbersRouteTest {
     }
 
     @Test
+    fun `gives a null spend and a null currency when the product spends in two currencies`() {
+        createRequest("numbers-mixed", "First mixed idea", "https://example.test/numbers/mixed/1")
+        createRequest("numbers-mixed", "Second mixed idea", "https://example.test/numbers/mixed/2")
+        recordSpend("numbers-mixed-1", 100, "entry-numbers-mixed-1")
+        recordSpend("numbers-mixed-2", 40, "entry-numbers-mixed-2", currency = "CAD")
+
+        val response = call("GET", "/products/numbers-mixed/numbers", readToken)
+
+        assertThat(response.statusCode()).isEqualTo(200)
+        assertThat(response.body()).isEqualTo(
+            """{"spendCents":null,"currency":null,"byRequest":[{"key":"numbers-mixed-1","title":"First mixed idea","spendCents":100},{"key":"numbers-mixed-2","title":"Second mixed idea","spendCents":40}],"currencies":{"USD":100,"CAD":40},"ideaToLive":null}""",
+        )
+    }
+
+    @Test
     fun `answers 401 without a token and 403 without the read scope`() {
         val anonymous = call("GET", "/products/numbers-auth/numbers", null)
         val wrongScope = call("GET", "/products/numbers-auth/numbers", writeToken)
@@ -108,13 +123,13 @@ class ProductNumbersRouteTest {
         assertThat(response.statusCode()).isEqualTo(201)
     }
 
-    private fun recordSpend(request: String, amountCents: Long, entryId: String) {
+    private fun recordSpend(request: String, amountCents: Long, entryId: String, currency: String = "USD") {
         val response =
             call(
                 "POST",
                 "/spend",
                 spendToken,
-                """{"request":"$request","leaf":11,"kind":"sandbox","amountCents":$amountCents,"currency":"USD","source":"sandbox run","entryId":"$entryId"}""",
+                """{"request":"$request","leaf":11,"kind":"sandbox","amountCents":$amountCents,"currency":"$currency","source":"sandbox run","entryId":"$entryId"}""",
             )
         assertThat(response.statusCode()).isEqualTo(201)
     }
