@@ -12,6 +12,7 @@ class EventFeed(
     private val onSendFailed: (Exception) -> Unit,
     private val heartbeat: (() -> Unit)? = null,
     private val heartbeatIntervalMillis: Long = LanesSettings.DEFAULT_EVENT_STREAM_KEEPALIVE_INTERVAL.toMillis(),
+    private val onStreamEnded: () -> Unit = {},
 ) : AutoCloseable {
     private var sentUpTo = afterId
     private var closed = false
@@ -20,7 +21,7 @@ class EventFeed(
 
     @Synchronized
     fun start() {
-        subscription = store.subscribe { catchUp() }
+        subscription = store.subscribe(listener = { onStored(it) }, onEnded = onStreamEnded)
         try {
             catchUp()
         } catch (failure: Exception) {
@@ -71,6 +72,12 @@ class EventFeed(
     }
 
     @Synchronized
+    private fun onStored(stored: StoredEvent) {
+        if (closed || stored.product != product || stored.id <= sentUpTo) return
+        catchUp()
+    }
+
+    @Synchronized
     fun catchUp() {
         if (closed) return
         for (event in store.after(product, sentUpTo)) {
@@ -80,8 +87,8 @@ class EventFeed(
                 } catch (failure: IOException) {
                     close()
                     return
-                } catch (failure: IllegalStateException) {
-                    log.error("Sending event {} of product {} failed. The feed ends the response. The caller connects again with Last-Event-ID. If the same event fails again, repair the cause in this log.", event.id, product, failure)
+                } catch (failure: Exception) {
+                    log.error("Sending event {} of product {} failed. Lanes ends the stream of this caller. The caller connects again with Last-Event-ID. If the same event fails again, repair the cause in this log.", event.id, product, failure)
                     close()
                     onSendFailed(failure)
                     return
