@@ -988,6 +988,11 @@
         "applies": ["prod"]
       },
       {
+        "name": "agent-runner-neovim-config",
+        "kind": "feature",
+        "applies": ["prod"]
+      },
+      {
         "name": "t3-code",
         "kind": "feature",
         "applies": ["prod"]

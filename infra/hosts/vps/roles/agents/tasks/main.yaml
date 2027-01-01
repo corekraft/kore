@@ -392,6 +392,11 @@
   register: agents_mise_install
   changed_when: "'installed 0 tools' not in agents_mise_install.stderr"
 
+- name: Set up the Neovim config of the agent
+  ansible.builtin.import_tasks: neovim-config.yaml
+  tags: [neovim-config]
+  when: agents_neovim_config_flag | bool
+
 - name: Create the agent's mkcert CA directory
   ansible.builtin.file:
     path: "/home/{{ agents_user }}/.local/share/mkcert"

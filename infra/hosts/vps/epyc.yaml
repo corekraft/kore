@@ -74,6 +74,9 @@
     agents_housekeeping_prune_flag: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
       | from_yaml).features['agent-runner-prune-finds-hc'] | default(false) }}
+    agents_neovim_config_flag: >-
+      {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
+      | from_yaml).features['agent-runner-neovim-config'] | default(false) }}
     agents_t3_enabled: >-
       {{ (lookup('ansible.builtin.file', playbook_dir ~ '/../../environments/prod/environment.yaml')
       | from_yaml).features['t3-code'] | default(false) }}
