@@ -4,27 +4,13 @@ import { readPlan, type TicketFacts } from "./plan-reader.js";
 import {
   buildSnapshot,
   isCockpitSnapshot,
+  SnapshotRefusal,
   type SnapshotInput,
 } from "./snapshot-builder.js";
 
 const OBSERVED = "2026-12-16T09:00:00Z";
 
-const PLAN_TEXT = `# Demo Plan
-
-## Purpose
-
-Show the demo service to its owner. Nothing else.
-
-## Steps
-
-### Step 0: Build
-
-- [x] [feat(demo): build the first slice](https://github.com/corekraft/kore/issues/1001)
-
-### Step 1: Ship
-
-- [ ] [feat(demo): ship the second slice](https://github.com/corekraft/kore/issues/1002)
-`;
+const PLAN_TEXT = "# Demo Plan\n\n## Purpose\n\nShow the demo service to its owner. Nothing else.\n\n## Steps\n\n### Step 0: Build\n\n- [x] [feat(demo): build the first slice](https://github.com/corekraft/kore/issues/1001)\n\n### Step 1: Ship\n\n- [ ] [feat(demo): ship the second slice](https://github.com/corekraft/kore/issues/1002)\n";
 
 function fixture(name: string): unknown {
   return JSON.parse(
@@ -38,6 +24,16 @@ function input(overrides: Partial<SnapshotInput> = {}): SnapshotInput {
     plans: [{ service: "demo", planFile: "demo.md", text: PLAN_TEXT }],
     ...overrides,
   };
+}
+
+function planInput(
+  text: string,
+  extra: Partial<SnapshotInput> = {},
+): SnapshotInput {
+  return input({
+    plans: [{ service: "demo", planFile: "demo.md", text }],
+    ...extra,
+  });
 }
 
 describe("buildSnapshot returns a snapshot that passes the schema", () => {
@@ -57,11 +53,9 @@ describe("buildSnapshot returns a snapshot that passes the schema", () => {
       "Show the demo service to its owner. Nothing else.",
       longPurpose,
     );
-    expect(() =>
-      buildSnapshot(
-        input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
-      ),
-    ).toThrow(/does not pass the schema/u);
+    expect(() => buildSnapshot(planInput(text))).toThrow(
+      /does not pass the schema/u,
+    );
   });
 });
 
@@ -99,35 +93,19 @@ describe("buildSnapshot turns each plan file into a plan block", () => {
 
   it("refuses a plan with no Purpose section, and names the plan file", () => {
     const text = PLAN_TEXT.replace("## Purpose", "## Aim");
-    expect(() =>
-      buildSnapshot(
-        input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
-      ),
-    ).toThrow(/infra\/plans\/demo\.md/u);
+    expect(() => buildSnapshot(planInput(text))).toThrow(
+      /infra\/plans\/demo\.md/u,
+    );
   });
 
   it("accepts a blocked step with the blocked-by links unknown cause", () => {
     const url = "https://github.com/corekraft/kore/issues/1001";
-    const text = [
-      "## Purpose",
-      "",
-      "Show the demo service to its owner.",
-      "",
-      "### Step 0: Wait",
-      "",
-      `- [ ] [Unknown blockers](${url})`,
-      "",
-    ].join("\n");
+    const text = `## Purpose\n\nShow the demo service to its owner.\n\n### Step 0: Wait\n\n- [ ] [Unknown blockers](${url})\n`;
     const tickets: TicketFacts = new Map([
       [url, { state: "open", blockedBy: null }],
     ]);
 
-    const [plan] = buildSnapshot(
-      input({
-        plans: [{ service: "demo", planFile: "demo.md", text }],
-        tickets,
-      }),
-    ).plans;
+    const [plan] = buildSnapshot(planInput(text, { tickets })).plans;
 
     expect(plan?.steps[0]?.state).toBe("blocked");
     expect(plan?.steps[0]?.blockedCause).toBe("blocked-by links unknown");
@@ -139,31 +117,13 @@ describe("buildSnapshot reads each plan step state from the ticket facts it is g
     `https://github.com/corekraft/kore/issues/${issue}`;
 
   it("prints a closed completed ticket with an open box as done, and a closed not-planned ticket as not done", () => {
-    const text = [
-      "## Purpose",
-      "",
-      "Show the demo service to its owner.",
-      "",
-      "### Step 0: Build",
-      "",
-      `- [ ] [Build the first slice](${url(1001)})`,
-      "",
-      "### Step 1: Ship",
-      "",
-      `- [x] [Ship the second slice](${url(1002)})`,
-      "",
-    ].join("\n");
+    const text = `## Purpose\n\nShow the demo service to its owner.\n\n### Step 0: Build\n\n- [ ] [Build the first slice](${url(1001)})\n\n### Step 1: Ship\n\n- [x] [Ship the second slice](${url(1002)})\n`;
     const tickets: TicketFacts = new Map([
       [url(1001), { state: "completed", blockedBy: [] }],
       [url(1002), { state: "not_planned", blockedBy: [] }],
     ]);
 
-    const [plan] = buildSnapshot(
-      input({
-        plans: [{ service: "demo", planFile: "demo.md", text }],
-        tickets,
-      }),
-    ).plans;
+    const [plan] = buildSnapshot(planInput(text, { tickets })).plans;
 
     expect(plan?.steps.map((step) => step.state)).toEqual(["done", "later"]);
   });
@@ -175,11 +135,9 @@ describe("buildSnapshot puts the plan block into the snapshot before the idea ro
       "Show the demo service to its owner.",
       "Show the demo service with ghp_example1234 to its owner.",
     );
-    expect(() =>
-      buildSnapshot(
-        input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
-      ),
-    ).toThrow(/\$\.plans\[0\]\.purpose/u);
+    expect(() => buildSnapshot(planInput(text))).toThrow(
+      /\$\.plans\[0\]\.purpose/u,
+    );
   });
 
   it("lists the plans before the services, so the plan block comes before the idea rows", () => {
@@ -207,19 +165,15 @@ describe("buildSnapshot gives each plan step its alias", () => {
 
   it("gives a step with no ticket its title as its alias", () => {
     const text = `${PLAN_TEXT}\n### Prove it\n\n- [ ] Write the proof\n`;
-    const [plan] = buildSnapshot(
-      input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
-    ).plans;
+    const [plan] = buildSnapshot(planInput(text)).plans;
     expect(plan?.steps.at(-1)?.alias).toBe("Prove it");
   });
 
   it("refuses a step whose alias holds a token, and names the alias field", () => {
     const text = `${PLAN_TEXT}\n### Prove it with ghp_example1234\n\n- [ ] Write the proof\n`;
-    expect(() =>
-      buildSnapshot(
-        input({ plans: [{ service: "demo", planFile: "demo.md", text }] }),
-      ),
-    ).toThrow(/\$\.plans\[0\]\.steps\[2\]\.alias/u);
+    expect(() => buildSnapshot(planInput(text))).toThrow(
+      /\$\.plans\[0\]\.steps\[2\]\.alias/u,
+    );
   });
 });
 
@@ -243,10 +197,7 @@ const OTHER = "https://github.com/invented/tool/issues/";
 function built(plan: string) {
   const said: string[] = [];
   const snapshot = buildSnapshot(
-    input({
-      plans: [{ service: "demo", planFile: "demo.md", text: plan }],
-      onLeftOut: (line) => said.push(line),
-    }),
+    planInput(plan, { onLeftOut: (line) => said.push(line) }),
   );
   return { steps: snapshot.plans[0]!.steps, said };
 }
@@ -350,5 +301,49 @@ describe("buildSnapshot and a pull link of corekraft/kore that is not an allowed
       'The snapshot leaves out a link that is not an allowed link of https://github.com/corekraft/kore/, the link of the step "Ship" in infra/plans/demo.md. The row shows its text without it. Link an issue or a pull request of corekraft/kore to show a link.\n',
     ]);
     expect(said.join("")).not.toContain("wiki");
+  });
+});
+
+describe("buildSnapshot builds the products from PRODUCT.md texts", () => {
+  const undercurrent = "---\ndomains: [undercurrent, kore-api, factory]\nlane: undercurrent-lead\n---\n\n# Undercurrent: the factory view\n\nThe factory view.\n";
+  const flagger = "---\ndomains: [app-flags]\nlane: feature-flags-lead\n---\n\n# Flagger\n\nThe flags.\n";
+  function refusalOf(overrides: Partial<SnapshotInput>): SnapshotRefusal {
+    try {
+      buildSnapshot(input(overrides));
+    } catch (error) {
+      if (error instanceof SnapshotRefusal) { return error; }
+      throw error;
+    }
+    throw new Error("The build did not refuse.");
+  }
+  it("puts each valid file into products in order, with lane null, and the snapshot passes the schema", () => {
+    const snapshot = buildSnapshot(
+      input({
+        productFiles: [
+          { folder: "undercurrent", text: undercurrent },
+          { folder: "flagger", text: flagger },
+        ],
+        knownDomains: ["app-flags", "factory", "kore-api", "undercurrent"],
+      }),
+    );
+    expect(snapshot.products).toEqual([
+      { slug: "undercurrent", name: "Undercurrent: the factory view", domains: ["undercurrent", "kore-api", "factory"], lane: null },
+      { slug: "flagger", name: "Flagger", domains: ["app-flags"], lane: null },
+    ]);
+    expect(isCockpitSnapshot(snapshot)).toBe(true);
+  });
+  it("refuses a product whose name holds a path, and names the product field", () => {
+    const refusal = refusalOf({
+      productFiles: [{ folder: "demo", text: "---\ndomains: [demo]\nlane: demo-lead\n---\n\n# /home/agent\n" }],
+      knownDomains: ["demo"],
+    });
+    expect(refusal.message).toBe("Secret-like values found at: $.products[0].name");
+    expect(refusal.secretPaths).toEqual(["$.products[0].name"]);
+  });
+  it("refuses a file with no front matter, and keeps the reader's message", () => {
+    const refusal = refusalOf({ productFiles: [{ folder: "demo", text: "# Demo\n" }] });
+    expect(refusal.schemaProblems).toEqual([
+      "docs/products/demo/PRODUCT.md has no front matter. Add a block between two --- lines with the keys domains and lane.",
+    ]);
   });
 });
