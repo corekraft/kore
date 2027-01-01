@@ -55,9 +55,15 @@ private fun wholeNumberArgument(arguments: Map<String, String>, field: String, t
     if (raw.isNullOrEmpty()) {
         throw LanesMcpException("No $field given. Call `$toolName` with `$field` set to a whole number of zero or more, such as 0 or 3.")
     }
-    return raw.toLongOrNull() ?: throw LanesMcpException(
+    val value = raw.toLongOrNull() ?: throw LanesMcpException(
         "The field `$field` is not a whole number. Call `$toolName` with `$field` set to a whole number of zero or more, such as 0 or 3.",
     )
+    if (value < 0) {
+        throw LanesMcpException(
+            "The field `$field` is below zero. Call `$toolName` with `$field` set to a whole number of zero or more, such as 0 or 3.",
+        )
+    }
+    return value
 }
 
 private fun reasonArgument(arguments: Map<String, String>, toolName: String): String {
@@ -79,9 +85,15 @@ private fun leavesArgument(arguments: Map<String, String>, toolName: String): Li
         throw LanesMcpException("No leaves given. Call `$toolName` with `leaves` set to the issue numbers in order, such as `7,9`.")
     }
     return inner.split(",").map { part ->
-        part.trim().toIntOrNull() ?: throw LanesMcpException(
+        val value = part.trim().toIntOrNull() ?: throw LanesMcpException(
             "The field `leaves` holds a value that is not a whole issue number. Call `$toolName` with `leaves` set to issue numbers in order, such as `7,9`.",
         )
+        if (value < 1) {
+            throw LanesMcpException(
+                "The field `leaves` holds $value, which is below 1. Call `$toolName` with `leaves` set to issue numbers of 1 or more in order, such as `7,9`.",
+            )
+        }
+        value
     }
 }
 

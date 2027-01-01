@@ -11,7 +11,7 @@ The server has four tools while the flag `lanes-mcp` is on:
 
 Each tool sends one API call. A repeat with the same arguments sends the same key and version. The tool takes `version` from the caller and never reads a version just before the send.
 
-The flag `lanes-mcp` is off by default. While the flag is off, the server registers no tool. The test `gives an empty tool list and a refusal that names lanes-mcp when the flag map has no lanes-mcp` shows the off state. The module is not wired into the Lanes application, so it changes no running behaviour.
+The flag `lanes-mcp` is off by default. While the flag is off, the server registers no tool. The test `gives an empty tool list and a refusal that names lanes-mcp when the flag map has no lanes-mcp` shows the off state. The flag `lanes-mcp` carries the criteria of `lanes-weights` because its write tools change weights and queues. The module is not wired into the Lanes application, so it changes no running behaviour.
 
 A tool call passes through to the Lanes API at the setting `lanesApiBase`, the base address of the API:
 

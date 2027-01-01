@@ -111,6 +111,31 @@ class LanesWriteToolsTest {
     }
 
     @Test
+    fun `refuses a negative weight, version or leaf and sends no API call`() {
+        data class Case(val tool: String, val arguments: Map<String, String>, val field: String, val fix: String)
+
+        val cases = listOf(
+            Case("set_weight", weightArguments + ("weight" to "-1"), "weight", "zero or more"),
+            Case("set_weight", weightArguments + ("version" to "-1"), "version", "zero or more"),
+            Case("order_queue", queueArguments + ("version" to "-1"), "version", "zero or more"),
+            Case("order_queue", queueArguments + ("leaves" to "-1"), "leaves", "1 or more"),
+        )
+
+        for (case in cases) {
+            val api = FakeWriteLanesApi(setOf(knownToken))
+            val server = defaultServer(api)
+
+            assertThatThrownBy {
+                server.callTool(case.tool, case.arguments, McpSession(knownToken))
+            }
+                .isInstanceOf(LanesMcpException::class.java)
+                .hasMessageContaining(case.field)
+                .hasMessageContaining(case.fix)
+            assertThat(api.calls).isEmpty()
+        }
+    }
+
+    @Test
     fun `refuses a write with a non-whole number or no reason and names the field`() {
         val api = FakeWriteLanesApi(setOf(knownToken))
         val server = defaultServer(api)
