@@ -109,3 +109,43 @@ test("each component's name errors and patch errors follow the catalog-wide erro
     "kore-ui: patch error",
   ]);
 });
+
+test("applicationNamespace is refused when not a boolean, on a fixed system namespace, or beside a platform component, and each message names its fix", () => {
+  const grants = (fields: Partial<Component>) =>
+    fakeComponent({ ownsCRDs: [], namespace: "grants", ...fields });
+  expect(
+    catalogErrors(environment, [
+      grants({
+        name: "kore-grants-certificate",
+        applicationNamespace: "yes" as unknown as boolean,
+      }),
+    ]),
+  ).toEqual([
+    "kore-grants-certificate: applicationNamespace must be a boolean. Set it to true or false in infra/catalog/components.yaml.",
+  ]);
+  expect(
+    catalogErrors(environment, [
+      fakeComponent({
+        ownsCRDs: [],
+        name: "kore-signin",
+        namespace: "kube-system",
+        applicationNamespace: true,
+      }),
+    ]),
+  ).toEqual([
+    "kore-signin: applicationNamespace is refused in fixed system namespace kube-system, which is always a platform namespace. Remove applicationNamespace from kore-signin, or give it its own application namespace.",
+  ]);
+  expect(
+    catalogErrors(environment, [
+      grants({ name: "kore-grants-certificate", applicationNamespace: true }),
+      grants({ name: "kore-registry" }),
+    ]),
+  ).toEqual([
+    "kore-grants-certificate: applicationNamespace is refused because namespace grants also holds kore-registry, which does not set applicationNamespace. Give kore-grants-certificate its own namespace, or remove applicationNamespace from kore-grants-certificate.",
+  ]);
+  expect(
+    catalogErrors(environment, [
+      grants({ name: "kore-grants-certificate", applicationNamespace: true }),
+    ]),
+  ).toEqual([]);
+});
