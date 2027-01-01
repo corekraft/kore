@@ -862,11 +862,14 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/tags/${{ github.ref_name }}
       TAG: ${{ github.ref_name }}
     steps:
+      - name: Record the job start time
+        run: echo "CHARTS_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
@@ -877,65 +880,46 @@ jobs:
           cache: false
       - name: Check the tag is a release version
         run: |
+          started="$(date +%s)"
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $TAG is not vX.Y.Z" >&2; exit 1; }
+          .github/scripts/note-step-time.sh "check tag" "$started"
       - name: Log in to the registry
         env:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          started="$(date +%s)"
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          .github/scripts/note-step-time.sh "login" "$started"
       - name: Package, push, sign and verify each configuration chart
         run: |
           set -euo pipefail
+          started="$(date +%s)"
           mise exec -- .github/scripts/package-platform-charts.sh packaged > packaged.ndjson
-          : > entries.ndjson
-          while IFS= read -r row; do
-            name="$(jq -r .name <<< "$row")"
-            version="$(jq -r .version <<< "$row")"
-            file="$(jq -r .file <<< "$row")"
-            CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$CHARTS/$name"
-            if digest="$(mise exec -- crane digest "$CHARTS/$name:$version" 2> /dev/null)"; then
-              echo "$name $version already published as $digest; not pushing again"
-            else
-              mise exec -- helm push "packaged/$file" "oci://$CHARTS" 2>&1 | tee push.log
-              digest="$(sed -n 's/^Digest: //p' push.log | tail -n 1)"
-              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "$name: helm push reported no digest" >&2; exit 1; }
-              [ "$(mise exec -- crane digest "$CHARTS/$name:$version")" = "$digest" ] || {
-                echo "$name $version already published with a different digest" >&2
-                exit 1
-              }
-            fi
-            mise exec -- cosign sign --yes "$CHARTS/$name@$digest"
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$CHARTS/$name@$digest" > /dev/null
-            jq -nc --arg name "$name" --arg chart "$CHARTS/$name" --arg version "$version" \
-              --arg digest "$digest" --arg signer "$IDENTITY" \
-              '{key: $name, value: {chart: $chart, version: $version, digest: $digest, signer: $signer}}' >> entries.ndjson
-          done < packaged.ndjson
+          mise exec -- .github/scripts/publish-platform-charts.sh tag
+          .github/scripts/note-step-time.sh "package and publish charts" "$started"
       - name: Write the platform chart lock
         run: |
+          started="$(date +%s)"
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
+          .github/scripts/note-step-time.sh "write lock" "$started"
       - name: Verify every chart lock entry
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
-          done
+          .github/scripts/verify-platform-charts-lock.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: platform-charts.lock.json
           path: platform-charts.lock.json
           if-no-files-found: error
           retention-days: 30
+      - name: Write the job time to the summary
+        if: always()
+        run: .github/scripts/note-step-time.sh "charts job" "$CHARTS_JOB_STARTED_AT"
 
   charts-main:
     if: github.ref == 'refs/heads/main'
@@ -950,10 +934,14 @@ jobs:
       id-token: write
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_EXEC_AUTO_INSTALL: "false"
       CHARTS: ghcr.io/corekraft/kore/charts
       ISSUER: https://token.actions.githubusercontent.com
       IDENTITY: https://github.com/corekraft/kore/.github/workflows/release.yaml@refs/heads/main
     steps:
+      - name: Record the job start time
+        if: github.event_name != 'schedule'
+        run: echo "CHARTS_JOB_STARTED_AT=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         if: github.event_name != 'schedule'
         with:
@@ -970,59 +958,32 @@ jobs:
           REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ACTOR: ${{ github.actor }}
         run: |
+          started="$(date +%s)"
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- crane auth login ghcr.io --username "$ACTOR" --password-stdin
           printf '%s' "$REGISTRY_TOKEN" | mise exec -- helm registry login ghcr.io --username "$ACTOR" --password-stdin
+          .github/scripts/note-step-time.sh "login" "$started"
       - name: Package, push and sign each configuration chart
         if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
+          started="$(date +%s)"
           mise exec -- .github/scripts/package-platform-charts.sh packaged > packaged.ndjson
-          : > entries.ndjson
-          while IFS= read -r row; do
-            name="$(jq -r .name <<< "$row")"
-            version="$(jq -r .version <<< "$row")"
-            file="$(jq -r .file <<< "$row")"
-            CRANE="mise exec -- crane" .github/scripts/link-mirror-package.sh "$CHARTS/$name"
-            if digest="$(mise exec -- crane digest "$CHARTS/$name:$version" 2> /dev/null)"; then
-              echo "$name $version already published as $digest; not pushing again"
-            else
-              mise exec -- helm push "packaged/$file" "oci://$CHARTS" 2>&1 | tee push.log
-              digest="$(sed -n 's/^Digest: //p' push.log | tail -n 1)"
-              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "$name: helm push reported no digest" >&2; exit 1; }
-              [ "$(mise exec -- crane digest "$CHARTS/$name:$version")" = "$digest" ] || {
-                echo "$name $version already published with a different digest" >&2
-                exit 1
-              }
-            fi
-            # A digest the main identity already verifies gets no new signature,
-            # so a push that changes no chart adds nothing to the registry.
-            if ! mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$CHARTS/$name@$digest" > /dev/null 2>&1; then
-              mise exec -- cosign sign --yes "$CHARTS/$name@$digest"
-            fi
-            jq -nc --arg name "$name" --arg chart "$CHARTS/$name" --arg version "$version" \
-              --arg digest "$digest" --arg signer "$IDENTITY" \
-              '{key: $name, value: {chart: $chart, version: $version, digest: $digest, signer: $signer}}' >> entries.ndjson
-          done < packaged.ndjson
+          mise exec -- .github/scripts/publish-platform-charts.sh main
+          .github/scripts/note-step-time.sh "package and publish charts" "$started"
       - name: Write the platform chart lock
         if: github.event_name != 'schedule'
         run: |
+          started="$(date +%s)"
           jq -s --arg signer "$IDENTITY" \
             '{version: 1, authorizedSigners: [$signer], entries: from_entries}' entries.ndjson \
             > platform-charts.lock.json
           cat platform-charts.lock.json
+          .github/scripts/note-step-time.sh "write lock" "$started"
       - name: Verify every chart lock entry
         if: github.event_name != 'schedule'
         run: |
           set -euo pipefail
-          jq -r '.entries[] | "\(.chart)@\(.digest)"' platform-charts.lock.json | while IFS= read -r ref; do
-            mise exec -- cosign verify \
-              --certificate-identity "$IDENTITY" \
-              --certificate-oidc-issuer "$ISSUER" \
-              "$ref" > /dev/null
-          done
+          .github/scripts/verify-platform-charts-lock.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: github.event_name != 'schedule'
         with:
@@ -1030,6 +991,9 @@ jobs:
           path: platform-charts.lock.json
           if-no-files-found: error
           retention-days: 30
+      - name: Write the job time to the summary
+        if: github.event_name != 'schedule'
+        run: .github/scripts/note-step-time.sh "charts job" "$CHARTS_JOB_STARTED_AT"
 
   attach-chart-lock:
     needs: charts
