@@ -49,7 +49,9 @@ class GitHubAdapter(
     override fun closePullRequest(number: Int): GitHubResult<Unit> = notEnabled("closePullRequest")
 
     override fun openPullRequests(): GitHubResult<List<PullRequestView>> {
-        if (!isOn(CLAIMS_FLAG, flagSource)) return claimsOff()
+        if (!isOn(CLAIMS_FLAG, flagSource)) {
+            return claimsOff()
+        }
         return try {
             val pullRequests = mutableListOf<PullRequestView>()
             var cursor: String? = null
