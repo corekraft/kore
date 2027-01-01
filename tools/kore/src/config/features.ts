@@ -240,6 +240,8 @@ export const databaseBackupsFlag = "database-backups";
 export const applicationAdmissionDenyFlag = "application-admission-deny";
 export const backupRequestHookFlag = "backup-request-hook";
 
+export const openbaoRestoreLoginFlag = "openbao-restore-login";
+
 export const openbaoSnapshotsFlag = "openbao-snapshots";
 
 export const postgresqlServiceClassInstancesFlag =
