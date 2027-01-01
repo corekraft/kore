@@ -38,6 +38,12 @@ export interface CommandDeps {
   steps?: readonly ChainStep[];
   namespaces?: NamespaceProbe;
   wayBack?: WayBackSetup;
+  startCheck?: (check: {
+    probe: NamespaceProbe;
+    steps: readonly ChainStep[];
+    chain: ChainRecord;
+    print: (line: string) => void;
+  }) => Promise<void>;
 }
 
 export function parseChainArgs(args: readonly string[]): {
@@ -89,6 +95,14 @@ async function runApplyCommand(
     checkPreflight(repository.environment, await deps.currentContext());
     const actions = new ChainActions(deps.buildDeps(repository));
     const record = await deps.openRecord();
+    if (deps.namespaces !== undefined && deps.startCheck !== undefined) {
+      await deps.startCheck({
+        probe: deps.namespaces,
+        steps,
+        chain: record,
+        print: deps.print,
+      });
+    }
     await reconcileKeptWrites(deps.namespaces ?? unprobed, record, deps.print);
     const outcome = await runChain({
       steps,

@@ -21,6 +21,12 @@ export const madeUpStack = {
   name: "made-up-role",
   directory: "infra/tofu/stacks/made-up-role",
 };
+export const stateFolderNames: readonly string[] = [
+  vaultStack.name,
+  credentialStack.name,
+  madeUpStack.name,
+  secretsApiStack.name,
+];
 export const credentialNamespace = "kore-credential-provider";
 export const credentialAccount = "credential-provider";
 export const credentialPolicyName = "kore-credential-provider";

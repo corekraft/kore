@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { findRoot, loadRepository } from "../config/index.js";
 import { chainRunner } from "./openbao-local-chain-deadline.js";
 import { nodeFiles } from "./openbao-local-login-live.js";
@@ -8,6 +7,7 @@ import {
   openChainRecord,
 } from "./openbao-local-chain-record.js";
 import { realNamespaces, realWayBack } from "./openbao-local-chain-real.js";
+import { realStartCheck } from "./openbao-local-chain-real-start.js";
 import {
   realChainDeps,
   realCurrentContext,
@@ -27,10 +27,11 @@ export async function runChainMain(args: readonly string[]): Promise<number> {
     buildDeps: (repository) =>
       realChainDeps({ repository, runner, root, stateRoot, print }),
     namespaces: realNamespaces(runner),
+    startCheck: realStartCheck(root, stateRoot),
     wayBack: realWayBack(runner, stateRoot),
   });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (process.argv[1] === import.meta.filename) {
   process.exitCode = await runChainMain(process.argv.slice(2));
 }

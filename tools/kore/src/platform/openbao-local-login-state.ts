@@ -80,6 +80,10 @@ export class StateRecord {
     return this.data.passed.includes(step);
   }
 
+  passedSteps(): string[] {
+    return [...this.data.passed];
+  }
+
   async markPassed(step: string): Promise<void> {
     if (!this.hasPassed(step)) {
       this.data.passed.push(step);
@@ -89,6 +93,12 @@ export class StateRecord {
 
   async markNamespaceMade(): Promise<void> {
     this.data.namespaceMadeByRun = true;
+    await this.save();
+  }
+
+  async resetForStart(keep: string): Promise<void> {
+    this.data.passed = this.data.passed.filter((step) => step === keep);
+    this.data.namespaceMadeByRun = false;
     await this.save();
   }
 
