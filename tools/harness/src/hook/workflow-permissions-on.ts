@@ -1,5 +1,10 @@
 import { parseDocument, type YAMLError } from "yaml";
 
+export {
+  mergeKeyProblems,
+  rawTextProblems,
+} from "./workflow-permissions-file.js";
+
 const BARE_NAME = "[A-Za-z_][\\w-]*";
 const ON_KEY = /^(on|"on"|'on'|true)\s*:(.*)$/;
 const READABLE_VALUE = new RegExp(
@@ -33,6 +38,21 @@ export interface ParsedWorkflow {
   workflow: Record<string, unknown>;
   errors: ParseFault[];
   warnings: ParseFault[];
+}
+
+export function parseFaultProblems(
+  file: string,
+  parsed: ParsedWorkflow,
+): string[] {
+  const format = (kind: string, faults: ParseFault[]) =>
+    faults.map(
+      ({ line, message }) =>
+        `${file}: line ${line}: workflow YAML ${kind}: ${message}; fix the YAML so the whole workflow reads`,
+    );
+  return [
+    ...format("parse error", parsed.errors),
+    ...format("warning", parsed.warnings),
+  ];
 }
 
 function parseFault(error: YAMLError): ParseFault {

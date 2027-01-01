@@ -7,13 +7,14 @@ import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { issueJobProblems } from "./workflow-permissions-issue.js";
 import {
   imagesTriggerProblems,
+  mergeKeyProblems,
   namedSignerProblems,
   onSourceLine,
   onValueProblems,
-  type ParseFault,
-  type ParsedWorkflow,
+  parseFaultProblems,
   parseWorkflow,
   pushKeyProblems,
+  rawTextProblems,
   scalarText,
   triggers,
   unreadableOn,
@@ -53,42 +54,6 @@ type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && !Array.isArray(value);
-
-function mergeKeyPaths(value: unknown, path: string[] = []): string[][] {
-  if (Array.isArray(value)) {
-    return value.flatMap((child, index) =>
-      mergeKeyPaths(child, [...path, String(index)]),
-    );
-  }
-  if (!isMap(value)) {
-    return [];
-  }
-  return Object.entries(value).flatMap(([key, child]) =>
-    key === "<<" ? [[...path, key]] : mergeKeyPaths(child, [...path, key]),
-  );
-}
-
-function mergeKeyProblems(file: string, workflow: Node): string[] {
-  return mergeKeyPaths(workflow).map((path) => {
-    if (path[0] === "jobs" && path.length >= 3 && path[1] !== "<<") {
-      return `${file}: job ${path[1]} uses the YAML merge key \`<<\`; write the job's keys out in full under the job and drop the merge key`;
-    }
-    const where = path.slice(0, -1).join(".") || "the top level";
-    return `${file}: the YAML merge key \`<<\` appears under ${where}; write the keys out in full under ${where} and drop the merge key`;
-  });
-}
-
-function parseFaultProblems(file: string, parsed: ParsedWorkflow): string[] {
-  const format = (kind: string, faults: ParseFault[]) =>
-    faults.map(
-      ({ line, message }) =>
-        `${file}: line ${line}: workflow YAML ${kind}: ${message}; fix the YAML so the whole workflow reads`,
-    );
-  return [
-    ...format("parse error", parsed.errors),
-    ...format("warning", parsed.warnings),
-  ];
-}
 
 function writeScopes(permissions: unknown): string[] | null {
   if (permissions === undefined || permissions === null) {
@@ -136,15 +101,36 @@ function imagesJobProblems(
   ];
 }
 
+function earlyJobProblems(
+  file: string,
+  name: string,
+  job: unknown,
+): string[] | undefined {
+  const issue = issueJobProblems(file, name, job);
+  if (issue !== undefined) {
+    return issue;
+  }
+  if (file !== RELEASE || !isMap(job)) {
+    return undefined;
+  }
+  const text = scalarText(job["permissions"]);
+  if (text === undefined || text === "read-all") {
+    return undefined;
+  }
+  return [
+    `${file}: job ${name} requests ${text}; name each scope, so that the guard can read which ones write`,
+  ];
+}
+
 function jobProblems(
   file: string,
   name: string,
   job: unknown,
   on: string[] | null,
 ): string[] {
-  const issue = issueJobProblems(file, name, job);
-  if (issue !== undefined) {
-    return issue;
+  const early = earlyJobProblems(file, name, job);
+  if (early !== undefined) {
+    return early;
   }
   const scopes = isMap(job) ? writeScopes(job["permissions"]) : null;
   if (scopes === null || !isMap(job)) {
@@ -213,6 +199,10 @@ function releaseTriggerProblems(file: string, on: string[] | null): string[] {
 type ParsedFileWorkflow = { refusal: string[] } | { workflow: Node };
 
 function parseFileWorkflow(file: string, text: string): ParsedFileWorkflow {
+  const raw = rawTextProblems(file, text);
+  if (raw.length > 0) {
+    return { refusal: raw };
+  }
   const parsed = parseWorkflow(text);
   const faults = parseFaultProblems(file, parsed);
   if (faults.length > 0) {
