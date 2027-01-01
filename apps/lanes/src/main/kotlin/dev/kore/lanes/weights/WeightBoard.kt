@@ -40,9 +40,13 @@ class WeightBoard(
     fun setWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome =
         try {
             transaction.run { writeWeight(key, product, weight, reason, version, caller) }
-        } catch (_: DuplicateKeyException) {
+        } catch (violation: DuplicateKeyException) {
+            if (!violation.namesConstraint("weight_entries_product_version_changed")) throw violation
             transaction.run { writeWeight(key, product, weight, reason, version, caller) }
         }
+
+    private fun DuplicateKeyException.namesConstraint(constraint: String): Boolean =
+        mostSpecificCause.message.orEmpty().contains(constraint)
 
     private fun writeWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
         val entries = store.entries()
