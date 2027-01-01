@@ -25,6 +25,30 @@ const workflow = readFileSync(WORKFLOW, "utf8");
 
 const topLevel = workflow.slice(0, workflow.indexOf("\njobs:"));
 
+type Step = { name?: string; run?: string };
+
+const workflowDocument = parse(workflow) as {
+  on?: { pull_request?: { types?: unknown } };
+  jobs?: Record<string, { if?: string; steps?: Step[] }>;
+};
+
+const judgeJob = workflowDocument.jobs?.["undercurrent-pattern"];
+
+function parsedStepRun(name: string): string {
+  return judgeJob?.steps?.find((s) => s.name === name)?.run ?? "";
+}
+
+function jobRunsFor(action: string, changes: Record<string, unknown> = {}) {
+  const source = (judgeJob?.if ?? "true")
+    .replace(/github\.event\.action/g, "action")
+    .replace(/github\.event\.changes\.(\w+)/g, "changes.$1")
+    .replace(/'([^']*)'/g, '"$1"');
+
+  const evaluate = new Function("action", "changes", `return (${source});`);
+
+  return Boolean(evaluate(action, changes));
+}
+
 function step(name: string): string {
   const marker = `      - name: ${name}\n`;
 
@@ -112,6 +136,27 @@ describe("undercurrent-pattern-check trigger and identity", () => {
     expect(workflow).not.toContain('"apps/undercurrent/**"');
   });
 
+  test("runs for an edit of the pull request title or body, so the check judges the text the merge writes", () => {
+    expect(workflowDocument.on?.pull_request?.types).toEqual([
+      "opened",
+      "synchronize",
+      "reopened",
+      "edited",
+    ]);
+
+    expect(jobRunsFor("edited", { title: { from: "old title" } })).toBe(true);
+
+    expect(jobRunsFor("edited", { body: { from: "old body" } })).toBe(true);
+  });
+
+  test("starts no run for an edit of the base branch alone", () => {
+    expect(jobRunsFor("edited", { base: {} })).toBe(false);
+  });
+
+  test("still runs for a new push to the pull request head", () => {
+    expect(jobRunsFor("synchronize")).toBe(true);
+  });
+
   test("names its job undercurrent-pattern, so that no required context takes the name check", () => {
     expect(workflow).toMatch(/^jobs:\n  undercurrent-pattern:\n/m);
 
@@ -147,6 +192,30 @@ describe("undercurrent-pattern-check trigger and identity", () => {
 
     expect(workflow).not.toMatch(
       /secrets\.|id-token|packages:|pull-requests:|contents: write/,
+    );
+  });
+});
+
+describe("undercurrent-pattern-check git steps", () => {
+  test("fetches main into refs/remotes/origin/main, and ends the step red when rev-parse fails", () => {
+    expect(parsedStepRun("Fetch the present main")).toBe(`set -euo pipefail
+git fetch origin +refs/heads/main:refs/remotes/origin/main
+main_sha="$(git rev-parse --verify refs/remotes/origin/main)" || { echo "git rev-parse cannot read refs/remotes/origin/main, so the check has no present main. Check that the fetch above reached origin main, then push again." >&2; exit 1; }
+echo "MAIN_SHA=$main_sha" >> "$GITHUB_ENV"
+`);
+  });
+
+  test("ends the merge-base step red when git merge-base fails, before it writes BASE", () => {
+    expect(parsedStepRun("Find the merge base of the pull request"))
+      .toBe(`set -euo pipefail
+base="$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" || { echo "git merge-base failed for main at $MAIN_SHA and the head $HEAD_SHA, so the check has no base. Check that both commits are in the checkout, then push again." >&2; exit 1; }
+echo "BASE=$base" >> "$GITHUB_ENV"
+`);
+  });
+
+  test("compares each app with --ignore-submodules=none, so a changed submodule entry cannot hide", () => {
+    expect(parsedStepRun(CHANGED_STEP)).toContain(
+      'git -C "$GITHUB_WORKSPACE" diff --quiet --ignore-submodules=none "$BASE" "$HEAD_SHA" -- "$app/" || status=$?',
     );
   });
 });
@@ -226,8 +295,10 @@ describe("declared published apps", () => {
 
   test("computes the merge base from MAIN_SHA and HEAD_SHA, not the old event base SHA", () => {
     expect(workflow).toContain(
-      'echo "BASE=$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"',
+      'base="$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" || {',
     );
+
+    expect(workflow).toContain('echo "BASE=$base" >> "$GITHUB_ENV"');
 
     expect(workflow).not.toContain("github.event.pull_request.base.sha");
   });
@@ -262,10 +333,8 @@ describe("declared published apps", () => {
 
 describe("undercurrent-pattern-check judge", () => {
   test("fetches the present main before checking it out as the judge", () => {
-    expect(workflow).toContain("git fetch origin main");
-
     expect(workflow).toContain(
-      'echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"',
+      "git fetch origin +refs/heads/main:refs/remotes/origin/main",
     );
   });
 
