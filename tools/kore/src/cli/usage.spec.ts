@@ -146,8 +146,8 @@ test("usage says a constraint change reaches the cluster with the released chart
   expect(paragraph).toBe(
     `"policy" edits Gatekeeper constraints in the repository and never touches a
 cluster. Where Argo CD owns the constraint, the change reaches the cluster with
-the released chart lock; see "Where Argo CD owns the constraint" in Policy
-Change Review, Promotion, Rollback, and Exemptions
+the platform chart lock of that environment; see "Where Argo CD owns the
+constraint" in Policy Change Review, Promotion, Rollback, and Exemptions
 (docs/operations/policy-changes.md). "record" stores the timestamp and
 violation count from "kubectl get <kind>.constraints.gatekeeper.sh <name>
 --output json" (a file, or - for stdin) as the environment's promotion evidence
