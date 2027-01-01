@@ -1792,6 +1792,11 @@
       "home": "factory",
       "why": "Starts the new process-kill target refusals in audit rule process-kill-target and records their audit window, which the factory owns.",
     },
+  "0490":
+    {
+      "home": "identity",
+      "why": "Decides that the Grants client of the credential provider trusts only the CA file in a setting, which the identity domain owns.",
+    },
   "0491":
     {
       "home": "images",
