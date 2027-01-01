@@ -22,8 +22,8 @@ class WeightsConfiguration {
     ): OpenClaimCounter = ClaimStoreOpenClaimCounter(storeProvider, port, flags)
 
     @Bean
-    fun weightBoard(store: WeightStore, claims: OpenClaimCounter, audit: AuditLog): WeightBoard =
-        WeightBoard(store, claims, audit)
+    fun weightBoard(store: WeightStore, claims: OpenClaimCounter, audit: AuditLog, port: GitHubPort): WeightBoard =
+        WeightBoard(store, claims, audit, port)
 
     @Bean
     fun slotStore(): SlotStore = InMemorySlotStore()
