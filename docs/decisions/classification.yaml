@@ -1857,6 +1857,11 @@
       "home": "lanes",
       "why": "A send runs on the lane of its own caller, one ended caller does not stop the others, a lane full of unread events ends only its stream, and the stream route refuses a caller over 64 open streams with 503.",
     },
+  "0503":
+    {
+      "home": "identity",
+      "why": "Decides that the Grants readiness group always includes the database health, that the liveness group never includes it, and that Grants still does not start without a database address, which the identity domain owns.",
+    },
   "0504":
     {
       "home": "identity",
