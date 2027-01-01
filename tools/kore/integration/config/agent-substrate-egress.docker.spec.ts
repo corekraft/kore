@@ -582,6 +582,9 @@ describe.runIf(process.env["KORE_CHECK_SUBSTRATE_EGRESS"] === "1")(
           expect(response).toMatch(/^HTTP\/1\.1 200 /);
           expect(response).toContain("\r\n\r\nmade-up origin");
         } catch (error) {
+          origin?.destroy();
+          gatewaySocket.destroy();
+          await new Promise((done) => setTimeout(done, 300));
           const message =
             error instanceof Error ? error.message : String(error);
           throw new Error(`${message}\n${await diagnostics()}`);
