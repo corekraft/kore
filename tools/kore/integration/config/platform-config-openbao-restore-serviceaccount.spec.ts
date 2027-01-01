@@ -19,6 +19,7 @@ const accountNamespace = "kore-backup";
 interface Manifest {
   apiVersion?: string;
   kind?: string;
+  automountServiceAccountToken?: boolean;
   metadata?: {
     name?: string;
     namespace?: string;
@@ -134,6 +135,11 @@ test("with both flags on the chart declares one restore ServiceAccount in the ba
     accounts[0]?.metadata?.labels,
     { "app.kubernetes.io/managed-by": "Helm" },
     `${accountName} must carry the Helm label that the other chart ServiceAccounts carry`,
+  );
+  assert.equal(
+    accounts[0]?.automountServiceAccountToken,
+    false,
+    `${accountName} must mount no token, because the controller asks for a short token by itself`,
   );
   const naming = documents(rendered).filter((manifest) =>
     JSON.stringify(manifest).includes(accountName),
