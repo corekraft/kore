@@ -58,8 +58,28 @@ class AgentRuntimeWorkRestClientTest {
         assertThat(result.code).isEqualTo("RESULT_PATH")
         assertThat(result.next).isEqualTo(
             "This ticket ends in this state, and a give of this ticket number returns this state again. " +
-                "To go on, close the red ticket with the close route of the sandbox, then give another ticket of the queue.",
+                "To go on, the person who holds the agent sandbox closes the red ticket, then give another ticket of the queue.",
         )
+    }
+
+    @Test
+    fun `refuses a give whose state is refused with RESULT_SECRET, and asks to end the sandbox and the session`() {
+        answerWith(200, """{"ticket":42,"state":"refused","code":"RESULT_SECRET","digest":null}""")
+
+        val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
+
+        assertThat(result.code).isEqualTo("RESULT_SECRET")
+        assertThat(result.next).isEqualTo("End the agent sandbox, then end the session in the account settings.")
+    }
+
+    @Test
+    fun `refuses a give whose state is failed with WORK_SECRET, and asks to end the sandbox and the session`() {
+        answerWith(200, """{"ticket":42,"state":"failed","code":"WORK_SECRET","digest":null}""")
+
+        val result = client.give(caller, sandbox, "req-1", 42, sha) as WorkAnswer.Refused
+
+        assertThat(result.code).isEqualTo("WORK_SECRET")
+        assertThat(result.next).isEqualTo("End the agent sandbox, then end the session in the account settings.")
     }
 
     @Test
@@ -82,7 +102,7 @@ class AgentRuntimeWorkRestClientTest {
         assertThat(result.code).isEqualTo("WORK_EMPTY")
         assertThat(result.next).isEqualTo(
             "This ticket ends in this state, and a give of this ticket number returns this state again. " +
-                "To go on, close the red ticket with the close route of the sandbox, then give another ticket of the queue.",
+                "To go on, the person who holds the agent sandbox closes the red ticket, then give another ticket of the queue.",
         )
     }
 

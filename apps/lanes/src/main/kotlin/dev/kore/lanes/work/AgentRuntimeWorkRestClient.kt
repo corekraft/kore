@@ -86,7 +86,11 @@ class AgentRuntimeWorkRestClient(
         return WorkAnswer.Refused(
             code = code ?: "work-state-$state",
             message = "agent-runtime reports the ticket as $state with code ${code ?: "absent"}.",
-            next = if (code == WORK_NOT_STARTED) GIVE_RETRY else ENDED_NEXT,
+            next = when (code) {
+                WORK_NOT_STARTED -> GIVE_RETRY
+                "RESULT_SECRET", "WORK_SECRET" -> SECRET_NEXT
+                else -> ENDED_NEXT
+            },
         )
     }
 
@@ -133,7 +137,8 @@ class AgentRuntimeWorkRestClient(
         private const val GIVE_RETRY = "Send the same give again with the same Idempotency-Key. agent-runtime counts it once."
         private const val ENDED_NEXT =
             "This ticket ends in this state, and a give of this ticket number returns this state again. " +
-                "To go on, close the red ticket with the close route of the sandbox, then give another ticket of the queue."
+                "To go on, the person who holds the agent sandbox closes the red ticket, then give another ticket of the queue."
+        private const val SECRET_NEXT = "End the agent sandbox, then end the session in the account settings."
         private const val GIVE_NEXT = "Read the message and fix the cause. Then send the same give again with the same Idempotency-Key."
         private const val RESULT_RETRY = "Take the result again."
         private const val TAKE_NEXT = "Read the message and fix the cause. Then take the result again."
