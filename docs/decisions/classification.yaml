@@ -1872,4 +1872,9 @@
       "home": "platform-releases",
       "why": "The release gate waits for the push runs of a merged release pull request that still carries autorelease: pending, not for an open one, and it reads up to 10 pages of 100 closed release pull requests, refusing only past 10 full pages.",
     },
+  "0515":
+    {
+      "home": "platform-releases",
+      "why": "The check run builds the secrets API image when its inputs change, and the release images start on each change to a path they are built from, so a failed build shows before a release merges.",
+    },
 }

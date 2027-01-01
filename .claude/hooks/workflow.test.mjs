@@ -247,6 +247,7 @@ const checkNeeds = new RegExp(
     "scan",
     "changes",
     "release-images-build",
+    "secrets-api-image-build",
     "flag-service",
     "flag-service-agent",
     "flag-service-flagger",
@@ -592,6 +593,7 @@ test("check.yml runs the fast set, the scans and the release image build only", 
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "bash .github/scripts/resolve-check-range.sh",
     "bash .github/scripts/build-release-images.sh",
+    "docker build --file apps/secrets-api/Dockerfile --tag kore-check/secrets-api:check .",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
@@ -884,7 +886,7 @@ test("each static check filter matches the paths its tasks read and not a docs p
   assert.doesNotMatch("infra/policies/opa/a.rego", tofu);
 });
 
-test("the kore unit tests run in the PR check, and check waits for them, when a PR changes tools/kore, apps/, infra/, the harness source or the mise tasks", () => {
+test("the kore unit tests run in the PR check, and check waits for them, when a PR changes tools/kore, apps/, infra/, images/, templates/, docs/, .github/, the harness source, the root files or the mise tasks", () => {
   assert.match(
     check(),
     /^ {6}kore_unit: \$\{\{ steps\.filter\.outputs\.kore_unit \}\}$/m,
@@ -895,17 +897,24 @@ test("the kore unit tests run in the PR check, and check waits for them, when a 
   );
   assert.equal(
     filterOf("kore_unit"),
-    "^(tools/kore/|apps/|infra/|tools/harness/src/|\\.mise\\.toml$|\\.github/workflows/check\\.yml$)",
+    "^(tools/kore/|apps/|infra/|tools/harness/src/|images/|templates/|docs/|\\.github/|README\\.md$|release-please-config\\.json$|\\.prettierignore$|\\.mise\\.toml$)",
   );
   const filter = new RegExp(filterOf("kore_unit"));
   for (const path of [
     "tools/kore/src/cli/commands.ts",
     "infra/catalog/components.yaml",
     "apps/reference/package.json",
+    "images/backstage/Dockerfile",
+    "templates/static-frontend/nginx.conf",
+    "docs/a.md",
+    ".github/scripts/build-release-images.sh",
+    "README.md",
+    "release-please-config.json",
+    ".prettierignore",
   ]) {
     assert.match(path, filter, path);
   }
-  assert.doesNotMatch("docs/a.md", filter);
+  assert.doesNotMatch("skills/handoff/SKILL.md", filter);
   for (const name of ["unit-kore-shard-1", "unit-kore-shard-2", "unit-kore"]) {
     const job = checkJob(name);
     assert.match(
@@ -979,7 +988,7 @@ function gitIn(cwd, ...args) {
   return result.stdout.trim();
 }
 
-function changeOutputs(file, job, paths) {
+function changeOutputs(file, job, paths, env = {}) {
   const dir = mkdtempSync(join(tmpdir(), "kore-workflow-filter-"));
   try {
     gitIn(dir, "init", "-q");
@@ -1014,9 +1023,13 @@ function changeOutputs(file, job, paths) {
           ...gitEnvironment,
           EVENT_NAME: "pull_request",
           RANGE: "true",
+          HEAD_REPO: "corekraft/kore",
+          REPOSITORY: "corekraft/kore",
+          HEAD_REF: "",
           BASE_SHA: base,
           HEAD_SHA: head,
           GITHUB_OUTPUT: output,
+          ...env,
         },
         encoding: "utf8",
       },
@@ -1050,10 +1063,12 @@ const checkOutputs = (on = []) =>
       "kore_unit",
       "base_image_node_version",
       "release_images",
+      "secrets_api_image",
     ].map((name) => [name, on.includes(name)]),
   );
 
-const checkChanges = (paths) => changeOutputs("check.yml", "changes", paths);
+const checkChanges = (paths, env = {}) =>
+  changeOutputs("check.yml", "changes", paths, env);
 const integrationChanges = (paths) =>
   changeOutputs("integration.yml", "changes", paths);
 
@@ -1154,7 +1169,158 @@ test("a pull request that mixes a document with a tools source file is not docs-
       "validate_catalogs",
       "tools_static",
       "kore_unit",
+      "release_images",
     ]),
+  );
+});
+
+test("the kore unit jobs run for each path the kore unit filter names alone", () => {
+  for (const path of [
+    "images/backstage/Dockerfile",
+    "templates/static-frontend/nginx.conf",
+    "docs/an-example.md",
+    ".github/scripts/build-release-images.sh",
+    "README.md",
+    "release-please-config.json",
+    ".prettierignore",
+  ]) {
+    assert.equal(checkChanges([path]).kore_unit, true, path);
+  }
+});
+
+test("the kore unit jobs run for a pull request that changes docs and skills, and not for skills alone", () => {
+  assert.equal(
+    checkChanges(["docs/an-example.md", "skills/handoff/SKILL.md"]).kore_unit,
+    true,
+  );
+  assert.equal(checkChanges(["skills/handoff/SKILL.md"]).kore_unit, false);
+});
+
+const releaseImageInputs = [
+  "apps/reference/package.json",
+  "templates/static-frontend/nginx.conf",
+  "templates/kotlin-bff/build.gradle.kts",
+  "images/backstage/Dockerfile",
+  "images/kore-backup/Dockerfile",
+  "images/keycloak/Dockerfile",
+  "images/canary-prober/Dockerfile",
+  "tools/kore/package.json",
+  "tools/kore/package-lock.json",
+  "tools/kore/tsconfig.json",
+  "tools/kore/src/config/backstage-dockerfile.ts",
+  "tools/kore/integration/images/canary.ts",
+  ".github/scripts/build-release-images.sh",
+];
+const fromThisRepository = {
+  HEAD_REPO: "corekraft/kore",
+  REPOSITORY: "corekraft/kore",
+};
+const fromAFork = { HEAD_REPO: "someone/kore", REPOSITORY: "corekraft/kore" };
+const releaseBranch = "release-please--branches--main";
+
+test("a same-repository pull request that changes a path the release images are built from starts the release images build, and a fork pull request does not", () => {
+  for (const path of releaseImageInputs) {
+    assert.equal(
+      checkChanges([path], fromThisRepository).release_images,
+      true,
+      path,
+    );
+    assert.equal(
+      checkChanges([path], fromAFork).release_images,
+      false,
+      `a fork: ${path}`,
+    );
+  }
+});
+
+test("a release pull request and a dispatch of check on the release branch start the release images build", () => {
+  assert.equal(
+    checkChanges([], { HEAD_REF: releaseBranch }).release_images,
+    true,
+  );
+  assert.equal(
+    checkChanges([], {
+      EVENT_NAME: "workflow_dispatch",
+      REF_NAME: releaseBranch,
+    }).release_images,
+    true,
+  );
+});
+
+test("a spec file below tools/kore/src or tools/kore/integration, and a change under apps/secrets-api, does not start the release images build", () => {
+  for (const path of [
+    "tools/kore/src/config/backstage-dockerfile.spec.ts",
+    "tools/kore/integration/images/canary.spec.ts",
+    "apps/secrets-api/src/index.ts",
+  ]) {
+    assert.equal(
+      checkChanges([path], fromThisRepository).release_images,
+      false,
+      path,
+    );
+  }
+});
+
+test("the secrets API image build starts for each path its image is built from, and for a change to check.yml", () => {
+  for (const path of [
+    "apps/secrets-api/src/index.ts",
+    "apps/secrets-api/Dockerfile",
+    "tools/kore/src/security/token.ts",
+    "tools/kore/package.json",
+    "tools/kore/package-lock.json",
+    ".github/workflows/check.yml",
+  ]) {
+    assert.equal(checkChanges([path]).secrets_api_image, true, path);
+  }
+});
+
+test("the secrets API image build does not start for a docs change, nor for another kore source file", () => {
+  for (const path of [
+    "docs/an-example.md",
+    "tools/kore/src/config/backstage-dockerfile.ts",
+  ]) {
+    assert.equal(checkChanges([path]).secrets_api_image, false, path);
+  }
+});
+
+test("the secrets API image build starts on a run with no range, as the other outputs do", () => {
+  assert.equal(checkChanges([], { RANGE: "false" }).secrets_api_image, true);
+});
+
+test("the secrets API image build job runs only when its output is true, builds the image with one docker build and a read-only token, and check waits for it", () => {
+  assert.match(
+    check(),
+    /^ {6}secrets_api_image: \$\{\{ steps\.filter\.outputs\.secrets_api_image \}\}$/m,
+  );
+  assert.equal(
+    filterOf("secrets_api_image"),
+    "^(apps/secrets-api/|tools/kore/src/security/|tools/kore/package(-lock)?\\.json$|\\.github/workflows/check\\.yml$)",
+  );
+  const job = checkJob("secrets-api-image-build");
+  assert.notEqual(job, "", "check.yml has no job secrets-api-image-build");
+  assert.match(job, /^ {4}needs: changes$/m);
+  assert.match(
+    job,
+    /^ {4}if: needs\.changes\.outputs\.secrets_api_image == 'true'$/m,
+  );
+  assert.match(job, /^ {4}runs-on: ubuntu-latest$/m);
+  assert.match(job, /^ {4}timeout-minutes: 10$/m);
+  assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
+  assert.match(job, /persist-credentials: false/);
+  assert.deepEqual(
+    [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]),
+    [
+      "docker build --file apps/secrets-api/Dockerfile --tag kore-check/secrets-api:check .",
+    ],
+  );
+  assert.doesNotMatch(job, /secrets\.|docker login|docker push|cosign|crane/);
+  assert.match(check(), checkNeeds);
+});
+
+test("the harness integration tier runs when a PR changes a script under .github/scripts", () => {
+  assert.deepEqual(
+    integrationChanges([".github/scripts/build-release-images.sh"]),
+    { harness: true, kore: false },
   );
 });
 
