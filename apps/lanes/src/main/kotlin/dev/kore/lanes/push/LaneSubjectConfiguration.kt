@@ -1,6 +1,7 @@
 package dev.kore.lanes.push
 
 import dev.kore.lanes.flags.FlagSource
+import dev.kore.lanes.line.LineFieldsReader
 import dev.kore.lanes.line.RequestSource
 import java.time.Instant
 import org.slf4j.LoggerFactory
@@ -17,6 +18,7 @@ class LaneSubjectConfiguration {
         flags: FlagSource,
         requests: RequestSource,
         port: LaneSubjectPort,
+        lineFields: LineFieldsReader,
     ): LaneSubjectPushJob {
         val log = LoggerFactory.getLogger("dev.kore.lanes.push")
         return LaneSubjectPushJob(
@@ -25,6 +27,7 @@ class LaneSubjectConfiguration {
             port = port,
             now = { Instant.now() },
             log = { line -> log.info(line) },
+            fieldsFor = lineFields::fieldsFor,
         )
     }
 

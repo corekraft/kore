@@ -45,7 +45,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a live run on kore-nonprod moves a request from received to live"],
+        "criteria": ["a live run on kore-nonprod moves a request from received to live", "Not on in any environment before [feat(lanes): a durable store holds the requests and the spend rows, so a restart keeps them](https://github.com/corekraft/kore/issues/9927) holds a durable store for the requests: a restart drops them today"],
         "soakHours": 24
       }
     },
@@ -82,6 +82,30 @@
       "rollout": {
         "kind": "flag",
         "criteria": ["a live run on kore-nonprod shows the lane subject on the cockpit"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-line-fields",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows four fields of a lane subject on the cockpit: current work, blockers, asks and pull requests"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "lanes-mcp",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod reads the weights and one queue through the two MCP tools with the token of the caller"],
         "soakHours": 24
       }
     },

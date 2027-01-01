@@ -38,7 +38,7 @@ const runsFrom = (given: Listing) =>
   readCheckRuns(listingGetter(given), REPO, "a");
 
 const checkRun = (overrides: Record<string, unknown> = {}) => ({
-  name: "integration",
+  name: "release-gate",
   conclusion: "success",
   head_sha: "a",
   app: { slug: "github-actions" },
@@ -61,7 +61,7 @@ describe("readCheckRuns", () => {
     await expect(readCheckRuns(get, REPO, "a")).resolves.toStrictEqual({
       runs: [
         {
-          job: "integration",
+          job: "release-gate",
           conclusion: "success",
           app: "github-actions",
           sha: "a",

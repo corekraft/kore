@@ -1557,6 +1557,19 @@
         "readiness": ["certificate/agent-runtime-tls", "deployment/agent-runtime"]
       },
       {
+        "name": "kore-grants-certificate",
+        "phase": "configuration",
+        "namespace": "grants",
+        "kind": "local-chart",
+        "chart": "infra/charts/grants-certificate",
+        "version": "local",
+        "featureFlag": "grants-service",
+        "ownsCRDs": [],
+        "dependencies": ["kore-local-tls"],
+        "timeout": "5m",
+        "readiness": ["certificate/grants-tls"]
+      },
+      {
         "name": "kore-platform-config",
         "phase": "configuration",
         "owner": "argocd",
