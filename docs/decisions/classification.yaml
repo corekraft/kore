@@ -1837,4 +1837,9 @@
       "home": "lanes",
       "why": "The linked issues read keeps only the linked issues of the repository it reads and marks a pull request unreadable when its list is cut or a linked issue lies in another repository or has no repository name.",
     },
+  "0501":
+    {
+      "home": "lanes",
+      "why": "Keeps the admissions and their attempts of Lanes in the database when the database exists, and forgets a released id 30 days after its release.",
+    },
 }

@@ -95,9 +95,12 @@ class AdmissionsContractTest {
     }
 
     @Test
-    fun `names the restart limit of the attempts and the issue that lifts it`() {
+    fun `says the attempts stay only with a database store and forgets a released id after 30 days`() {
         assertThat(operation("put")["description"].toString())
-            .contains("restart", "issues/8368")
+            .contains(
+                "Lanes keeps the attempts only while it uses a database and its store",
+                "A released id is forgotten after 30 days",
+            )
     }
 
     @Test

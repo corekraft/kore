@@ -8,6 +8,20 @@ import org.junit.jupiter.api.Test
 class AdmissionsConfigurationTest {
     private val store = InMemoryWeightStore().apply { append(WeightEntry("heavy", 1, "test")) }
 
+    private class FakeAdmissionStore : AdmissionStore {
+        private val rows = LinkedHashMap<String, StoredAdmission>()
+
+        override fun load(): List<StoredAdmission> = rows.values.toList()
+
+        override fun save(admission: StoredAdmission) {
+            rows[admission.sandboxId] = admission
+        }
+
+        override fun forget(sandboxId: String) {
+            rows.remove(sandboxId)
+        }
+    }
+
     private fun startedAfterRelease(flagOn: Boolean): String {
         val ledger = AdmissionsConfiguration().admissionLedger(1000, 1024, store, { flagOn }, AdmissionStore.InMemory)
         ledger.admit("running", 1, "light", 1000, 1024)
@@ -25,5 +39,19 @@ class AdmissionsConfigurationTest {
     @Test
     fun `starts the oldest waiter while the flag is off`() {
         assertThat(startedAfterRelease(flagOn = false)).isEqualTo("oldest")
+    }
+
+    @Test
+    fun `keeps the held sandboxes when the flag goes on after the start and Lanes restarts`() {
+        val admissions = FakeAdmissionStore()
+        var flagOn = false
+        val first = AdmissionsConfiguration().admissionLedger(2000, 21280, store, { flagOn }, admissions)
+        assertThat(first.admit("held", 1, "lanes", 2000, 1024)).isEqualTo(Admission.Start)
+
+        flagOn = true
+        val restarted = AdmissionsConfiguration().admissionLedger(2000, 21280, store, { flagOn }, admissions)
+
+        assertThat(restarted.get("held")).isEqualTo(Admission.Start)
+        assertThat(restarted.admit("late", 1, "lanes", 1000, 1024)).isEqualTo(Admission.Wait(FullLimit.CPU))
     }
 }

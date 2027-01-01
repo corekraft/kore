@@ -20,7 +20,7 @@ class AdmissionsConfiguration {
         nodeCpuMillis,
         nodeMemoryMiB,
         weights = { if (isOn("lanes-weights", flags)) store.currentWeights() else emptyMap() },
-        store = if (isOn("lanes-weights", flags)) admissions else AdmissionStore.InMemory,
+        store = admissions,
     )
 
     @Bean
