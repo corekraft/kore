@@ -129,12 +129,12 @@ private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses th
     "and the same source fails again. Correct the repository or send another ticket, then send the call again."
 private const val WORK_REFUSED_RELAY_NEXT = "Nothing runs. The relay could not start the work. " +
     "Read terminal main, correct the cause, then send the call again."
-private const val WORK_REFUSED_RUN_OPEN_NEXT = "Nothing runs. Another run is open in the relay. " +
-    "Read the work state of the agent sandbox, then send the call again."
-private const val WORK_REFUSED_RUN_REPLACED_NEXT = "Nothing runs. A later ticket replaced this run number in the relay. " +
-    "Drop this request."
-private const val WORK_REFUSED_RUN_TAKEN_NEXT = "Nothing runs. The relay already took this run number. " +
-    "Send a ticket with a new run number."
+private const val WORK_REFUSED_RUN_OPEN_NEXT = "Nothing runs. Another run is open in the relay of this agent sandbox. " +
+    "Wait until its work ends in terminal main, then send the same call again."
+private const val WORK_REFUSED_RUN_REPLACED_NEXT = "Nothing runs. The relay of this agent sandbox already replaced " +
+    "the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox."
+private const val WORK_REFUSED_RUN_TAKEN_NEXT = "Nothing runs. The relay of this agent sandbox no longer takes " +
+    "the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox."
 private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send the number of another open ticket " +
     "of corekraft/kore, then send the call again."
 private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
