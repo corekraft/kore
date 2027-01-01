@@ -1,5 +1,6 @@
 package dev.kore.lanes.github
 
+import dev.kore.lanes.credentials.chartVariableName
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
 import java.net.http.HttpClient
@@ -9,7 +10,7 @@ import tools.jackson.databind.JsonNode
 class GitHubAdapter(
     baseUrl: String,
     private val repository: String,
-    credential: String,
+    private val credential: String?,
     private val flagSource: FlagSource,
     client: HttpClient = defaultGitHubHttpClient(),
     private val requestTimeout: Duration = Duration.ofSeconds(10),
@@ -167,7 +168,13 @@ class GitHubAdapter(
             while (hasMore) {
                 if (page > PAGE_LIMIT) return pageLimitReached(productSlug)
                 val path = "issues?labels=product-$productSlug&state=open&per_page=100&page=$page"
-                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again.", method = "GET"))
+                val notFound =
+                    if (credential == null) {
+                        "GitHub answered 404 to GET $path. The repository $repository may be private, and no credential is set. Set the variable ${chartVariableName(GitHubPortSelector.REFERENCE)} for the credential ${GitHubPortSelector.REFERENCE}, then restart the service and read again."
+                    } else {
+                        "GitHub answered 404 to GET $path. Check the repository name and the read right of the credential, then read again."
+                    }
+                val response = rest.get(path) ?: return unavailable(GitHubRequestFailed(path, 404, reason = notFound, method = "GET"))
                 if (!response.isArray) return unavailable(GitHubRequestFailed(path, null, reason = "response not array. The answer does not match the request. Read again later.", method = "GET"))
                 if (response.isEmpty) {
                     hasMore = false

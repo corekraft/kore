@@ -1762,6 +1762,11 @@
       "home": "agent-runtime",
       "why": "The Lanes client gives a ticket and takes its result under a consent, off, and agent-runtime owns it.",
     },
+  "0481":
+    {
+      "home": "agent-runtime",
+      "why": "Sets how the egress gateway routes the grant host of one sandbox.",
+    },
   "0482":
     {
       "home": "images",
@@ -1786,5 +1791,15 @@
     {
       "home": "factory",
       "why": "Starts the new process-kill target refusals in audit rule process-kill-target and records their audit window, which the factory owns.",
+    },
+  "0491":
+    {
+      "home": "images",
+      "why": "An image scan ignore entry names its image by name or by digest, and applies only to findings of that image, which the images domain owns.",
+    },
+  "0492":
+    {
+      "home": "lanes",
+      "why": "Keeps the queue orders of Lanes, their retry keys and their versions in the database when the database exists, lifting the limit of The queue orders, their retry keys and their versions live in memory until a durable queue store holds them, and keeps the flag lanes-weights off in every environment.",
     },
 }

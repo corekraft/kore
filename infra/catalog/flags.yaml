@@ -928,6 +928,13 @@
         "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
       },
       {
+        "name": "agent-runtime-grants",
+        "kind": "feature",
+        "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
+        "notApplicable": ["vps", "managed-example", "prod"],
+        "reason": "the egress gateway is part of Agent Substrate, which those environments do not run."
+      },
+      {
         "name": "image-digest-check",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -936,6 +943,16 @@
       },
       {
         "name": "lanes-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "agent-runtime-service-client",
+        "kind": "feature",
+        "applies": ["local", "nonprod"]
+      },
+      {
+        "name": "credential-provider-service-client",
         "kind": "feature",
         "applies": ["local", "nonprod"]
       },
