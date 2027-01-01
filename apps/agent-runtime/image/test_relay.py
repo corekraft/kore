@@ -15,7 +15,9 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+import claude_input
 import relay
+import work
 import ws
 
 FAKE_HC = """#!/bin/sh
@@ -590,6 +592,55 @@ class StartTest(unittest.TestCase):
                 relay.Relay.__new__(relay.Relay).ensure("main")
         self.assertIn("Remove the file in its place, then call again", str(refused.exception))
         self.assertEqual(1, run.call_count)
+
+
+class Refusing:
+    cause = None
+
+    def start(self, number, ticket, archive):
+        raise self.cause
+
+
+class RefusedStartTest(unittest.TestCase):
+    def setUp(self):
+        self.refusing = Refusing()
+        server = relay.server(("127.0.0.1", 0), "hc", self.refusing)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.base = "http://127.0.0.1:%d" % server.server_address[1]
+
+    def put(self):
+        body = json.dumps({"ticket": "Fix the typo.\n", "source": base64.b64encode(b"zip").decode()}).encode()
+        request = urllib.request.Request(self.base + "/work/8519", data=body, method="PUT")
+        try:
+            with urllib.request.urlopen(request, timeout=10) as answer:
+                return answer.status, json.load(answer)
+        except urllib.error.HTTPError as refused:
+            with refused:
+                return refused.code, json.load(refused)
+
+    def test_answers_each_refused_start_with_its_error_and_its_code(self):
+        causes = (
+            work.Busy("The work of run number 8519 is open.", "RUN_OPEN"),
+            work.Busy("A later ticket replaced run number 8519 in the relay.", "RUN_REPLACED"),
+            work.Busy("The relay takes run number 8519 no more.", "RUN_TAKEN"),
+            claude_input.NotWaiting("Claude Code is working in terminal main.", "CLAUDE_WORKING"),
+            claude_input.NotWaiting("The screen of terminal main does not show an empty input line.", "INPUT_LINE_NOT_EMPTY"),
+            claude_input.NotWaiting("A dialog opened in terminal main.", "OPEN_DIALOG"),
+            claude_input.NotWaiting("No Claude Code waits for input in terminal main.", "NO_CLAUDE_CODE"),
+            claude_input.NotWaiting("Claude Code in terminal main did not start in the folder ~/work.", "WRONG_FOLDER"),
+            claude_input.NotWaiting("The relay cannot read the folder of Claude Code in terminal main.", "FOLDER_UNREADABLE"),
+            claude_input.NotWaiting("hc get main --json did not answer in 30 seconds.", "TERMINAL_NO_ANSWER"),
+        )
+        for cause in causes:
+            with self.subTest(code=cause.code):
+                self.refusing.cause = cause
+                self.assertEqual((409, {"error": str(cause), "code": cause.code}), self.put())
+
+    def test_puts_no_code_on_an_answer_that_is_not_a_conflict(self):
+        self.refusing.cause = work.BadSource("The source holds no file.")
+        self.assertEqual((400, {"error": "The source holds no file."}), self.put())
 
 
 class ImageTest(unittest.TestCase):
