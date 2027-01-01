@@ -32,6 +32,7 @@ export interface Component {
   ownsCRDs: string[];
   ownsCRDGroups?: string[];
   featureFlag?: string;
+  applicationNamespace?: boolean;
   owner?: Owner;
   meshEnrolled?: boolean;
   sharedGatewayRoutes?: boolean;
@@ -122,9 +123,7 @@ export interface GatewayRef {
   port: number;
 }
 
-export interface GatewayEntry extends GatewayRef {
-  issuer: string;
-}
+export type GatewayEntry = GatewayRef & { issuer: string };
 
 export interface Environment extends SealedSecrets {
   $schema?: string;

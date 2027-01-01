@@ -1867,4 +1867,9 @@
       "home": "identity",
       "why": "Replaces the Grants client CA rule: the Grants client and the token exchange of the credential provider each trust only the CA file that their own setting names, the default ServiceAccount token is refused, and a TLS failure is named and not retried, which the identity domain owns.",
     },
+  "0506":
+    {
+      "home": "policy",
+      "why": "Decides that a catalog component marks its namespace as an application namespace, and that one rule defines the platform namespaces for the admission gate and the Crossplane Secret binding.",
+    },
 }

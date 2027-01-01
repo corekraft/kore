@@ -7,6 +7,7 @@ import {
 } from "../images/index.js";
 import {
   argsFingerprint,
+  platformNamespaces,
   releaseMatchesFingerprint,
 } from "../platform/index.js";
 import { errno, fakeImage, fakeRepository, fakeRunner } from "./app-support.js";
@@ -24,7 +25,12 @@ import { releaseArgs } from "./release.js";
 vi.mock("node:fs/promises");
 vi.mock("node:path");
 vi.mock("../images/index.js");
-vi.mock("../platform/index.js");
+vi.mock("../platform/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../platform/index.js")>()),
+  argsFingerprint: vi.fn(),
+  platformNamespaces: vi.fn(),
+  releaseMatchesFingerprint: vi.fn(),
+}));
 vi.mock("./release.js");
 
 const name = "reference";
@@ -217,20 +223,18 @@ test("Crossplane's Secret role is bound in the application namespace through a R
   });
 });
 
-test("Crossplane's Secret role is never bound in kore-system, kube-system or a component's platform namespace", async () => {
-  const withComponent = {
-    ...repository,
-    catalog: { components: [{ namespace: "crossplane-system" }] },
-  } as unknown as typeof repository;
-  for (const namespace of ["kore-system", "kube-system", "crossplane-system"]) {
+test("Crossplane's Secret role is never bound in a namespace that the platform lists as a platform namespace", async () => {
+  vi.mocked(platformNamespaces).mockReturnValue(["kore-system", "keycloak"]);
+  for (const namespace of ["kore-system", "keycloak"]) {
     const { run, runner } = fakeRunner();
     await expect(
-      bindCrossplaneSecrets(withComponent, runner, namespace),
+      bindCrossplaneSecrets(repository, runner, namespace),
     ).rejects.toThrow(
       `refusing to grant Crossplane Secret access in platform namespace ${namespace}`,
     );
     expect(run).not.toHaveBeenCalled();
   }
+  expect(platformNamespaces).toHaveBeenCalledWith(repository);
 });
 
 test("a release is upgraded when its desired state differs from what Helm recorded, recording the fingerprint as its description", async () => {

@@ -40,6 +40,7 @@ jobs:
     timeout-minutes: 240
     permissions:
       contents: read
+      actions: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
       KORE_RUN_NIGHTLY: "1"
@@ -56,6 +57,7 @@ jobs:
       - name: Clean local up and the chosen live suite
         env:
           KORE_NIGHTLY_SUITES: test:live:${{ inputs.suite }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: tools/kore/scripts/nightly.sh 2>&1 | tee "$RUNNER_TEMP/live.log"
       - name: Print the suite output in the job summary

@@ -9,6 +9,7 @@ import {
 } from "../images/index.js";
 import {
   argsFingerprint,
+  platformNamespaces,
   releaseMatchesFingerprint,
 } from "../platform/index.js";
 import type { Runner } from "../runtime/index.js";
@@ -149,11 +150,7 @@ export async function bindCrossplaneSecrets(
   runner: Runner,
   namespace: string,
 ): Promise<void> {
-  const platform = new Set([
-    "kore-system",
-    "kube-system",
-    ...repository.catalog.components.map((component) => component.namespace),
-  ]);
+  const platform = new Set(platformNamespaces(repository));
   if (platform.has(namespace)) {
     throw new Error(
       `refusing to grant Crossplane Secret access in platform namespace ${namespace}; only application namespaces are bound`,
