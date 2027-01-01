@@ -24,7 +24,6 @@ class StoredTicketWork(
     private val volume: Path,
     private val sources: TicketSources,
     private val relay: WorkRelay,
-    private val refusedCodesOn: () -> Boolean = { false },
     private val warnOwner: (sandbox: String, text: String) -> Unit,
 ) : TicketWork {
     private val json = JsonMapper.builder().build()
@@ -67,28 +66,29 @@ class StoredTicketWork(
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        refusedCodes: Boolean,
         admit: (TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {
         val dir = dirOf(sandbox)
-        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, FIRST_RUN, files, admit, beforeStart)
+        val record = readWork(dir) ?: return startWork(sandbox, dir, ticket, null, FIRST_RUN, files, refusedCodes, admit, beforeStart)
         if (record.code == SECRET && record.ticket != ticket) throw SecretInResult()
         if (record.closed.any { it.ticket == ticket }) throw WorkTicketTaken()
         if (record.ticket != ticket) {
             if (ticket in record.takenTickets) throw WorkTicketTaken()
             if (!furtherTickets || !record.released) throw WorkBusy(furtherTicket = furtherTickets)
-            return startWork(sandbox, dir, ticket, record, record.run + 1, files, admit, beforeStart)
+            return startWork(sandbox, dir, ticket, record, record.run + 1, files, refusedCodes, admit, beforeStart)
         }
         if (record.settled) return record.status()
         if (record.code == NOT_STARTED) {
             val notStarted = relay.read(sandbox, record.run)
             if (notStarted == null || notStarted == RelayState.NotStarted) {
-                return startWork(sandbox, dir, ticket, record, record.run, files, admit, beforeStart)
+                return startWork(sandbox, dir, ticket, record, record.run, files, refusedCodes, admit, beforeStart)
             }
             return settle(sandbox, dir, record, notStarted, files).status()
         }
         val state = relay.read(sandbox, record.run)
-        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, record.run, files, admit, beforeStart)
+        if (state == null && !record.confirmed) return startWork(sandbox, dir, ticket, record, record.run, files, refusedCodes, admit, beforeStart)
         return settle(sandbox, dir, record, state, files).status()
     }
 
@@ -140,6 +140,7 @@ class StoredTicketWork(
         previous: Record?,
         run: Int,
         files: Boolean,
+        refusedCodes: Boolean,
         admit: (TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {
@@ -163,9 +164,9 @@ class StoredTicketWork(
             try {
                 relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive, run)
             } catch (refused: RelayRefused) {
-                refuse(dir, previous, pathsBefore, resultBefore, refusalOf(refused))
+                refuse(dir, previous, pathsBefore, resultBefore, refusalOf(refused, refusedCodes))
             } catch (errored: RelayErrored) {
-                relay.read(sandbox, run) ?: refuse(dir, previous, pathsBefore, resultBefore, relayNotStarted())
+                relay.read(sandbox, run) ?: refuse(dir, previous, pathsBefore, resultBefore, relayNotStarted(refusedCodes))
             }
         return settle(sandbox, dir, record, state, files).status()
     }
@@ -185,26 +186,29 @@ class StoredTicketWork(
         }
     }
 
-    private fun refusalOf(refused: RelayRefused): WorkRefused {
+    private fun refusalOf(
+        refused: RelayRefused,
+        refusedCodes: Boolean,
+    ): WorkRefused {
         val reason =
             when (refused.status) {
                 BUSY -> WorkRefusal.CLAUDE_NOT_WAITING
                 BAD_SOURCE, TOO_LARGE_SOURCE -> WorkRefusal.SOURCE_REFUSED
                 else -> WorkRefusal.RELAY_NOT_STARTED
             }
-        if (!refusedCodesOn()) return WorkRefused(reason)
+        if (!refusedCodes) return WorkRefused(reason)
         return when (reason) {
             WorkRefusal.CLAUDE_NOT_WAITING -> {
                 val code = refused.causeCode?.takeIf { it in KNOWN_RELAY_CAUSES } ?: CAUSE_UNKNOWN
                 WorkRefused(reason, retry = code in RETRY_CAUSES, causeCode = code)
             }
             WorkRefusal.SOURCE_REFUSED -> WorkRefused(reason, causeCode = CAUSE_SOURCE_REFUSED)
-            WorkRefusal.RELAY_NOT_STARTED -> relayNotStarted()
+            WorkRefusal.RELAY_NOT_STARTED -> relayNotStarted(refusedCodes)
         }
     }
 
-    private fun relayNotStarted(): WorkRefused =
-        if (refusedCodesOn()) {
+    private fun relayNotStarted(refusedCodes: Boolean): WorkRefused =
+        if (refusedCodes) {
             WorkRefused(WorkRefusal.RELAY_NOT_STARTED, causeCode = CAUSE_RELAY_NOT_STARTED)
         } else {
             WorkRefused(WorkRefusal.RELAY_NOT_STARTED)

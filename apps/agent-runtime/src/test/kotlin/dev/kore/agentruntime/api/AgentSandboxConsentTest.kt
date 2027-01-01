@@ -84,6 +84,7 @@ private class Gives(private val labels: List<String> = listOf(QUEUE)) : TicketWo
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        refusedCodes: Boolean,
         admit: (TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus {

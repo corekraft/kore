@@ -17,6 +17,7 @@ import dev.kore.agentruntime.flags.TICKET_WORK_LANES
 import dev.kore.agentruntime.flags.TICKET_WORK_PATHS
 import dev.kore.agentruntime.flags.START_WITH_WORK
 import dev.kore.agentruntime.flags.TICKET_WORK_REPEAT
+import dev.kore.agentruntime.flags.WORK_REFUSED_CODES
 import dev.kore.agentruntime.sandbox.SandboxFiles
 import dev.kore.agentruntime.sandbox.StartFileRefused
 import dev.kore.agentruntime.work.SandboxRefusesWork
@@ -336,7 +337,7 @@ class AgentSandboxController(
         val source = tickets ?: throw WorkOff()
         service.countAsWork(id)
         val status = withWorkLock(id) {
-            val called = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg))
+            val called = source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), ticketRefusedCodesOn(sandbox.suborg))
             reports?.workChanged(sandbox.suborg, id, sandbox.product, sandbox.lane, sandbox.idea, called)
             called
         }
@@ -413,7 +414,7 @@ class AgentSandboxController(
         val source = tickets ?: throw WorkOff()
         val status = withWorkLock(id) {
             val given = named.consent.give(key, named.client.id, ticket, sum) { hook, admit ->
-                source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), admit) {
+                source.call(id, ticket, ticketPathsOn(sandbox.suborg), ticketRepeatOn(sandbox.suborg), ticketRefusedCodesOn(sandbox.suborg), admit) {
                     service.countAsWork(id)
                     hook()
                 }
@@ -514,6 +515,9 @@ class AgentSandboxController(
 
     private fun ticketRepeatOn(suborg: String): Boolean =
         runCatching { flags.isOn(TICKET_WORK_REPEAT, suborg) }.getOrDefault(false)
+
+    private fun ticketRefusedCodesOn(suborg: String): Boolean =
+        runCatching { flags.isOn(WORK_REFUSED_CODES, suborg) }.getOrDefault(false)
 
     private fun sumOf(body: Map<String, Any?>?): String {
         val sum = body?.get("sha256")

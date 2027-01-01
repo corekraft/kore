@@ -34,6 +34,7 @@ private class StandWithResult(
         ticket: Int,
         files: Boolean,
         furtherTickets: Boolean,
+        refusedCodes: Boolean,
         admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
         beforeStart: () -> Unit,
     ): WorkStatus =
@@ -171,6 +172,7 @@ class AgentSandboxWorkResultTest {
                 ticket: Int,
                 files: Boolean,
                 furtherTickets: Boolean,
+                refusedCodes: Boolean,
                 admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
                 beforeStart: () -> Unit,
             ): WorkStatus = WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")
@@ -199,6 +201,7 @@ class AgentSandboxWorkResultTest {
                 ticket: Int,
                 files: Boolean,
                 furtherTickets: Boolean,
+                refusedCodes: Boolean,
                 admit: (dev.kore.agentruntime.work.TicketSource) -> Unit,
                 beforeStart: () -> Unit,
             ): WorkStatus = WorkStatus(ticket, WorkState.CHECKED, null, "made-up-digest")

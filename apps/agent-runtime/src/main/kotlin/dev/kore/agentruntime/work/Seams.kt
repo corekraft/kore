@@ -105,6 +105,7 @@ interface TicketWork {
         ticket: Int,
         files: Boolean = false,
         furtherTickets: Boolean = false,
+        refusedCodes: Boolean = false,
         admit: (TicketSource) -> Unit = {},
         beforeStart: () -> Unit = {},
     ): WorkStatus
