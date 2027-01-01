@@ -1,5 +1,11 @@
 package dev.kore.lanes.view
 
+import dev.kore.lanes.requests.Request
+import dev.kore.lanes.requests.RequestStore
+import dev.kore.lanes.timeline.TimelineLine
+import dev.kore.lanes.timeline.TimelineResult
+import dev.kore.lanes.timeline.TimelineStore
+import java.time.Instant
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -22,6 +28,12 @@ class LanesPagesFlagOffTest {
 
     @Autowired
     private lateinit var counting: CountingRequestSource
+
+    @Autowired
+    private lateinit var requestStore: RequestStore
+
+    @Autowired
+    private lateinit var timelineStore: TimelineStore
 
     @Autowired
     @Qualifier("springSecurityFilterChain")
@@ -62,5 +74,38 @@ class LanesPagesFlagOffTest {
 
         assertThat(index.status).isEqualTo(404)
         assertThat(product.status).isEqualTo(404)
+    }
+
+    @Test
+    fun `answers 404 on a product page while lanes-view is off even when the product has requests and lines`() {
+        val key = "flagoff-product-1"
+        requestStore.append(
+            Request(
+                key = key,
+                title = "A hidden request",
+                product = "flagoff-product",
+                sourceLink = "https://example.test/hidden/1",
+                state = "received",
+            ),
+        )
+        val line =
+            TimelineLine(
+                lineId = "event-1:move-grilling",
+                at = Instant.parse("2026-12-23T08:00:00Z"),
+                rule = "grill-on-entry",
+                event = "slot-free",
+                before = "received",
+                after = "grilling",
+                result = TimelineResult.FIRED,
+                text = "the request moved",
+            )
+        timelineStore.add(key, line, line)
+
+        val response = mvc.perform(get("/lanes/flagoff-product").session(signedInSession())).andReturn().response
+
+        assertThat(response.status).isEqualTo(404)
+        assertThat(response.contentAsString)
+            .doesNotContain("A hidden request")
+            .doesNotContain("grill-on-entry")
     }
 }
