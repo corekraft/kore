@@ -165,6 +165,20 @@ const CASES: readonly string[][] = [
   ["README.md", "apps/notes.md"],
 ];
 
+describe("the check workflow runs the knowledge base check on every pull request", () => {
+  const knowledgeBase = job("knowledge-base");
+
+  it("has no if condition and no path filter", () => {
+    expect(knowledgeBase).not.toMatch(/^\s+if:/m);
+    expect(knowledgeBase).not.toMatch(/^\s+needs:/m);
+    expect(knowledgeBase).not.toMatch(/^\s+paths:/m);
+  });
+
+  it("runs the quick check command with --strict", () => {
+    expect(knowledgeBase).toContain("mise run kb-check -- --strict");
+  });
+});
+
 describe("static refusals match the check.yml static steps and their path sets", () => {
   const changes = job("changes");
   const patterns = flagPatternsOf(changes);

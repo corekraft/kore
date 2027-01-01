@@ -302,6 +302,8 @@ export async function runQuickChecks(
   await readmeRefusal(context, at, files);
   await branchRefusal(context, at);
   await staticRefusals(context, at, files);
-  await knowledgeBaseRefusal(context, at, files);
+  if (files.length > 0) {
+    await knowledgeBaseRefusal(context, at);
+  }
   await testRefusal(context, at, formatFiles);
 }

@@ -195,31 +195,17 @@ describe("static refusals name a failed command and its repair", () => {
   });
 });
 
-describe("knowledge base refusal runs kb-check only for its paths", () => {
+describe("knowledge base refusal runs kb-check", () => {
   const KB_CHECK = [
     "mise",
     ["run", "kb-check", "--", "--strict"],
     { cwd: "/checkout" },
   ];
 
-  it.each([
-    "docs/guide.md",
-    "skills/example/SKILL.md",
-    ".claude/rules/example.md",
-  ])("runs the knowledge base check when %s changes", async (file) => {
+  it("runs the knowledge base check", async () => {
     const { context, run } = contextWith();
-    await knowledgeBaseRefusal(context, AT, [file]);
+    await knowledgeBaseRefusal(context, AT);
     expect(run.mock.calls).toEqual([KB_CHECK]);
-  });
-
-  it("runs no knowledge base check when no changed path is under docs, skills or .claude", async () => {
-    const { context, run } = contextWith();
-    await knowledgeBaseRefusal(context, AT, [
-      "README.md",
-      "tools/kore/src/cli/example.ts",
-      "infra/catalog/flags.yaml",
-    ]);
-    expect(run).not.toHaveBeenCalled();
   });
 
   const RATE_LIMITED = [
@@ -235,9 +221,7 @@ describe("knowledge base refusal runs kb-check only for its paths", () => {
         stderr: "",
       },
     });
-    await expect(
-      knowledgeBaseRefusal(context, AT, ["docs/guide.md"]),
-    ).resolves.toBeUndefined();
+    await expect(knowledgeBaseRefusal(context, AT)).resolves.toBeUndefined();
     expect(stderr).toHaveBeenCalledWith(
       "kb-check could not read the issue state, because GitHub limits the requests. All other parts passed. CI repeats this check.\n",
     );
@@ -251,9 +235,7 @@ describe("knowledge base refusal runs kb-check only for its paths", () => {
         stderr: "",
       },
     });
-    const refusal = await knowledgeBaseRefusal(context, AT, [
-      "docs/guide.md",
-    ]).then(
+    const refusal = await knowledgeBaseRefusal(context, AT).then(
       () => "",
       (error: unknown) => (error as Error).message,
     );

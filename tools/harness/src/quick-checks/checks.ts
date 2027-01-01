@@ -18,7 +18,6 @@ const HOOKS_STATIC_PATH =
 const POLICY_STATIC_PATH =
   /^(infra\/policies\/|infra\/charts\/image-policy\/|infra\/charts\/service-observability\/|infra\/observability\/config\/|\.mise\.toml$|\.github\/workflows\/check\.yml$)/;
 const TOFU_STATIC_PATH = /^(infra\/tofu\/|\.github\/workflows\/check\.yml$)/;
-const KNOWLEDGE_BASE_PATH = /^(docs\/|skills\/|\.claude\/)/;
 const DOCS_ONLY_EXCLUDED =
   /^(\.claude|\.github|skills|tools|apps|infra|\.codex)\//;
 const KB_FINDING = /^kb-check: ([0-9]+) findings?$/gm;
@@ -200,11 +199,7 @@ export async function staticRefusals(
 export async function knowledgeBaseRefusal(
   context: ChecksContext,
   at: Checkout,
-  files: readonly string[],
 ): Promise<void> {
-  if (!files.some((name) => KNOWLEDGE_BASE_PATH.test(name))) {
-    return;
-  }
   const step = {
     command: "mise",
     args: ["run", "kb-check", "--", "--strict"],

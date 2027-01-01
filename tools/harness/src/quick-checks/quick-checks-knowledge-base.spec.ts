@@ -14,7 +14,7 @@ const KB_CHECK = [
   { cwd: "/repo" },
 ];
 
-describe("quick checks run the knowledge base check only for its paths", () => {
+describe("quick checks run the knowledge base check on every change", () => {
   it("runs the knowledge base check when docs changes", async () => {
     const { context, run } = contextWith(["docs/guide.md"], {});
     await runQuickChecks(context, VALID_BODY);
@@ -33,11 +33,20 @@ describe("quick checks run the knowledge base check only for its paths", () => {
     expect(run.mock.calls).toContainEqual(KB_CHECK);
   });
 
-  it("runs no knowledge base check when no changed path is under docs, skills or .claude", async () => {
-    const { context, run } = contextWith(
-      ["tools/kore/src/cli/example.ts", "infra/catalog/flags.yaml"],
-      {},
-    );
+  it("runs the knowledge base check when only tools changes", async () => {
+    const { context, run } = contextWith(["tools/kore/src/cli/example.ts"], {});
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls).toContainEqual(KB_CHECK);
+  });
+
+  it("runs the knowledge base check when only infra changes", async () => {
+    const { context, run } = contextWith(["infra/catalog/flags.yaml"], {});
+    await runQuickChecks(context, VALID_BODY);
+    expect(run.mock.calls).toContainEqual(KB_CHECK);
+  });
+
+  it("runs no knowledge base check when the changed file list is empty", async () => {
+    const { context, run } = contextWith([], {});
     await runQuickChecks(context, VALID_BODY);
     expect(run.mock.calls).not.toContainEqual(KB_CHECK);
   });
