@@ -190,16 +190,14 @@ describe("quick checks name the checkout and the --head rerun in each repair of 
 });
 
 describe("quick checks run the related tests of the changed specs", () => {
-  it("runs the related tests of the changed spec files, and no other file", async () => {
+  it("runs the related tests of the changed spec and source files, and no other file", async () => {
     const spec = "tools/harness/src/cli/example.spec.ts";
-    const { context, run } = contextWith(
-      [spec, "tools/harness/src/cli/example.ts"],
-      {},
-    );
+    const source = "tools/harness/src/cli/example.ts";
+    const { context, run } = contextWith([spec, source], {});
     await runQuickChecks(context, VALID_BODY);
     expect(run.mock.calls).toContainEqual([
       "mise",
-      ["run", "test-related", spec],
+      ["run", "test-related", spec, source],
       { cwd: "/repo" },
     ]);
   });
@@ -255,16 +253,16 @@ describe("quick checks run the related tests of the changed specs", () => {
   });
 });
 
-describe("quick checks skip the tests of a change with no changed unit spec", () => {
-  it("runs no test when the change names no spec file", async () => {
-    const { context, run } = contextWith(
-      ["tools/harness/src/cli/example.ts"],
-      {},
-    );
+describe("quick checks skip the tests of a change with no changed related source file", () => {
+  it("runs no test when the change names no related source file", async () => {
+    const { context, run } = contextWith(["infra/catalog/flags.yaml"], {});
     await runQuickChecks(context, VALID_BODY);
-    expect(run.mock.calls.filter(([command]) => command === "mise")).toEqual(
-      [],
-    );
+    expect(
+      run.mock.calls.some(
+        ([command, args]) =>
+          command === "mise" && args[0] === "run" && args[1] === "test-related",
+      ),
+    ).toBe(false);
   });
 
   it("runs no test for a changed integration spec, which the unit run does not cover, in either package", async () => {
@@ -272,17 +270,23 @@ describe("quick checks skip the tests of a change with no changed unit spec", ()
     const kore = "tools/kore/integration/example.spec.ts";
     const { context, run } = contextWith([harness, kore], {});
     await runQuickChecks(context, VALID_BODY);
-    expect(run.mock.calls.filter(([command]) => command === "mise")).toEqual(
-      [],
-    );
+    expect(
+      run.mock.calls.some(
+        ([command, args]) =>
+          command === "mise" && args[0] === "run" && args[1] === "test-related",
+      ),
+    ).toBe(false);
   });
 
   it("runs no test for a changed live spec, which needs a cluster", async () => {
     const live = "tools/kore/integration/example.live.spec.ts";
     const { context, run } = contextWith([live], {});
     await runQuickChecks(context, VALID_BODY);
-    expect(run.mock.calls.filter(([command]) => command === "mise")).toEqual(
-      [],
-    );
+    expect(
+      run.mock.calls.some(
+        ([command, args]) =>
+          command === "mise" && args[0] === "run" && args[1] === "test-related",
+      ),
+    ).toBe(false);
   });
 });

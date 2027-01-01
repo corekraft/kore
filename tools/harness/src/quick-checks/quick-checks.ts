@@ -4,14 +4,20 @@ import {
   JudgeError,
   patternNoneOn,
 } from "../judge/index.js";
-import { bundleMainRoot, type CommandContext } from "../runtime/index.js";
+import { bundleMainRoot } from "../runtime/index.js";
+import {
+  inCheckout,
+  knowledgeBaseRefusal,
+  MISE_SPAWN_FAILURE,
+  OUTPUT_TAIL,
+  quoted,
+  rerunOf,
+  staticRefusals,
+  type Checkout,
+  type ChecksContext,
+} from "./checks.js";
 
-export type ChecksContext = Pick<CommandContext, "deps" | "options">;
-
-interface Checkout {
-  root: string;
-  head: string | undefined;
-}
+export type { ChecksContext };
 
 interface Holding {
   holder?: string;
@@ -24,33 +30,16 @@ const HOOK_FORMATTED =
 const COMMANDS_FILE = "tools/kore/src/cli/commands.ts";
 const README_COMMANDS_SPEC = "tools/kore/src/cli/readme-commands.spec.ts";
 const MISSING_COMMAND = "is missing from the README Commands section";
-const UNIT_SPEC = /^tools\/(harness\/(src|tests)|kore\/src)\/.*\.spec\.ts$/;
+const RELATED_FILE = /^tools\/(harness\/(src|tests)|kore\/src)\//;
 const LIVE_SPEC = /\.live\.spec\.ts$/;
-const OUTPUT_TAIL = 1500;
+const INTEGRATION_SPEC =
+  /(^|\/)integration\/|\.integration\.spec\.ts$|\.docker\.spec\.ts$/;
 const WORKTREE_PREFIX = "worktree ";
 const PRUNABLE_PREFIX = "prunable";
-const MISE_SPAWN_FAILURE = "spawn mise";
 
 function baseOf({ options }: ChecksContext): string {
   const base = options["base"];
   return typeof base === "string" ? base : "main";
-}
-
-function quoted(text: string): string {
-  return `\`${text}\``;
-}
-
-function rerunOf(head: string | undefined): string {
-  return quoted(
-    head === undefined ? "harness pr open" : `harness pr open --head ${head}`,
-  );
-}
-
-function inCheckout(at: Checkout, sentence: string): string {
-  if (at.head === undefined) {
-    return sentence.charAt(0).toUpperCase() + sentence.slice(1);
-  }
-  return `In ${at.root}, the checkout of ${at.head}, ${sentence}`;
 }
 
 function worktreesHolding(porcelain: string, branch: string): Holding {
@@ -120,12 +109,13 @@ async function fetchBase(context: ChecksContext, at: Checkout): Promise<void> {
 async function changedFiles(
   context: ChecksContext,
   at: Checkout,
+  diffFlags: readonly string[],
 ): Promise<string[]> {
   const { deps } = context;
   const base = baseOf(context);
   const done = await deps.runner.run(
     "git",
-    ["diff", "--name-only", "--diff-filter=d", `origin/${base}...HEAD`],
+    ["diff", ...diffFlags, `origin/${base}...HEAD`],
     { cwd: at.root },
   );
   if (done.code !== 0) {
@@ -138,6 +128,9 @@ async function changedFiles(
     .map((line) => line.trim())
     .filter((line) => line !== "");
 }
+
+const FORMAT_DIFF = ["--name-only", "--diff-filter=d"] as const;
+const CI_DIFF = ["--no-renames", "--name-only"] as const;
 
 async function declarationRefusal(
   context: ChecksContext,
@@ -256,17 +249,20 @@ async function testRefusal(
   at: Checkout,
   files: readonly string[],
 ): Promise<void> {
-  const specs = files.filter(
-    (name) => UNIT_SPEC.test(name) && !LIVE_SPEC.test(name),
+  const related = files.filter(
+    (name) =>
+      RELATED_FILE.test(name) &&
+      !LIVE_SPEC.test(name) &&
+      !INTEGRATION_SPEC.test(name),
   );
-  if (specs.length === 0) {
+  if (related.length === 0) {
     return;
   }
   const { deps } = context;
-  const command = `mise run test-related ${specs.join(" ")}`;
+  const command = `mise run test-related ${related.join(" ")}`;
   const done = await deps.runner.run(
     "mise",
-    ["run", "test-related", ...specs],
+    ["run", "test-related", ...related],
     {
       cwd: at.root,
     },
@@ -300,9 +296,14 @@ export async function runQuickChecks(
   if (body !== undefined) {
     await declarationRefusal(context, at, body);
   }
-  const files = await changedFiles(context, at);
-  await formatRefusals(context, at, files);
+  const formatFiles = await changedFiles(context, at, FORMAT_DIFF);
+  await formatRefusals(context, at, formatFiles);
+  const files = await changedFiles(context, at, CI_DIFF);
   await readmeRefusal(context, at, files);
   await branchRefusal(context, at);
-  await testRefusal(context, at, files);
+  await staticRefusals(context, at, files);
+  if (files.length > 0) {
+    await knowledgeBaseRefusal(context, at);
+  }
+  await testRefusal(context, at, formatFiles);
 }

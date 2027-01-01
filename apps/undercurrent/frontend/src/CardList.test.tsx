@@ -95,6 +95,14 @@ test('the list shows one product card for each product, and no service card, whi
   expect(container.querySelectorAll('[data-service]')).toHaveLength(0);
 });
 
+test('the list shows no lane line while the product cards are off, and one for each product while they are on', () => {
+  const off = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} />).container;
+  expect(off.querySelector('p.lane-line')).toBeNull();
+  cleanup();
+  const on = render(<CardList snapshot={PRODUCTS} source="file" now={NOW} productCards />).container;
+  expect(on.querySelectorAll('p.lane-line')).toHaveLength(2);
+});
+
 test('the list shows the service cards while the product cards are on and the products list is empty', () => {
   const { container } = render(<CardList snapshot={{ ...PRODUCTS, products: [] }} source="file" now={NOW} productCards />);
   expect(container.querySelectorAll('[data-service]')).toHaveLength(4);
