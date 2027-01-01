@@ -2,6 +2,7 @@ package dev.kore.lanes.requests
 
 import dev.kore.lanes.probe.FakeAuthorizerSeam
 import dev.kore.lanes.security.FakeAuthorizer
+import dev.kore.lanes.timeline.TimelineStore
 import java.net.URI
 import java.net.http.HttpClient
 import java.net.http.HttpRequest
@@ -27,6 +28,9 @@ class RequestsRouteFlagOffTest {
 
     @Autowired
     private lateinit var store: RequestStore
+
+    @Autowired
+    private lateinit var timelineStore: TimelineStore
 
     @Test
     fun `answers 404 to a create call and to a read call with the right scopes, and writes no row, while the flag is off`() {
@@ -68,6 +72,23 @@ class RequestsRouteFlagOffTest {
         assertThat(specced.statusCode()).isEqualTo(404)
         assertThat(close.statusCode()).isEqualTo(404)
         assertThat(store.all().map { it.state }).containsExactly("received")
+    }
+
+    @Test
+    fun `answers 404 to a timeline read and writes no line, while the flag is off`() {
+        val token = listOf("requests", "timeline-off").joinToString("-")
+        authorizer.grant(token, "caller", setOf("read"))
+        store.append(Request("off-timeline-1", "An idea", "off-timeline", "https://example.test/off/timeline/1", state = "received"))
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/requests/off-timeline-1/timeline"))
+            .header("Authorization", "Bearer $token")
+            .GET()
+            .build()
+
+        val response = HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+
+        assertThat(response.statusCode()).isEqualTo(404)
+        assertThat(timelineStore.lines("off-timeline-1")).isEmpty()
+        assertThat(store.all().map { it.key }).containsExactly("off-timeline-1")
     }
 
     private fun post(client: HttpClient, path: String, token: String, body: String?): HttpResponse<String> {
