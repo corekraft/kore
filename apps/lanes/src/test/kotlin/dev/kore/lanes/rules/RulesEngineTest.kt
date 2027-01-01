@@ -72,7 +72,7 @@ class RulesEngineTest {
                     before = "grilling",
                     after = "grilling",
                     result = TimelineResult.REFUSED,
-                    text = "action-not-registered",
+                    text = "action-not-registered: register the action in ActionList or remove it from the rule",
                 ),
             )
     }

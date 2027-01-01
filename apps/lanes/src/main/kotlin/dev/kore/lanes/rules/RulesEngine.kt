@@ -71,6 +71,6 @@ class RulesEngine(
 
     companion object {
         const val RULES_FLAG = "lanes-rules"
-        const val ACTION_NOT_REGISTERED = "action-not-registered"
+        const val ACTION_NOT_REGISTERED = "action-not-registered: register the action in ActionList or remove it from the rule"
     }
 }

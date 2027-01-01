@@ -23,7 +23,7 @@ event port, finds the rules of the event kind and tests the guard of each rule.
 
 - Each firing writes one line on the timeline of the request through `addLine`.
 - While the flag `lanes-rules` is off, a matching rule writes a `dry-run` line and changes no state.
-- While the flag `lanes-rules` is on, a rule that names an action not in the action list writes a `refused` line with `action-not-registered`.
+- While the flag `lanes-rules` is on, a rule that names an action not in the action list writes a `refused` line with `action-not-registered: register the action in ActionList or remove it from the rule`.
 - An event id and rule name that already have a line write nothing.
 - The engine ships in this step with no bean, no event port subscription and no state source, behind the flag `lanes-rules`, which is off.
 
