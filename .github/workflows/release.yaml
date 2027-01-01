@@ -176,9 +176,10 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: printf '%s' "$REGISTRY_TOKEN" | docker login ghcr.io --username "$ACTOR" --password-stdin
       - name: Build and push the reference image
+        timeout-minutes: 15
         run: |
           docker build --tag "$IMAGE:$TAG" apps/reference
-          bash .github/scripts/scan-release-image.sh reference "$IMAGE:$TAG" || true
+          timeout --kill-after=5s 9m bash .github/scripts/scan-release-image.sh reference "$IMAGE:$TAG" || true
           docker push "$IMAGE:$TAG"
           DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$IMAGE:$TAG")"
           echo "DIGEST=${DIGEST##*@}" >> "$GITHUB_ENV"
@@ -202,11 +203,12 @@ jobs:
           path: images.lock.json
           if-no-files-found: error
       - name: Build, push, sign and verify the static frontend template image
+        timeout-minutes: 15
         env:
           TEMPLATE_IMAGE: ghcr.io/corekraft/kore/templates/static-frontend
         run: |
           docker build --tag "$TEMPLATE_IMAGE:$TAG" templates/static-frontend
-          bash .github/scripts/scan-release-image.sh static-frontend "$TEMPLATE_IMAGE:$TAG" || true
+          timeout --kill-after=5s 9m bash .github/scripts/scan-release-image.sh static-frontend "$TEMPLATE_IMAGE:$TAG" || true
           docker push "$TEMPLATE_IMAGE:$TAG"
           TEMPLATE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$TEMPLATE_IMAGE:$TAG")"
           TEMPLATE_DIGEST="${TEMPLATE_DIGEST##*@}"
@@ -280,11 +282,12 @@ jobs:
           path: template-images.lock.json
           if-no-files-found: error
       - name: Build, push, sign and verify the Backstage image
+        timeout-minutes: 15
         env:
           BACKSTAGE_IMAGE: ghcr.io/corekraft/kore/backstage
         run: |
           docker build --tag "$BACKSTAGE_IMAGE:$TAG" images/backstage
-          bash .github/scripts/scan-release-image.sh backstage "$BACKSTAGE_IMAGE:$TAG" || true
+          timeout --kill-after=5s 9m bash .github/scripts/scan-release-image.sh backstage "$BACKSTAGE_IMAGE:$TAG" || true
           docker push "$BACKSTAGE_IMAGE:$TAG"
           BACKSTAGE_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$BACKSTAGE_IMAGE:$TAG")"
           BACKSTAGE_DIGEST="${BACKSTAGE_DIGEST##*@}"
@@ -318,11 +321,12 @@ jobs:
           path: backstage-image.lock.json
           if-no-files-found: error
       - name: Build, push, sign and verify the kore-backup image
+        timeout-minutes: 15
         env:
           KORE_BACKUP_IMAGE: ghcr.io/corekraft/kore/kore-backup
         run: |
           docker build --file images/kore-backup/Dockerfile --tag "$KORE_BACKUP_IMAGE:$TAG" tools/kore
-          bash .github/scripts/scan-release-image.sh kore-backup "$KORE_BACKUP_IMAGE:$TAG" || true
+          timeout --kill-after=5s 9m bash .github/scripts/scan-release-image.sh kore-backup "$KORE_BACKUP_IMAGE:$TAG" || true
           docker push "$KORE_BACKUP_IMAGE:$TAG"
           KORE_BACKUP_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$KORE_BACKUP_IMAGE:$TAG")"
           KORE_BACKUP_DIGEST="${KORE_BACKUP_DIGEST##*@}"
@@ -416,11 +420,12 @@ jobs:
           path: keycloak-image.lock.json
           if-no-files-found: error
       - name: Build, push, sign and verify the canary-prober image
+        timeout-minutes: 15
         env:
           CANARY_PROBER_IMAGE: ghcr.io/corekraft/kore/canary-prober
         run: |
           docker build --file images/canary-prober/Dockerfile --tag "$CANARY_PROBER_IMAGE:$TAG" tools/kore
-          bash .github/scripts/scan-release-image.sh canary-prober "$CANARY_PROBER_IMAGE:$TAG" || true
+          timeout --kill-after=5s 9m bash .github/scripts/scan-release-image.sh canary-prober "$CANARY_PROBER_IMAGE:$TAG" || true
           docker push "$CANARY_PROBER_IMAGE:$TAG"
           CANARY_PROBER_DIGEST="$(docker inspect --format '{{ index .RepoDigests 0 }}' "$CANARY_PROBER_IMAGE:$TAG")"
           CANARY_PROBER_DIGEST="${CANARY_PROBER_DIGEST##*@}"

@@ -3,6 +3,7 @@ import {
   crdNameFormatErrors,
   providerCrdGroupErrors,
 } from "./crd-ownership.js";
+import { applicationNamespaceErrors } from "./application-namespace-errors.js";
 import { takeOwnershipWithoutReason } from "./helm-options.js";
 import { componentPatchErrors } from "./patch-validation.js";
 import type { Component, Environment } from "./types.js";
@@ -29,5 +30,6 @@ export function catalogErrors(
         (component) =>
           `${component.name}: helm.takeOwnership requires a reason naming what it adopts`,
       ),
+    ...applicationNamespaceErrors(components),
   ];
 }

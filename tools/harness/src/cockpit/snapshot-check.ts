@@ -43,6 +43,14 @@ const PATTERNS = new Map<string, RegExp>([
     "^https://github\\.com/[^\\s]+/(issues|pull)/[0-9]+$",
     /^https:\/\/github\.com\/[^\s]+\/(issues|pull)\/[0-9]+$/u,
   ],
+  [
+    "^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$",
+    /^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$/u,
+  ],
+  [
+    "^(?![a-z0-9/-]*(ghp_|github_pat_|[0-9a-f]{20}))[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$",
+    /^(?![a-z0-9/-]*(ghp_|github_pat_|[0-9a-f]{20}))[a-z][a-z0-9-]{0,39}\/[a-z][a-z0-9-]{0,39}$/u,
+  ],
   ...MANDATE_PATTERNS,
 ]);
 
