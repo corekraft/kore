@@ -18,6 +18,7 @@ Refines: [The signer guard refuses an on: value it cannot read whole, behind wor
 - The guard refuses a merge key `<<` in the document, a `%` directive, a hidden character that can act as a line break or hide, and a parse fault or warning. One of these refusals ends the check of that workflow.
 - On `images.yml`, `agent-runtime-images.yml` and `lanes-images.yml`, a `push` key such as `tags`, `tags-ignore` or `branches-ignore` lets a run that is not a push to main reach the signing job.
 - In `release.yaml`, a job `permissions` that is a text other than `read-all`, such as `write-all` or an expression, hides which scopes write.
+- An explicit tag such as `!!set` can leave an empty trigger list. A self-referring alias overflows the stack.
 
 ## Decision
 
@@ -27,6 +28,7 @@ Refines: [The signer guard refuses an on: value it cannot read whole, behind wor
 4. On `images.yml`, `agent-runtime-images.yml` and `lanes-images.yml`, the `push` block may hold only `branches`, `paths` and `paths-ignore`. The guard refuses `tags`, `tags-ignore`, `branches-ignore` and each other key there, naming the file and the key.
 5. In `release.yaml`, the guard refuses a job whose `permissions` is a text other than `read-all`, such as `write-all` or an expression. It names the job and the text. Then the guard can read which scopes write.
 6. The flag goes to true by default or is removed by its own later change, not here.
+7. The guard refuses each explicit YAML tag, such as `!!str` or `!!set`, in any part of a workflow. The refusal names the file, the line and the fix `write it without the tag`. It refuses each alias that refers to its own anchor, and names the file and the line.
 
 ## Accepted forms
 
@@ -39,6 +41,6 @@ Refines: [The signer guard refuses an on: value it cannot read whole, behind wor
 - With the flag off, a workflow with a missing or null `on:`, or a list with an entry that is no name, passed before and is refused now.
 - With the flag on, a missing `on:` and an `on:` with nothing after it passed before too, and are refused now.
 - The parser, push-key and `release.yaml` permission refusals change verdicts for a workflow with a parse fault or warning, a merge key `<<`, a `%` directive, a hidden character, or a coarse job `permissions` text in `release.yaml`, and for `images.yml` with a refused push key.
-- This record changes no other verdict.
+- The guard also refuses an explicit YAML tag, such as `!!str`, in any part of a workflow, and an alias that refers to its own anchor. Each refusal names the file and the line, and a tag refusal says to write the value without the tag. A workflow with neither that passed before passes as before.
 - The 23 workflow files of the repository pass with both flag values, as before.
 - Way back: revert the change.
