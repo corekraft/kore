@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.config.YamlPropertiesFactoryBean
 import org.springframework.core.io.ClassPathResource
+import tools.jackson.databind.json.JsonMapper
 
 class WorkloadChartHealthTest {
     private val template = Path.of("charts/workload/templates/grants.yaml").toFile().readText()
@@ -43,6 +44,15 @@ class WorkloadChartHealthTest {
     @Test
     fun `probes are enabled`() {
         assertEquals("true", settings.getProperty("management.endpoint.health.probes.enabled"))
+    }
+
+    @Test
+    fun `the grants-service flag gates the Grants app folder`() {
+        val flags = JsonMapper().readTree(Path.of("../../infra/catalog/flags.yaml").toFile().readText())
+        val flag = flags.get("flags").first { it.get("name").asString() == "grants-service" }
+
+        assertEquals(1, flag.get("gates").size())
+        assertEquals("apps/grants/**", flag.get("gates").get(0).asString())
     }
 
     private fun probePath(probe: String): String {
