@@ -40,26 +40,6 @@ test("each pinned digest has an entry, and an unapproved digest is refused unles
     checkPinHasEntry(pin, entriesByDigest);
     checkDigestAllowed(pin.file, pin.digest, approved, namedExceptions);
   }
-  for (const flagFile of await findFlagFiles(root)) {
-    const environment =
-      /^infra\/environments\/([^/]+)\/flags\/agent-runtime\.json$/.exec(
-        flagFile,
-      )?.[1];
-    if (environment === undefined) {
-      continue;
-    }
-    const environmentPins = checkFlagFileHasPin(flagFile, environment, pins);
-    const flagNames = flagNamesOf(
-      flagFile,
-      await readFile(join(root, flagFile), "utf8"),
-    );
-    for (const pin of environmentPins) {
-      const entry = checkPinHasEntry(pin, entriesByDigest);
-      for (const flagName of flagNames) {
-        checkFlagDeclared(flagFile, flagName, pin.digest, entry.flagNames);
-      }
-    }
-  }
   expect(namedExceptions).toContainEqual({
     digest:
       "sha256:0e539ed037fe6a4cedaa5d70506a0d3e1a2b8092336a4d9fbfaa115dd45d8816",
@@ -82,8 +62,43 @@ test("each pinned digest has an entry, and an unapproved digest is refused unles
   ).toThrow(
     `${unapprovedFile} pins ${unapprovedDigest}, which is not in ${approvedImagesPath} and is not a named exception. To fix: approve the image in ${approvedImagesPath}, or add the digest and its reason to the named exceptions in ${specPath}.`,
   );
+});
+
+test("each environment flag file pins the image and names only declared flags, and there is at least one pin", async () => {
+  const root = await findRoot();
+  const entries = await readImageFlags(root);
+  const entriesByDigest = new Map(
+    entries.map((entry) => [entry.digest, entry]),
+  );
+  const pins = await findPins(root);
+  for (const flagFile of await findFlagFiles(root)) {
+    const environment =
+      /^infra\/environments\/([^/]+)\/flags\/agent-runtime\.json$/.exec(
+        flagFile,
+      )?.[1];
+    if (environment === undefined) {
+      continue;
+    }
+    const environmentPins = checkFlagFileHasPin(flagFile, environment, pins);
+    const flagNames = flagNamesOf(
+      flagFile,
+      await readFile(join(root, flagFile), "utf8"),
+    );
+    for (const pin of environmentPins) {
+      const entry = checkPinHasEntry(pin, entriesByDigest);
+      for (const flagName of flagNames) {
+        checkFlagDeclared(flagFile, flagName, pin.digest, entry.flagNames);
+      }
+    }
+  }
 
   const flagFile = "infra/environments/example/flags/agent-runtime.json";
+  const flagName = "agent-runtime.example-flag";
+  const digest = `sha256:${"3".repeat(64)}`;
+  expect(() => checkFlagDeclared(flagFile, flagName, digest, [])).toThrow(
+    `${flagFile} names the flag ${flagName}, which the pinned image ${digest} does not declare. To fix: take ${flagName} out of ${flagFile}, or pin an image that declares it.`,
+  );
+
   expect(() =>
     checkFlagFileHasPin(flagFile, "example", [
       {
@@ -113,14 +128,9 @@ test("each entry lists the flags of its commit, and an approved digest has its p
       expect(commitForShort(root, short, entry.digest)).toBe(entry.commit);
     }
   }
+});
 
-  const flagFile = "infra/environments/example/flags/agent-runtime.json";
-  const flagName = "agent-runtime.example-flag";
-  const digest = `sha256:${"3".repeat(64)}`;
-  expect(() => checkFlagDeclared(flagFile, flagName, digest, [])).toThrow(
-    `${flagFile} names the flag ${flagName}, which the pinned image ${digest} does not declare. To fix: take ${flagName} out of ${flagFile}, or pin an image that declares it.`,
-  );
-
+test("a history fetch succeeds in one call without a wait, and throws after five failed attempts with four waits", () => {
   const retryRoot = "made-up-root";
   const retryCommit = "made-up-commit";
   let fetchCalls = 0;
