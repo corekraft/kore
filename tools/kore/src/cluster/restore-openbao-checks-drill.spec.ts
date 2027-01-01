@@ -109,15 +109,12 @@ test("checkDrillRecord refuses a snapshot id that is not of the snapshot form an
     /snapshot id/,
   );
 });
-test("checkDrillRecord refuses another snapshot id and says to run the drill with this snapshot again", () => {
+test("checkDrillRecord refuses another snapshot id and gives the drill advice with this snapshot id", () => {
   const record = drillRecord({ snapshotId: "2026-12-19T04-05-06Z" });
   const refusal = (): void => checkDrillRecord(record, EXPECTED, NOW);
   expect(refusal).toThrow(OpenBaoRefusedError);
   expect(refusal).toThrow(/snapshot id/);
-  expect(refusal).toThrow(/run the restore drill with the snapshot/);
-  expect(refusal).toThrow(/again/);
-  expect(refusal).toThrow(/the drill writes the record/);
-  expect(refusal).toThrow(/do not edit a record by hand/);
+  expect(refusalMessage(refusal)).toContain(drillAdvice(EXPECTED.snapshotId));
   expect(refusalMessage(refusal)).not.toMatch(/pick another record/);
 });
 test("checkDrillRecord refuses a date that is not an ISO 8601 UTC time and names date", () => {

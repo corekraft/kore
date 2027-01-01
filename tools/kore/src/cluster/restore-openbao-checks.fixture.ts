@@ -26,7 +26,7 @@ export function drillRecord(changes: Partial<DrillRecord> = {}): DrillRecord {
 }
 
 export function drillAdvice(snapshotId: string): string {
-  return DRILL_RECORD_ADVICE.replace("SNAPSHOT_ID", snapshotId);
+  return `${DRILL_RECORD_ADVICE}; the snapshot id is ${snapshotId}`;
 }
 
 export function refusalMessage(run: () => void): string {

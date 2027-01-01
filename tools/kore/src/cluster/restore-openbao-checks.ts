@@ -5,11 +5,13 @@ const DRILL_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 const SNAPSHOT_ID_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;
 const DATE_SHAPE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 
-export const DRILL_RECORD_ADVICE =
-  "run the restore drill with the snapshot SNAPSHOT_ID again; the drill writes the record; do not edit a record by hand";
+export const DRILL_TICKET =
+  "[Live drill: restore an OpenBao snapshot into a throwaway OpenBao and read a made-up value back](https://github.com/corekraft/kore/issues/9463)";
+
+export const DRILL_RECORD_ADVICE = `the recorder that writes the drill record is not built yet; ${DRILL_TICKET} builds it; do not edit a record by hand`;
 
 function drillRecordAdvice(snapshotId: string): string {
-  return DRILL_RECORD_ADVICE.replace("SNAPSHOT_ID", snapshotId);
+  return `${DRILL_RECORD_ADVICE}; the snapshot id is ${snapshotId}`;
 }
 
 export const RESTORE_LOGIN_NAMES = {
@@ -17,6 +19,13 @@ export const RESTORE_LOGIN_NAMES = {
   role: "kore-backup-openbao-restore",
   policy: "kore-backup-openbao-restore",
 } as const;
+
+export {
+  kubectlRestoreObjectReader,
+  refuseIfRestoreObjectsAbsent,
+  RESTORE_OBJECT_NAMES,
+} from "./restore-openbao-objects.js";
+export type { RestoreObjectReader } from "./restore-openbao-objects.js";
 
 export interface OpenBaoRestoreDrillExpectation {
   environment: string;

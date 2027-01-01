@@ -7,6 +7,7 @@ import {
   drillRecord,
   refusalMessage,
 } from "./restore-openbao-checks.fixture.js";
+import { DRILL_RECORD_ADVICE } from "./restore-openbao-checks.js";
 
 const DEFAULT_RECORD = {
   fact: "restoreDrillPassed",
@@ -58,4 +59,20 @@ test("refusalMessage fails a refusal check when run throws nothing", () => {
   const message = refusalMessage(() => {});
   expect(message).toBe("");
   expect(() => expect(message).toContain("refused")).toThrow();
+});
+
+test("DRILL_RECORD_ADVICE names the drill ticket and says the recorder is not built yet without naming a drill command", () => {
+  expect(DRILL_RECORD_ADVICE).toContain(
+    "Live drill: restore an OpenBao snapshot into a throwaway OpenBao and read a made-up value back",
+  );
+  expect(DRILL_RECORD_ADVICE).toContain(
+    "https://github.com/corekraft/kore/issues/9463",
+  );
+  expect(DRILL_RECORD_ADVICE).toContain(
+    "the recorder that writes the drill record is not built yet",
+  );
+  expect(DRILL_RECORD_ADVICE).toContain("do not edit a record by hand");
+  expect(DRILL_RECORD_ADVICE).not.toMatch(
+    /kore\s|--mode|run the restore drill/,
+  );
 });

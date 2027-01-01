@@ -7,8 +7,14 @@ import {
 import { mutateAction } from "./context.js";
 import { actionsOf } from "./commands-infra-support.js";
 import { fakeContext, fakeRepository, sharedRunner } from "./cli-support.js";
+import type { Runner } from "../runtime/index.js";
 import { parseArgs } from "./flags.js";
-import { runOnDemandBackup } from "../cluster/index.js";
+import {
+  kubectlRestoreObjectReader,
+  refuseIfRestoreObjectsAbsent,
+  runOnDemandBackup,
+  type RestoreObjectReader,
+} from "../cluster/index.js";
 import { featureEnabled } from "../config/index.js";
 import { print } from "./output.js";
 
@@ -20,9 +26,18 @@ vi.mock("../config/index.js", async (importOriginal) => ({
   featureEnabled: vi.fn(),
 }));
 
+function madeUpReader(): RestoreObjectReader {
+  return {
+    hasNamespace: vi.fn(async () => true),
+    hasServiceAccount: vi.fn(async () => true),
+  };
+}
+
 beforeEach(() => {
+  vi.clearAllMocks();
   vi.mocked(mutateAction).mockResolvedValue(0);
   vi.mocked(featureEnabled).mockReturnValue(true);
+  vi.mocked(refuseIfRestoreObjectsAbsent).mockResolvedValue(undefined);
 });
 
 test("kore data backup refuses while database-backups is off, naming the flag, and starts nothing", async () => {
@@ -106,10 +121,78 @@ test("kore data clone refuses, naming database-backups and the ticket that build
   );
 });
 
-test("the OpenBao snapshot restore refuses, naming openbao-snapshots and the ticket that builds it", () => {
-  expect(() => openbaoSnapshotRestoreCommand()).toThrow(
+test("the OpenBao snapshot restore refuses while openbao-restore-login is off, with the text from main naming openbao-snapshots and the ticket that builds it", async () => {
+  vi.mocked(featureEnabled).mockReturnValue(false);
+  const context = fakeContext({
+    command: "data",
+    action: "openbao-restore",
+  });
+  await expect(
+    openbaoSnapshotRestoreCommand(context, sharedRunner),
+  ).rejects.toThrow(
     "the OpenBao snapshot restore is not built yet: it is gated by the flag openbao-snapshots and built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then",
   );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    context.repository.environment,
+    "openbao-restore-login",
+  );
+  expect(kubectlRestoreObjectReader).not.toHaveBeenCalled();
+  expect(refuseIfRestoreObjectsAbsent).not.toHaveBeenCalled();
+});
+
+test("the OpenBao snapshot restore calls the restore object precondition while openbao-restore-login is on, then refuses while the restore itself is not built", async () => {
+  const reader = madeUpReader();
+  const run = vi.fn();
+  const runner = { run } as unknown as Runner;
+  vi.mocked(kubectlRestoreObjectReader).mockReturnValue(reader);
+  const context = fakeContext({
+    command: "data",
+    action: "openbao-restore",
+    runner,
+    repository: fakeRepository({
+      name: "nonprod",
+      kubeContext: "kore-nonprod",
+    }),
+  });
+  await dataCommand(context);
+  await expect(
+    actionsOf()["openbao-restore"]!(context, runner),
+  ).rejects.toThrow(
+    "the OpenBao snapshot restore itself is not built yet: it is built by Restore an OpenBao snapshot from the controller into a fresh instance (https://github.com/corekraft/kore/issues/1660), so it refuses until then",
+  );
+  expect(featureEnabled).toHaveBeenCalledWith(
+    context.repository.environment,
+    "openbao-restore-login",
+  );
+  expect(kubectlRestoreObjectReader).toHaveBeenCalledWith(
+    runner,
+    "kore-nonprod",
+  );
+  expect(refuseIfRestoreObjectsAbsent).toHaveBeenCalledWith(reader);
+  expect(run).not.toHaveBeenCalled();
+});
+
+test("the OpenBao snapshot restore passes the refusal of the restore object precondition through and makes no OpenBao call", async () => {
+  const reader = madeUpReader();
+  const run = vi.fn();
+  const runner = { run } as unknown as Runner;
+  vi.mocked(kubectlRestoreObjectReader).mockReturnValue(reader);
+  const refusal =
+    "the namespace kore-backup is absent, so the OpenBao restore did not run; turn on the flag database-backups in this environment, then run the restore again";
+  vi.mocked(refuseIfRestoreObjectsAbsent).mockRejectedValue(new Error(refusal));
+  const context = fakeContext({
+    command: "data",
+    action: "openbao-restore",
+    runner,
+    repository: fakeRepository({
+      name: "nonprod",
+      kubeContext: "kore-nonprod",
+    }),
+  });
+  await expect(openbaoSnapshotRestoreCommand(context, runner)).rejects.toThrow(
+    refusal,
+  );
+  expect(run).not.toHaveBeenCalled();
 });
 
 test.each([
@@ -124,9 +207,13 @@ test.each([
 ])(
   "kore data %s reaches its handler through the data command and refuses",
   async (action, refusal) => {
+    vi.mocked(featureEnabled).mockReturnValue(false);
     await dataCommand(fakeContext({ command: "data", action }));
     await expect(
-      actionsOf()[action]!(fakeContext(), sharedRunner),
+      actionsOf()[action]!(
+        fakeContext({ command: "data", action }),
+        sharedRunner,
+      ),
     ).rejects.toThrow(refusal);
   },
 );
