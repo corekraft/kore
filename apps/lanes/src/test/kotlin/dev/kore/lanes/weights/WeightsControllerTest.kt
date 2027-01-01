@@ -139,7 +139,23 @@ class WeightsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         val error = response.body as ErrorBody
         assertThat(error.code).isEqualTo("bad-request")
-        assertThat(error.message).contains("key reused").contains("keys and versions last only until a restart")
+        assertThat(error.message).contains("key reused")
+    }
+
+    @Test
+    fun `says in the key-reused answer that keys and versions last after a restart only with a database`() {
+        val controller = WeightsController(board, gate, flagOn)
+        admit()
+        given(board.setWeight("key-1", "alpha", 3, "r", 0, "caller")).willReturn(SetWeightOutcome.KeyReused)
+
+        val response = controller.setWeight("alpha", "Bearer t", "key-1", validBody)
+
+        assertThat((response.body as ErrorBody).message).isEqualTo(
+            "Refused, key reused: the Idempotency-Key completed for another weight change. " +
+                "Lanes keeps the key of each change that it answered with 204. " +
+                "With a database, Lanes keeps keys and versions after a restart. " +
+                "Without a database, they last until a restart.",
+        )
     }
 
     @Test

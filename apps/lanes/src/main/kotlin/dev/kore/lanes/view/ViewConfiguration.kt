@@ -1,5 +1,6 @@
 package dev.kore.lanes.view
 
+import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.line.RequestSource
 import dev.kore.lanes.weights.WeightStore
 import org.springframework.context.annotation.Bean
@@ -9,7 +10,7 @@ import java.time.Clock
 @Configuration(proxyBeanMethods = false)
 class ViewConfiguration {
     @Bean
-    fun productCatalog(store: WeightStore): ProductCatalog = WeightStoreProductCatalog(store)
+    fun productCatalog(store: WeightStore, flags: FlagSource): ProductCatalog = WeightStoreProductCatalog(store, flags)
 
     @Bean
     fun clock(): Clock = Clock.systemUTC()

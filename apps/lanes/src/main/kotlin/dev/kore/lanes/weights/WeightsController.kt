@@ -60,7 +60,7 @@ class WeightsController(
 
     private fun keyReused() = ErrorBody(
         code = "bad-request",
-        message = "Refused, key reused: the Idempotency-Key completed for another weight change. Lanes keeps the key of each change that it answered with 204, and keys and versions last only until a restart.",
+        message = "Refused, key reused: the Idempotency-Key completed for another weight change. Lanes keeps the key of each change that it answered with 204. With a database, Lanes keeps keys and versions after a restart. Without a database, they last until a restart.",
         next = "Send the change again with a new Idempotency-Key for a new change, or with the same product, weight, reason and version as the first call.",
     )
 

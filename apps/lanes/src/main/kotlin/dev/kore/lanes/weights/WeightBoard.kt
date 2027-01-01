@@ -41,7 +41,7 @@ class WeightBoard(
         try {
             transaction.run { writeWeight(key, product, weight, reason, version, caller) }
         } catch (_: DuplicateKeyException) {
-            SetWeightOutcome.StaleVersion(store.entries().count { it.product == product && it.changed }.toLong())
+            transaction.run { writeWeight(key, product, weight, reason, version, caller) }
         }
 
     private fun writeWeight(key: String, product: String, weight: Long, reason: String, version: Long, caller: String): SetWeightOutcome {
