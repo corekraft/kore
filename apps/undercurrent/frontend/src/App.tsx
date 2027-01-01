@@ -7,6 +7,7 @@ import {
   COCKPIT_FACTORY_FLAG,
   COCKPIT_GLANCE_STAGES_FLAG,
   COCKPIT_LANES_FLAG,
+  COCKPIT_PLATFORM_CARDS_FLAG,
   COCKPIT_PRODUCT_CARD_FLAG,
   COCKPIT_SCREEN_FLAG,
   COCKPIT_UPTIME_STRIP_FLAG,
@@ -84,6 +85,7 @@ function useCockpit() {
     uptimeStrip: cockpitOn && onFlags.includes(COCKPIT_UPTIME_STRIP_FLAG),
     glanceStages: cockpitOn && onFlags.includes(COCKPIT_GLANCE_STAGES_FLAG),
     productCards: cockpitOn && onFlags.includes(COCKPIT_PRODUCT_CARD_FLAG),
+    serviceStates: cockpitOn && onFlags.includes(COCKPIT_PLATFORM_CARDS_FLAG),
     heartbeat,
     availability: availabilityOn ? (availability ?? PENDING_AVAILABILITY) : null,
     activation: cockpitOn && activationOn ? (activation ?? []) : null,
@@ -117,6 +119,7 @@ function Screen() {
     uptimeStrip,
     glanceStages,
     productCards,
+    serviceStates,
   } = useCockpit();
   if (cockpitOn && reading?.kind === 'shown') {
     return (
@@ -132,6 +135,7 @@ function Screen() {
         uptimeStrip={uptimeStrip}
         glanceStages={glanceStages}
         productCards={productCards}
+        serviceStates={serviceStates}
       />
     );
   }
