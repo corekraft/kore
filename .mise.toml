@@ -159,8 +159,8 @@ description = "Run the config spec of the Grants image: its Jib plugin, base ima
 run = "mise run test-related tools/kore/src/config/grants-image.spec.ts"
 
 [tasks.test-integration-grants-layout]
-description = "Run the Grants charts spec and the Grants resources chart spec: the charts render. Renders with helm, no cluster and no Docker"
-run = "npm --prefix tools/kore run test:integration -- integration/grants-charts.spec.ts integration/grants-resources-chart.spec.ts"
+description = "Run the Grants charts spec, the Grants certificate chart spec and the Grants resources chart spec: the app chart serves only HTTPS and renders no Certificate, and the certificate chart renders one only while grants-service is on. Renders with helm, no cluster and no Docker"
+run = "npm --prefix tools/kore run test:integration -- integration/grants-charts.spec.ts integration/config/grants-certificate.spec.ts integration/grants-resources-chart.spec.ts"
 
 [tasks.test-unit-grants-layout]
 description = "Run the unit config spec of the Grants image layout: the Dockerfile unpacks the jar so the class path of the migration Job matches. Reads files only, no cluster and no Docker"
