@@ -5,7 +5,7 @@ date: 2027-01-01
 last-verified: 2027-01-01
 ---
 
-# ADR 0498: Grants readiness always includes the database health and liveness never does
+# ADR 0503: Grants readiness always includes the database health and liveness never does
 
 Source: [Grants readiness answers 200 without its database, before the first install on 2027-01-05](https://github.com/corekraft/kore/issues/9908)
 
