@@ -49,7 +49,5 @@ export {
   type Variables,
 } from "./secrets-server-config.js";
 export { madeUpChartValues } from "./secrets-made-up-chart-values.js";
-export {
-  judgeDrillRecord,
-  type DrillRecord,
-} from "./secrets-first-value-records.js";
+export { judgeDrillRecord } from "./drill-record-rule.js";
+export type { DrillRecord } from "./secrets-first-value-records.js";

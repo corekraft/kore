@@ -1,4 +1,4 @@
-import { judgeDrillRecord } from "../cluster/index.js";
+import { judgeDrillRecord } from "./drill-record-rule.js";
 import {
   firstValueFacts,
   type FailedRead,

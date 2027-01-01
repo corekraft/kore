@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
-import type { DrillRecord } from "../security/index.js";
 import { judgeDrillRecord } from "./drill-record-rule.js";
+import type { DrillRecord } from "./secrets-first-value-records.js";
 
 const NOW = new Date("2026-12-27T12:00:00.000Z");
 const TEXT_FIELDS = [

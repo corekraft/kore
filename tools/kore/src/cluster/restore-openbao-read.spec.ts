@@ -1,177 +1,31 @@
 import { beforeEach, expect, test, vi } from "vitest";
-import type { Repository } from "../config/index.js";
-import type { Runner } from "../runtime/index.js";
-import type { DrillRecord } from "../security/index.js";
+import { judgeDrillRecord } from "../security/index.js";
 import { s3ObjectAdmin } from "./backup-s3-admin.js";
-import { buildOpenBaoSnapshotManifest } from "./backup-openbao-manifest.js";
+import {
+  CIPHER,
+  DOCUMENT,
+  FACTS,
+  IDENTITY,
+  MANIFEST_KEY,
+  NOW,
+  OBJECT,
+  OTHER_OPENBAO,
+  READ,
+  TARGET,
+  drillRecord,
+  madeUpReader,
+  manifestOf,
+  options,
+  repository,
+  scriptedAdmin,
+  scriptedRunner,
+} from "./restore-openbao-read.fixture.js";
 import {
   openBaoDrillRecordReader,
   readOpenBaoRestore,
-  type OpenBaoDrillRecordReader,
-  type OpenBaoRestoreReadOptions,
 } from "./restore-openbao-read.js";
 
 vi.mock("./backup-s3-admin.js", () => ({ s3ObjectAdmin: vi.fn() }));
-
-const NOW = new Date("2026-12-20T12:05:06.000Z");
-const IDENTITY = "/keys/controller.txt";
-const CIPHER = "-----BEGIN AGE ENCRYPTED FILE-----\nabc\n";
-const SNAPSHOT_ID = "2026-12-20T04-05-06Z";
-const OBJECT =
-  "nonprod/kore-openbao/openbao/raft/2026-12-20T04-05-06Z.snap.age";
-const MANIFEST_KEY = `${OBJECT}.manifest.json`;
-const OTHER_OPENBAO = "nonprod/other/other/raft/2026-12-20T04-05-06Z.snap.age";
-const DOCUMENT =
-  "/repo/infra/environments/nonprod/controller-secrets/backup-write-read.enc.yaml";
-const TARGET = {
-  endpoint: "https://s3.example.com",
-  bucket: "backups",
-  region: "eu-west-1",
-  pathStyle: true,
-  kind: "off-host" as const,
-  credentials: { secret: "backup-write" },
-};
-const SECRET_DOCUMENT = JSON.stringify({
-  kind: "Secret",
-  metadata: { name: "backup-write-read", namespace: "kore-backup" },
-  stringData: {
-    AWS_ACCESS_KEY_ID: "AK-READ",
-    AWS_SECRET_ACCESS_KEY: "SK-READ-SECRET",
-  },
-});
-const READ = {
-  accessKeyId: "AK-READ",
-  secretAccessKey: "SK-READ-SECRET",
-};
-const FACTS = {
-  environment: "nonprod",
-  snapshotId: SNAPSHOT_ID,
-  snapshotDate: "2026-12-20T04:05:06.000Z",
-  ageHours: 8,
-  drillDate: "2026-12-20T09:30:00Z",
-  checks: [
-    { name: "target", passed: true },
-    { name: "manifest", passed: true },
-    { name: "drill record", passed: true },
-  ],
-};
-
-function repository(
-  backup: boolean = true,
-  sealKeyId: string | null = "seal-one",
-): Repository {
-  return {
-    root: "/repo",
-    openbaoSealKeyId: sealKeyId ?? undefined,
-    environment: {
-      name: "nonprod",
-      features: { "openbao-restore-login": true, "openbao-snapshots": true },
-      ...(backup
-        ? {
-            backup: {
-              target: TARGET,
-              retention: { daily: 14 },
-              schedule: "02:00",
-            },
-          }
-        : {}),
-    },
-  } as unknown as Repository;
-}
-
-function manifestOf(
-  changes: {
-    environment?: string;
-    sealKeyId?: string;
-    ciphertext?: string;
-  } = {},
-): string {
-  return JSON.stringify(
-    buildOpenBaoSnapshotManifest({
-      environment: changes.environment ?? "nonprod",
-      createdAt: "2026-12-20T04:05:06.000Z",
-      namespace: "kore-openbao",
-      cluster: "openbao",
-      file: "2026-12-20T04-05-06Z.snap.age",
-      ciphertext: changes.ciphertext ?? CIPHER,
-      kind: "off-host",
-      recipients: [`age1${"q".repeat(58)}`],
-      dumpVersion: "2.5.0",
-      sealKeyId: changes.sealKeyId ?? "seal-one",
-    }),
-  );
-}
-
-function drillRecord(changes: Partial<DrillRecord> = {}): DrillRecord {
-  return {
-    fact: "restoreDrillPassed",
-    environment: "nonprod",
-    drillName: "rebuild-rehearsal",
-    date: "2026-12-20T09:30:00Z",
-    snapshotId: SNAPSHOT_ID,
-    sealKeyId: "seal-one",
-    passed: true,
-    ...changes,
-  };
-}
-
-function madeUpReader(record: DrillRecord | undefined = drillRecord()): {
-  reader: OpenBaoDrillRecordReader;
-  read: ReturnType<typeof vi.fn>;
-} {
-  const read = vi.fn(async () => record);
-  return { reader: { read }, read };
-}
-
-function options(
-  overrides: Partial<OpenBaoRestoreReadOptions> = {},
-): OpenBaoRestoreReadOptions {
-  return {
-    identity: IDENTITY,
-    overwriteData: false,
-    inCluster: false,
-    env: {},
-    now: () => NOW,
-    ...overrides,
-  };
-}
-
-function scriptedRunner() {
-  const calls: string[][] = [];
-  const run = vi.fn(async (command: string, args: string[]) => {
-    calls.push([command, ...args]);
-    if (command === "sops") {
-      return { stdout: SECRET_DOCUMENT, stderr: "", code: 0 };
-    }
-    throw new Error(`unscripted command: ${command} ${args.join(" ")}`);
-  });
-  return { run, runner: { run } as unknown as Runner, calls };
-}
-
-function scriptedAdmin(
-  world: {
-    keys?: readonly string[];
-    stored?: string;
-    manifest?: string;
-  } = {},
-) {
-  const objects: Record<string, string> = {
-    [OBJECT]: world.stored ?? CIPHER,
-    [MANIFEST_KEY]: world.manifest ?? manifestOf(),
-  };
-  const keys = world.keys ?? [OBJECT, MANIFEST_KEY];
-  const get = vi.fn(async (key: string) => {
-    const value = objects[key];
-    if (value === undefined) {
-      throw new Error(`no scripted object ${key}`);
-    }
-    return value;
-  });
-  const list = vi.fn(async () => [...keys]);
-  const remove = vi.fn();
-  vi.mocked(s3ObjectAdmin).mockReturnValue({ get, list, remove });
-  return { get, list, remove };
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -189,6 +43,7 @@ test("reads the newest snapshot through the controller read credential, checks t
       runner,
       options({ identity: undefined, env: { SOPS_AGE_KEY_FILE: IDENTITY } }),
       reader,
+      judgeDrillRecord,
     ),
   ).toEqual(FACTS);
   expect(calls).toEqual([
@@ -206,6 +61,36 @@ test("reads the newest snapshot through the controller read credential, checks t
   expect(read).toHaveBeenCalledTimes(1);
   expect(JSON.stringify(FACTS)).not.toContain("SK-READ-SECRET");
   expect(JSON.stringify(FACTS)).not.toContain(IDENTITY);
+});
+
+test("readOpenBaoRestore passes the drill record and the read time to the judge it is given", async () => {
+  const { runner } = scriptedRunner();
+  const { reader } = madeUpReader();
+  const judge = vi.fn(() => true);
+  scriptedAdmin({ keys: [OBJECT, MANIFEST_KEY] });
+  await readOpenBaoRestore(
+    repository(),
+    runner,
+    options({ identity: undefined, env: { SOPS_AGE_KEY_FILE: IDENTITY } }),
+    reader,
+    judge,
+  );
+  expect(judge).toHaveBeenCalledWith(drillRecord(), NOW);
+});
+
+test("readOpenBaoRestore refuses a drill record that the judge it is given rejects", async () => {
+  const { runner } = scriptedRunner();
+  const { reader } = madeUpReader();
+  scriptedAdmin({ keys: [OBJECT, MANIFEST_KEY] });
+  await expect(
+    readOpenBaoRestore(
+      repository(),
+      runner,
+      options({ identity: undefined, env: { SOPS_AGE_KEY_FILE: IDENTITY } }),
+      reader,
+      () => false,
+    ),
+  ).rejects.toThrow(/shared drill record rule/);
 });
 
 test.each([
@@ -246,7 +131,7 @@ test.each([
     const { reader, read } = madeUpReader();
     scriptedAdmin();
     await expect(
-      readOpenBaoRestore(repo(), runner, opts, reader),
+      readOpenBaoRestore(repo(), runner, opts, reader, judgeDrillRecord),
     ).rejects.toThrow(refusal);
     expect(calls).toEqual([]);
     expect(s3ObjectAdmin).not.toHaveBeenCalled();
@@ -292,7 +177,13 @@ test.each([
     const { reader, read } = madeUpReader();
     scriptedAdmin(world);
     await expect(
-      readOpenBaoRestore(repository(), runner, options(), reader),
+      readOpenBaoRestore(
+        repository(),
+        runner,
+        options(),
+        reader,
+        judgeDrillRecord,
+      ),
     ).rejects.toThrow(refusal);
     expect(read).not.toHaveBeenCalled();
   },
@@ -307,6 +198,7 @@ test("the real drill reader refuses with no drill recorder yet and names the liv
       runner,
       options(),
       openBaoDrillRecordReader(),
+      judgeDrillRecord,
     ),
   ).rejects.toThrow(
     /no drill recorder yet: .*Live drill: restore an OpenBao snapshot into a throwaway OpenBao and read a made-up value back.*https:\/\/github\.com\/corekraft\/kore\/issues\/9463/,

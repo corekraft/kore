@@ -20,7 +20,6 @@ import {
 import { refuseNonLoopbackPorts } from "./k3d-loopback.js";
 import { restoreRetainedData } from "./restore.js";
 import { purgeRetainedResources, retainedResources } from "./retained.js";
-import { judgeDrillRecord } from "./drill-record-rule.js";
 import {
   openBaoDrillRecordReader,
   readOpenBaoRestore,
@@ -74,7 +73,6 @@ const BARREL_ENTRIES = [
   "guardDestroy",
   "hasVerifiedExport",
   "isR2Endpoint",
-  "judgeDrillRecord",
   "k3dClusterInfo",
   "kubectlRestoreObjectReader",
   "newestVerifiedExport",
@@ -125,7 +123,6 @@ test("each cluster barrel entry is the function or class its module exports", ()
   expect(cluster.ClusterUnavailableError).toBe(ClusterUnavailableError);
   expect(cluster.exportRetainedData).toBe(exportRetainedData);
   expect(cluster.hasVerifiedExport).toBe(hasVerifiedExport);
-  expect(cluster.judgeDrillRecord).toBe(judgeDrillRecord);
   expect(cluster.k3dClusterInfo).toBe(k3dClusterInfo);
   expect(cluster.kubectlRestoreObjectReader).toBe(kubectlRestoreObjectReader);
   expect(cluster.openBaoDrillRecordReader).toBe(openBaoDrillRecordReader);

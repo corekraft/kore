@@ -134,6 +134,7 @@ export async function readOpenBaoRestore(
   runner: Runner,
   options: OpenBaoRestoreReadOptions,
   reader: OpenBaoDrillRecordReader,
+  judge: (record: DrillRecord, now: Date) => boolean,
 ): Promise<OpenBaoRestoreReadResult> {
   const gate = readGate(repository, options);
   const read = await controllerCredentials(
@@ -169,6 +170,7 @@ export async function readOpenBaoRestore(
       sealKeyId: gate.sealKeyId,
     },
     now,
+    judge,
   );
   return {
     environment: gate.environment,

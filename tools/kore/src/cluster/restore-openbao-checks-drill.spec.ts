@@ -1,5 +1,5 @@
-import { expect, test, vi } from "vitest";
-import type { DrillRecord } from "../security/index.js";
+import { expect, test } from "vitest";
+import { judgeDrillRecord, type DrillRecord } from "../security/index.js";
 import { OpenBaoRefusedError } from "./backup-openbao-manifest.js";
 import {
   EXPECTED,
@@ -15,12 +15,16 @@ import {
 } from "./restore-openbao-checks.js";
 
 const PROD = { ...EXPECTED, environment: "prod" };
+const checkRecord = (
+  record: DrillRecord | undefined,
+  expected: OpenBaoRestoreDrillExpectation,
+) => checkDrillRecord(record, expected, NOW, judgeDrillRecord);
 function expectRefusal(
   record: DrillRecord | undefined,
   expected: OpenBaoRestoreDrillExpectation,
   ...fields: RegExp[]
 ): void {
-  const run = (): void => checkDrillRecord(record, expected, NOW);
+  const run = (): void => checkRecord(record, expected);
   expect(run).toThrow(OpenBaoRefusedError);
   for (const field of fields) {
     expect(run).toThrow(field);
@@ -31,7 +35,7 @@ function drillRefusalMessage(
   record: DrillRecord | undefined,
   expected: OpenBaoRestoreDrillExpectation = EXPECTED,
 ): string {
-  const message = refusalMessage(() => checkDrillRecord(record, expected, NOW));
+  const message = refusalMessage(() => checkRecord(record, expected));
   if (message === "") {
     throw new Error("checkDrillRecord did not refuse");
   }
@@ -42,16 +46,15 @@ test("checkDrillRecord refuses a missing drill record", () => {
 });
 test("checkDrillRecord accepts a record of environment nonprod", () => {
   expect(() =>
-    checkDrillRecord(drillRecord({ environment: "nonprod" }), EXPECTED, NOW),
+    checkRecord(drillRecord({ environment: "nonprod" }), EXPECTED),
   ).not.toThrow();
 });
 test("checkDrillRecord accepts a record of environment local", () => {
   expect(() =>
-    checkDrillRecord(
-      drillRecord({ environment: "local" }),
-      { ...EXPECTED, environment: "local" },
-      NOW,
-    ),
+    checkRecord(drillRecord({ environment: "local" }), {
+      ...EXPECTED,
+      environment: "local",
+    }),
   ).not.toThrow();
 });
 test("checkDrillRecord refuses another environment and names it", () => {
@@ -61,7 +64,7 @@ test("a drill record of environment prod gives the not-equal message for the exp
   expectRefusal(drillRecord({ environment: "prod" }), EXPECTED, /prod", not/);
 });
 test("checkDrillRecord refuses an expected environment of prod and no drill record clears it", () => {
-  const run = (): void => checkDrillRecord(drillRecord(), PROD, NOW);
+  const run = (): void => checkRecord(drillRecord(), PROD);
   expect(run).toThrow(OpenBaoRefusedError);
   const message = refusalMessage(run);
   expect(message).toContain(
@@ -88,10 +91,9 @@ test("checkDrillRecord refuses the fact offBoxCopiesConfirmed and names fact", (
 });
 test("checkDrillRecord accepts a record of the fact restoreDrillPassed with passed true", () => {
   expect(() =>
-    checkDrillRecord(
+    checkRecord(
       drillRecord({ fact: "restoreDrillPassed", passed: true }),
       EXPECTED,
-      NOW,
     ),
   ).not.toThrow();
 });
@@ -111,7 +113,7 @@ test("checkDrillRecord refuses a snapshot id that is not of the snapshot form an
 });
 test("checkDrillRecord refuses another snapshot id and gives the drill advice with this snapshot id", () => {
   const record = drillRecord({ snapshotId: "2026-12-19T04-05-06Z" });
-  const refusal = (): void => checkDrillRecord(record, EXPECTED, NOW);
+  const refusal = (): void => checkRecord(record, EXPECTED);
   expect(refusal).toThrow(OpenBaoRefusedError);
   expect(refusal).toThrow(/snapshot id/);
   expect(refusalMessage(refusal)).toContain(drillAdvice(EXPECTED.snapshotId));
@@ -141,9 +143,7 @@ test("checkDrillRecord refuses a snapshot id after the record date and names sna
 test("checkDrillRecord accepts a snapshot id at the same instant as the record date", () => {
   const snapshotId = "2026-12-20T04-05-06Z";
   const record = drillRecord({ date: "2026-12-20T04:05:06Z", snapshotId });
-  expect(() =>
-    checkDrillRecord(record, { ...EXPECTED, snapshotId }, NOW),
-  ).not.toThrow();
+  expect(() => checkRecord(record, { ...EXPECTED, snapshotId })).not.toThrow();
 });
 test("checkDrillRecord refuses an empty seal key id and names sealKeyId", () => {
   expectRefusal(
@@ -166,7 +166,7 @@ test("checkDrillRecord refuses a date older than 30 days", () => {
   expectRefusal(record, { ...EXPECTED, snapshotId }, /date/);
 });
 test("checkDrillRecord accepts a passing record under 30 days old", () => {
-  expect(() => checkDrillRecord(drillRecord(), EXPECTED, NOW)).not.toThrow();
+  expect(() => checkRecord(drillRecord(), EXPECTED)).not.toThrow();
 });
 test("checkDrillRecord accepts a passing record exactly 30 days old", () => {
   const snapshotId = "2026-11-27T04-05-06Z";
@@ -174,9 +174,7 @@ test("checkDrillRecord accepts a passing record exactly 30 days old", () => {
     date: "2026-11-27T12:00:00.000Z",
     snapshotId,
   });
-  expect(() =>
-    checkDrillRecord(record, { ...EXPECTED, snapshotId }, NOW),
-  ).not.toThrow();
+  expect(() => checkRecord(record, { ...EXPECTED, snapshotId })).not.toThrow();
 });
 test("checkDrillRecord refuses a record with no passed field and names passed", () => {
   const record = drillRecord();
@@ -241,21 +239,12 @@ test("checkDrillRecord refuses another seal key id with the drill advice", () =>
 test("checkDrillRecord refuses a missing drill record with the drill advice", () => {
   expectRefusal(undefined, EXPECTED, /missing/);
 });
-test("checkDrillRecord refuses a record the shared rule rejects with the drill advice", async () => {
-  vi.resetModules();
-  vi.doMock("./drill-record-rule.js", async (importOriginal) => {
-    const original =
-      await importOriginal<typeof import("./drill-record-rule.js")>();
-    return { ...original, judgeDrillRecord: () => false };
-  });
-  const module = await import("./restore-openbao-checks.js");
-  const manifest = await import("./backup-openbao-manifest.js");
+test("checkDrillRecord refuses a record the shared rule rejects with the drill advice", () => {
   const refusal = (): void =>
-    module.checkDrillRecord(drillRecord(), EXPECTED, NOW);
-  expect(refusal).toThrow(manifest.OpenBaoRefusedError);
+    checkDrillRecord(drillRecord(), EXPECTED, NOW, () => false);
+  expect(refusal).toThrow(OpenBaoRefusedError);
   expect(refusal).toThrow(/shared drill record rule/);
   expect(refusalMessage(refusal)).toContain(drillAdvice(EXPECTED.snapshotId));
-  vi.doUnmock("./drill-record-rule.js");
 });
 test("checkDrillRecord refuses without wording that tells the reader to edit a record", () => {
   const snapshotId = "2026-12-20T10-00-00Z";

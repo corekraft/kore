@@ -18,6 +18,7 @@ import {
   type RestoreObjectReader,
 } from "../cluster/index.js";
 import { featureEnabled } from "../config/index.js";
+import { judgeDrillRecord } from "../security/index.js";
 import { print } from "./output.js";
 
 vi.mock("./context.js");
@@ -196,6 +197,7 @@ test("the OpenBao snapshot restore runs the read stage after the object precondi
     runner,
     expect.objectContaining({ overwriteData: false, inCluster: false }),
     drillReader,
+    judgeDrillRecord,
   );
   expect(print).toHaveBeenCalledWith(READ_FACTS, false);
   expect(run).not.toHaveBeenCalled();

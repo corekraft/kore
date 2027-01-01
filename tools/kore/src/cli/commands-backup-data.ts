@@ -15,6 +15,7 @@ import {
   openbaoRestoreLoginFlag,
   openbaoSnapshotsFlag,
 } from "../config/index.js";
+import { judgeDrillRecord } from "../security/index.js";
 import type { Runner } from "../runtime/index.js";
 import { mutateAction } from "./context.js";
 import type { CommandContext } from "./context.js";
@@ -104,6 +105,7 @@ export async function openbaoSnapshotRestoreCommand(
       ...(deps.now === undefined ? {} : { now: deps.now }),
     },
     deps.reader ?? openBaoDrillRecordReader(),
+    judgeDrillRecord,
   );
   if (json) {
     print({ ...facts, restored: false, reason: RESTORE_NOT_BUILT }, true);

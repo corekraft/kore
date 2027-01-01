@@ -1,4 +1,4 @@
-import type { DrillRecord } from "../security/index.js";
+import type { DrillRecord } from "./secrets-first-value-records.js";
 
 const maxRecordAgeMs = 30 * 24 * 60 * 60 * 1000;
 const snapshotIdShape = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z$/;

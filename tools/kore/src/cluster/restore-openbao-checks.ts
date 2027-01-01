@@ -1,6 +1,5 @@
 import type { DrillRecord } from "../security/index.js";
 import { OpenBaoRefusedError } from "./backup-openbao-manifest.js";
-import { judgeDrillRecord } from "./drill-record-rule.js";
 
 export type { DrillRecord };
 
@@ -142,6 +141,7 @@ export function checkDrillRecord(
   record: DrillRecord | undefined,
   expected: OpenBaoRestoreDrillExpectation,
   now: Date,
+  judge: (record: DrillRecord, now: Date) => boolean,
 ): void {
   checkExpectedEnvironment(expected);
   if (record === undefined) {
@@ -152,7 +152,7 @@ export function checkDrillRecord(
   checkDrillIdentity(record, expected);
   checkDrillSnapshot(record, expected, now);
   checkDrillSealKey(record, expected);
-  if (!judgeDrillRecord(record, now)) {
+  if (!judge(record, now)) {
     throw new OpenBaoRefusedError(
       `the drill record does not pass the shared drill record rule, so the OpenBao restore did not run; ${drillRecordAdvice(expected.snapshotId)}`,
     );
