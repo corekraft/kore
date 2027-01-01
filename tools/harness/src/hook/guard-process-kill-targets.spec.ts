@@ -44,6 +44,7 @@ describe("a stop of systemd, of its group, or of an ancestor of the session", ()
     "kill 4242",
     "kill 9999",
     "kill -9 -- -4321",
+    "kill -0 1",
     "sleep 60 & pid=$!; kill $pid",
   ])("is allowed: %s", (command) => {
     expect(rule(command)).toBeUndefined();
@@ -85,12 +86,12 @@ describe("the refusal of a stop that names what, why and the way out", () => {
     );
   });
 
-  it.each(["kill 1", "kill -9 1"])(
+  it.each(["kill 1", "kill -9 1", "kill +1", "kill 01"])(
     "refuses pid 1 as the init of the host: %s",
     (command) => {
       expect(checkProcessKillTarget(command, madeUp)?.message).toBe(
         refused(
-          "`kill` with the target 1 stops pid 1, the init of the host, which holds every session, timer and writer.",
+          `\`kill\` with the target ${command.split(" ").pop() ?? ""} stops pid 1, the init of the host, which holds every session, timer and writer.`,
         ),
       );
     },

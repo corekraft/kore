@@ -30,9 +30,11 @@ const PARENT_TARGET = stop(
   "`kill` takes its target from a parent id that this command reads (`ps -o ppid`, `PPid` in /proc, `$PPID` or `pgrep -P`). A parent can be the user service of systemd, which holds the sessions, timers and writers of your user.",
 );
 
+type PidTarget = { kind: "pid"; pid: number; word: string };
+
 type Target =
   | { kind: "parent" }
-  | { kind: "pid"; pid: number }
+  | PidTarget
   | { kind: "own" }
   | { kind: "unknown" };
 
@@ -53,7 +55,7 @@ function resolve(word: string, values: Values): Target[] {
     return [{ kind: "parent" }];
   }
   if (/^[+-]?\d+$/.test(word)) {
-    return [{ kind: "pid", pid: Number(word) }];
+    return [{ kind: "pid", pid: Number(word), word }];
   }
   if (match.PROCESS_ID.test(word) || match.PID_FILE.test(word)) {
     return [{ kind: "own" }];
@@ -65,32 +67,33 @@ function resolve(word: string, values: Values): Target[] {
     : bound.flatMap((value) => resolve(value, noValues));
 }
 
-function pidFinding(pid: number, table: ProcessTable): Finding {
+function pidFinding(target: PidTarget, table: ProcessTable): Finding {
+  const { pid, word } = target;
   if (pid === 0) {
     return stop(
-      "`kill` with the target 0 sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
+      `\`kill\` with the target ${word} sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.`,
     );
   }
   if (pid === -1) {
     return stop(
-      "`kill` with the target -1 stops every process of your user, which holds the sessions, timers and writers of all lanes.",
+      `\`kill\` with the target ${word} stops every process of your user, which holds the sessions, timers and writers of all lanes.`,
     );
   }
   const id = Math.abs(pid);
   const subject = pid < 0 ? `the group of pid ${id}` : `pid ${id}`;
   if (id === 1) {
     return stop(
-      "`kill` with the target 1 stops pid 1, the init of the host, which holds every session, timer and writer.",
+      `\`kill\` with the target ${word} stops pid 1, the init of the host, which holds every session, timer and writer.`,
     );
   }
   if (table.nameOf(id) === "systemd") {
     return stop(
-      `\`kill\` with the target ${pid} stops ${subject}, which is systemd and holds the sessions, timers and writers of your user.`,
+      `\`kill\` with the target ${word} stops ${subject}, which is systemd and holds the sessions, timers and writers of your user.`,
     );
   }
   if (table.ancestorsOfSession().includes(id)) {
     return stop(
-      `\`kill\` with the target ${pid} stops ${subject}, an ancestor of this session, so it stops this session and the sessions above it.`,
+      `\`kill\` with the target ${word} stops ${subject}, an ancestor of this session, so it stops this session and the sessions above it.`,
     );
   }
   return null;
@@ -101,7 +104,7 @@ function targetFinding(target: Target, table: ProcessTable): Finding {
     return PARENT_TARGET;
   }
   if (target.kind === "pid") {
-    return pidFinding(target.pid, table);
+    return pidFinding(target, table);
   }
   return null;
 }
