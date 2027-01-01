@@ -237,7 +237,7 @@ test.each([
     "no seal key id",
     () => repository(true, null),
     options(),
-    "the OpenBao seal key id is not set for nonprod: set current_key_id in the static seal block of a values file the OpenBao render reads for nonprod, or turn openbao-snapshots off",
+    "the OpenBao seal key id is not set for nonprod: set current_key_id in the static seal block of a values file the OpenBao render reads for nonprod, and keep openbao-snapshots on",
   ],
 ] as const)(
   "refuses %s before reading the target or the drill record",
@@ -298,7 +298,7 @@ test.each([
   },
 );
 
-test("the real drill reader refuses with no drill recorder yet and names ticket 9463", async () => {
+test("the real drill reader refuses with no drill recorder yet and names the live drill ticket", async () => {
   const { runner } = scriptedRunner();
   scriptedAdmin();
   await expect(

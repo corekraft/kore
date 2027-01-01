@@ -91,7 +91,7 @@ function readGate(
   const sealKeyId = repository.openbaoSealKeyId;
   if (sealKeyId === undefined || sealKeyId === "") {
     throw new OpenBaoRefusedError(
-      `the OpenBao seal key id is not set for ${environment.name}: set current_key_id in the static seal block of a values file the OpenBao render reads for ${environment.name}, or turn openbao-snapshots off`,
+      `the OpenBao seal key id is not set for ${environment.name}: set current_key_id in the static seal block of a values file the OpenBao render reads for ${environment.name}, and keep openbao-snapshots on`,
     );
   }
   return { target: declared.target, sealKeyId, environment: environment.name };

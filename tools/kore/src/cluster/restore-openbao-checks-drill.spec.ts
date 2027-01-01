@@ -65,14 +65,14 @@ test("checkDrillRecord refuses an expected environment of prod and no drill reco
   expect(run).toThrow(OpenBaoRefusedError);
   const message = refusalMessage(run);
   expect(message).toContain(
-    'the environment SECRETS_API_ENVIRONMENT is "prod", not "nonprod" or "local", so the OpenBao restore does not run in this environment; no drill record clears this refusal',
+    "the environment prod is not nonprod or local; run the command for nonprod or local",
   );
   expect(message).not.toMatch(/set SECRETS_API_ENVIRONMENT|rerun/);
 });
 test("checkDrillRecord refuses an undefined record when the expected environment is prod", () => {
   const message = drillRefusalMessage(undefined, PROD);
   expect(message).toContain(
-    'the environment SECRETS_API_ENVIRONMENT is "prod", not "nonprod" or "local", so the OpenBao restore does not run in this environment; no drill record clears this refusal',
+    "the environment prod is not nonprod or local; run the command for nonprod or local",
   );
   expect(message).not.toMatch(/run the restore drill|do not edit/);
 });

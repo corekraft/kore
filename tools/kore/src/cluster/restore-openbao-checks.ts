@@ -52,7 +52,7 @@ function checkExpectedEnvironment(
 ): void {
   if (!isAllowedEnvironment(expected.environment)) {
     throw new OpenBaoRefusedError(
-      `the environment SECRETS_API_ENVIRONMENT is "${expected.environment}", not "nonprod" or "local", so the OpenBao restore does not run in this environment; no drill record clears this refusal`,
+      `the environment ${expected.environment} is not nonprod or local; run the command for nonprod or local`,
     );
   }
 }

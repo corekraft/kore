@@ -250,7 +250,7 @@ test("refuses a drill record that did not pass", async () => {
   expect(print).not.toHaveBeenCalled();
 });
 
-test("the real drill reader refuses with no drill recorder yet and names ticket 9463", async () => {
+test("the real drill reader refuses with no drill recorder yet and names the live drill ticket", async () => {
   const { runner } = scriptedRunner();
   scriptedAdmin();
   await expect(
