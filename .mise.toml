@@ -210,6 +210,10 @@ run = "KORE_CHECK_SUBSTRATE_DATABASE=1 npm --prefix tools/kore run test:integrat
 description = "Run the store of the golden snapshots and its forwarder as rendered, with no network policy: only S3 answers, a request with no right is refused, and connections have a time limit and a count limit. Needs Docker"
 run = "KORE_CHECK_SUBSTRATE_STORE=1 npm --prefix tools/kore run test:integration -- integration/platform/agent-substrate-store.docker.spec.ts"
 
+[tasks.test-integration-agent-substrate-egress]
+description = "Run the egress config of Agent Substrate as rendered with agent-runtime-grants off and on, in the pinned Envoy image: its validate mode exits 0 on each config, and the on config holds the one listed grant with its address. Needs Helm and Docker"
+run = "KORE_CHECK_SUBSTRATE_EGRESS=1 npm --prefix tools/kore run test:integration -- integration/config/agent-substrate-egress.docker.spec.ts"
+
 [tasks.test-integration-grants-image-lock]
 description = "Run the config spec of the local image lock's grants entry: its image, signer and sha256 digest, that kore app up refuses the grants entry in every environment folder, and that kore local up deploys the built grants digest, never the committed placeholder. Reads infra/catalog/images.lock.json. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/grants-image-lock.spec.ts"
