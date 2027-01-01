@@ -125,4 +125,54 @@ class TranscriptVolumeTest {
         assertNotNull(cluster.find("7"))
         assertEquals(emptyList<String>(), alerts)
     }
+
+    @Test
+    fun `with the transcript volume flag on, a missing transcript directory refuses the start with its own code and message`() {
+        val missing = directory.resolve("not-mounted")
+        val volume = TranscriptVolume(
+            FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME },
+            missing,
+            "https://transcripts.example",
+        )
+        val service = service(volume, FakeArchivePort())
+        val expected = "blocked: the transcript volume directory $missing is missing or is not a directory, so the " +
+            "start of the agent sandbox 7 is refused. Ask the owner of agent-runtime to mount the transcript " +
+            "volume at $missing, then start the agent sandbox again."
+
+        val refused = assertThrows(AdmissionRefused::class.java) { service.start(unmarked) }
+        assertThrows(AdmissionRefused::class.java) { service.start(unmarked) }
+
+        assertEquals(TRANSCRIPT_VOLUME_UNAVAILABLE, refused.code)
+        assertEquals(expected, refused.message)
+        assertEquals(
+            listOf(
+                "The transcript volume directory $missing is missing or is not a directory. The start of the agent " +
+                    "sandbox 7 is refused. Mount the transcript volume at $missing.",
+            ),
+            alerts,
+        )
+        assertNull(cluster.find("7"))
+    }
+
+    @Test
+    fun `with the transcript volume flag on, a transcript path that is not a directory refuses the start with the same code`() {
+        val file = Files.writeString(directory.resolve("not-a-directory"), "x")
+        val volume = TranscriptVolume(
+            FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME },
+            file,
+            "https://transcripts.example",
+        )
+        val service = service(volume, FakeArchivePort())
+
+        val refused = assertThrows(AdmissionRefused::class.java) { service.start(unmarked) }
+
+        assertEquals(TRANSCRIPT_VOLUME_UNAVAILABLE, refused.code)
+        assertEquals(
+            "blocked: the transcript volume directory $file is missing or is not a directory, so the start of the " +
+                "agent sandbox 7 is refused. Ask the owner of agent-runtime to mount the transcript volume at " +
+                "$file, then start the agent sandbox again.",
+            refused.message,
+        )
+        assertNull(cluster.find("7"))
+    }
 }

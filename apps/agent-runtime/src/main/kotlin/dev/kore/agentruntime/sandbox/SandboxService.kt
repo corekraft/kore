@@ -6,6 +6,7 @@ import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.GRANTS
+import dev.kore.agentruntime.flags.TRANSCRIPT_VOLUME
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.SANDBOX_CONFLICT
@@ -795,7 +796,9 @@ class SandboxService(
         val endedAt = clock.instant()
         val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed, reason)
         val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
-        history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
+            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        }
         history.ending(
             PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
         )
@@ -1004,7 +1007,9 @@ class SandboxService(
         val id = record.spec.id
         val spec = record.spec
         val endedAt = clock.instant()
-        history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
+            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        }
         if (record.spec.signIn) {
             val signed = history.wasSignedOut(id)
             val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed)

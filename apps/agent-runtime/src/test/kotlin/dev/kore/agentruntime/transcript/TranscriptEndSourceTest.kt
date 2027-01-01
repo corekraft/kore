@@ -2,6 +2,7 @@ package dev.kore.agentruntime.transcript
 
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.TRANSCRIPT_DELETION
+import dev.kore.agentruntime.flags.TRANSCRIPT_VOLUME
 import dev.kore.agentruntime.sandbox.FakeArchivePort
 import dev.kore.agentruntime.sandbox.FakeSandboxCluster
 import dev.kore.agentruntime.sandbox.History
@@ -21,6 +22,7 @@ import java.time.ZoneId
 import java.time.ZoneOffset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
@@ -120,6 +122,7 @@ class TranscriptEndSourceTest {
                 },
                 archive = FakeArchivePort(),
                 history = history,
+                flags = FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME },
             )
             val request = SandboxRequest(
                 "factory",
@@ -138,6 +141,40 @@ class TranscriptEndSourceTest {
                 SandboxEnd.Ended("factory", now, marked),
                 HistoryTranscriptEnds(history).endWithMarkOrUnconfirmed(view.id),
             )
+        }
+    }
+
+    @Test
+    fun `with the transcript volume flag off, an end records no transcript end`() {
+        listOf(false, true).forEach { signIn ->
+            val history = ServiceHistory()
+            val cluster = FakeSandboxCluster()
+            val service = SandboxService(
+                cluster,
+                settings,
+                clock,
+                object : SandboxIds {
+                    override fun next(): String = "sbx-${if (signIn) "marked" else "unmarked"}"
+                },
+                archive = FakeArchivePort(),
+                history = history,
+                flags = FlagSource { flag, _ -> flag == TRANSCRIPT_DELETION },
+            )
+            val request = SandboxRequest(
+                "factory",
+                "a6",
+                "agent-runtime",
+                "trial",
+                "session-1",
+                false,
+                signIn = signIn,
+            )
+
+            val view = service.start(request)
+            service.stop(view.id)
+
+            assertNull(history.transcriptEnd(view.id))
+            assertEquals(SandboxEnd.Unconfirmed, HistoryTranscriptEnds(history).endWithMarkOrUnconfirmed(view.id))
         }
     }
 }

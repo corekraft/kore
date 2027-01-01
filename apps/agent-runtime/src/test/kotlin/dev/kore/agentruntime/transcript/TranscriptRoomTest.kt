@@ -6,18 +6,22 @@ import dev.kore.agentruntime.sandbox.AdmissionRefused
 import dev.kore.agentruntime.sandbox.AlertPort
 import dev.kore.agentruntime.sandbox.SandboxSpec
 import dev.kore.agentruntime.settings.SandboxSize
+import java.nio.file.Path
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
 
 private const val SANDBOX_ID = "3f0c6a1e-9b1d-4c52-8f7e-2a6d5b9c1e40"
 
 class TranscriptRoomTest {
+    @TempDir
+    lateinit var directory: Path
     private val alerts = mutableListOf<String>()
     private var usable = 0L
     private var volumeOn = true
     private val flags = FlagSource { flag, _ -> flag == TRANSCRIPT_VOLUME && volumeOn }
-    private val room = TranscriptRoom(flags, { usable }, AlertPort { alerts += it })
+    private val room by lazy { TranscriptRoom(flags, directory, { usable }, AlertPort { alerts += it }) }
 
     private fun spec(signIn: Boolean = false) = SandboxSpec(
         id = SANDBOX_ID,

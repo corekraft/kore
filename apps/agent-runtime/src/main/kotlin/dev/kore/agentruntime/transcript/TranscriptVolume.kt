@@ -13,7 +13,7 @@ class TranscriptVolume(
 ) {
     private val store: TranscriptFileStore by lazy(createStore)
 
-    fun room(alerts: AlertPort): TranscriptRoom = TranscriptRoom(flags, { store.usableBytes() }, alerts)
+    fun room(alerts: AlertPort): TranscriptRoom = TranscriptRoom(flags, directory, { store.usableBytes() }, alerts)
 
     fun storeFor(suborg: String): TranscriptFileStore? =
         if (flags.isOn(TRANSCRIPT_VOLUME, suborg)) store else null
