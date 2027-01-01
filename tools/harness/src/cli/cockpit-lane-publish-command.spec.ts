@@ -67,9 +67,36 @@ function context(
     mtimeMs: async () => 0,
   } as unknown as FileSystem;
   const ran: string[] = [];
+  let posted = false;
   found.deps.runner = {
     run: async (command, args) => {
       ran.push(`${command} ${args[0]}`);
+      if (args[0] === "run" && args[1] === "list") {
+        const runs = posted
+          ? [
+              {
+                databaseId: 101,
+                status: "completed",
+                conclusion: "success",
+                url: "https://github.com/corekraft/kore/actions/runs/101",
+                displayTitle: "cockpit-lane-post undercurrent",
+                createdAt: "2026-03-04T10:00:00.000Z",
+              },
+            ]
+          : [];
+        return { code: 0, stdout: JSON.stringify(runs), stderr: "" };
+      }
+      if (args[0] === "run" && args[1] === "view") {
+        return {
+          code: 0,
+          stdout: "The ingest API answered with status 202.",
+          stderr: "",
+        };
+      }
+      if (args[0] === "workflow") {
+        posted = true;
+        return { code: 0, stdout: "", stderr: "" };
+      }
       const empty = { nodes: [] };
       const data = { repository: { open: empty, merged: empty } };
       const main = args[1]?.startsWith("repos/") === true;
@@ -145,12 +172,48 @@ describe("harness cockpit lane-publish", () => {
     ).toEqual([]);
   });
 
-  it("says in its help that a post needs the flag, and that a second host is not stopped", () => {
+  it("says in its help that a post needs the flag, and that the gap holds across hosts", () => {
     expect(command.help.effects.detail).toContain(
       "needs the flag `undercurrent.cockpit-lane-publish` set to true on main and in this checkout",
     );
     expect(command.help.effects.detail).toContain(
-      "a second host is not stopped",
+      "the 4 minute gap holds across hosts",
     );
   });
+});
+
+describe("the --accept-run option of lane-publish", () => {
+  it("names the comma-separated form of --accept-run in its help", () => {
+    expect(command.help.flags["accept-run"]).toContain("--accept-run");
+    expect(command.help.flags["accept-run"]).toContain("comma-separated");
+    expect(command.help.flags["accept-run"]).toContain("9,10");
+  });
+
+  it("refuses an --accept-run that is not a run id", async () => {
+    const found = context(
+      { HOME: "/home/x", KORE_ROOT: "/main" },
+      { "accept-run": "not-a-run" },
+      ON,
+    );
+
+    expect(await run(found)).toBe(1);
+    expect(found.err()).toContain("--accept-run must be");
+    expect(found.ran).not.toContain("gh workflow");
+  });
+
+  it.each(["9,", "9,x"])(
+    "refuses an --accept-run of %j, and names the comma-separated form",
+    async (value) => {
+      const found = context(
+        { HOME: "/home/x", KORE_ROOT: "/main" },
+        { "accept-run": value },
+        ON,
+      );
+
+      expect(await run(found)).toBe(1);
+      expect(found.err()).toContain("comma-separated");
+      expect(found.err()).toContain("9,10");
+      expect(found.ran).not.toContain("gh workflow");
+    },
+  );
 });

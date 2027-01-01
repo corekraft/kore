@@ -19,6 +19,7 @@ data class SandboxSpec(
     val services: List<String> = emptyList(),
     val workerIdentityId: String? = null,
     val signIn: Boolean = false,
+    val grant: String? = null,
 )
 
 enum class SandboxEnd { EXPIRY }

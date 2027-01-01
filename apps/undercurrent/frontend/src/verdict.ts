@@ -90,6 +90,7 @@ export interface ChangeRecord {
 
 export interface Service {
   name: string;
+  domain?: string | null;
   ideas: Idea[];
   features: Feature[];
   uptime: Partial<Record<string, Uptime>>;
@@ -268,7 +269,7 @@ export interface Factory extends FactoryRecord {
 export interface ProductLane {
   working: number;
   blocked: number;
-  spendTodayUsd: number;
+  spendTodayUsd: number | null;
   asOf: string;
 }
 

@@ -8,6 +8,7 @@ class ClaimLocks {
     val leafLocks: Array<ReentrantLock> = Array(LOCK_STRIPES) { ReentrantLock() }
     val keyLocks: Array<ReentrantLock> = Array(LOCK_STRIPES) { ReentrantLock() }
     val sandboxLocks: Array<ReentrantLock> = Array(LOCK_STRIPES) { ReentrantLock() }
+    val turnLock: ReentrantLock = ReentrantLock()
 
     fun lockLeaf(leaf: Int): ReentrantLock = leafLocks[Math.floorMod(leaf, LOCK_STRIPES)]
 

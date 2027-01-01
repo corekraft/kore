@@ -20,13 +20,13 @@ import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.FlaggerSource
 import dev.kore.agentruntime.flags.KEY_SET_TIME_LIMIT
 import dev.kore.agentruntime.flags.SANDBOX_API
-import dev.kore.agentruntime.flags.RESUME_WAITS
 import dev.kore.agentruntime.flags.START_WAITS
 import dev.kore.agentruntime.flags.SUBSTRATE
 import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HttpGitHubTransport
+import dev.kore.agentruntime.sandbox.AlertPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.CredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
@@ -42,13 +42,18 @@ import dev.kore.agentruntime.sandbox.SandboxService
 import dev.kore.agentruntime.sandbox.SignInPort
 import dev.kore.agentruntime.sandbox.WarmPool
 import dev.kore.agentruntime.settings.AgentRuntimeSettings
+import dev.kore.agentruntime.undercurrent.ReportLog
+import dev.kore.agentruntime.undercurrent.SandboxReports
+import dev.kore.agentruntime.undercurrent.UndercurrentReportPort
 import dev.kore.agentruntime.substrate.AteProcess
+import dev.kore.agentruntime.substrate.EgressPolicy
 import dev.kore.agentruntime.substrate.HistoryFile
 import dev.kore.agentruntime.substrate.RouterChannel
 import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
+import dev.kore.agentruntime.transcript.TranscriptVolume
 import dev.kore.agentruntime.work.GitHubTicketSources
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSources
@@ -58,6 +63,7 @@ import java.io.File
 import java.nio.file.Path
 import java.time.Clock
 import java.util.UUID
+import java.util.concurrent.Executors
 import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.beans.factory.annotation.Value
@@ -149,10 +155,9 @@ class AgentRuntimeConfiguration {
         }
         val tls = RouterTls(substrate.router, substrate.routerCredentials, substrate.routerCa)
         val startWaits = { flags.isOn(START_WAITS, CLUSTER_SUBJECT) }
-        val resumeWaits = { flags.isOn(RESUME_WAITS, CLUSTER_SUBJECT) }
         val channel = RouterChannel(tls::open, substrate.router.substringBeforeLast(':'), substrate, startWaits)
         val records = SandboxRecordFiles(Path.of(substrate.records))
-        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel, resumeWaits)
+        return SubstrateSandboxCluster(AteProcess(substrate), substrate, records, channel)
     }
 
     @Bean
@@ -177,6 +182,10 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
+    fun transcriptVolume(settings: AgentRuntimeSettings, flags: FlagSource): TranscriptVolume =
+        TranscriptVolume(flags, Path.of(settings.transcripts.directory), settings.links.transcriptBase)
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -192,6 +201,8 @@ class AgentRuntimeConfiguration {
         flags: FlagSource,
         person: PersonValues,
         credentialFilter: ObjectProvider<CredentialFilter>,
+        reports: SandboxReports,
+        transcripts: TranscriptVolume,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -207,11 +218,39 @@ class AgentRuntimeConfiguration {
         flags = flags,
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
+        reports = reports,
+        grants = { EgressPolicy.grantNames() },
+        transcriptRoom = transcripts.room(
+            AlertPort { LoggerFactory.getLogger("dev.kore.agentruntime.transcript").error("ALARM: {}", it) },
+        ),
+        transcriptVolume = transcripts,
     )
 
     @Bean
-    fun expirySweeper(service: SandboxService, settings: AgentRuntimeSettings, clock: Clock): ExpirySweeper =
-        ExpirySweeper(service, settings, clock)
+    fun sandboxReports(flags: FlagSource, clock: Clock, settings: AgentRuntimeSettings): SandboxReports {
+        val logger = LoggerFactory.getLogger("dev.kore.agentruntime.undercurrent")
+        return SandboxReports(
+            port = UndercurrentReportPort(settings.undercurrent.base, settings.undercurrent.tokenFile),
+            flags = flags,
+            clock = clock,
+            runs = Executors.newSingleThreadExecutor { Thread.ofVirtual().name("sandbox-reports").unstarted(it) },
+            log =
+                object : ReportLog {
+                    override fun warn(message: String) = logger.warn(message)
+
+                    override fun error(message: String, cause: Throwable) = logger.error(message, cause)
+                },
+        )
+    }
+
+    @Bean
+    fun expirySweeper(
+        service: SandboxService,
+        settings: AgentRuntimeSettings,
+        clock: Clock,
+        reports: SandboxReports,
+        ticketWork: ObjectProvider<TicketWork>,
+    ): ExpirySweeper = ExpirySweeper(service, settings, clock, reports, ticketWork.getIfAvailable())
 
     @Bean
     fun ticketSources(person: PersonValues): TicketSources {

@@ -33,8 +33,8 @@ jobs:
           if [ "$on" != "true" ]; then
             echo "undercurrent.outside-check is off, so the Undercurrent outside check does nothing."
           fi
-      - name: Probe the public address
-        id: probe
+      - name: Probe the frontend health
+        id: frontend
         if: steps.flag.outputs.on == 'true'
         env:
           UNDERCURRENT_PUBLIC_URL: ${{ vars.UNDERCURRENT_PUBLIC_URL }}
@@ -43,8 +43,9 @@ jobs:
             echo "the repository variable UNDERCURRENT_PUBLIC_URL is not set; set it to the public address of Undercurrent, then run this job again"
             exit 1
           fi
+          base=${UNDERCURRENT_PUBLIC_URL%/}
           set +e
-          out=$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "$UNDERCURRENT_PUBLIC_URL")
+          out=$(curl -sS -o /dev/null -w '%{http_code} %{time_total}' --max-time 10 "$base/healthz")
           code=$?
           set -e
           status=${out%% *}
@@ -64,6 +65,53 @@ jobs:
           echo "line=$line" >> "$GITHUB_OUTPUT"
           if [ "$result" = "down" ]; then
             echo "$line"
-            echo "The public address did not answer with a 2xx status in time. Restore the public address of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            echo "The public address did not answer /healthz with a 2xx status in time. Restore the public address of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            exit 1
+          fi
+      - name: Probe the BFF health
+        id: bff
+        if: ${{ !cancelled() && steps.flag.outputs.on == 'true' }}
+        env:
+          UNDERCURRENT_PUBLIC_URL: ${{ vars.UNDERCURRENT_PUBLIC_URL }}
+        run: |
+          if [ -z "$UNDERCURRENT_PUBLIC_URL" ]; then
+            echo "the repository variable UNDERCURRENT_PUBLIC_URL is not set; set it to the public address of Undercurrent, then run this job again"
+            exit 1
+          fi
+          base=${UNDERCURRENT_PUBLIC_URL%/}
+          body_file=$(mktemp)
+          trap 'rm -f "$body_file"' EXIT
+          set +e
+          out=$(curl -sS -o "$body_file" -w '%{http_code} %{time_total}' --max-time 10 "$base/api/health")
+          code=$?
+          set -e
+          metrics=$(printf '%s' "$out" | grep -oE '[0-9]{3} [0-9]+\.[0-9]+$' || true)
+          status=${metrics%% *}
+          time=${metrics#* }
+          body=$(cat "$body_file" 2>/dev/null || true)
+          if [ -z "$body" ]; then
+            body=$(printf '%s' "$out" | sed -E 's/[0-9]{3} [0-9]+\.[0-9]+$//')
+          fi
+          if printf '%s' "$body" | jq -e 'type == "object" and keys == ["status"] and .status == "UP"' >/dev/null 2>&1; then
+            healthy=1
+          else
+            healthy=0
+          fi
+          if [ "$code" -eq 0 ] && [ "$status" = "200" ] && [ "$healthy" -eq 1 ]; then
+            result=up
+          else
+            result=down
+          fi
+          line="$(date -u +%Y-%m-%dT%H:%MZ) $result ${time}s HTTP $status"
+          echo "$line" >> "$GITHUB_STEP_SUMMARY"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+          echo "line=$line" >> "$GITHUB_OUTPUT"
+          if [ "$result" = "down" ]; then
+            echo "$line"
+            if [ "$status" = "404" ]; then
+              echo "The BFF health path $base/api/health answered HTTP 404. undercurrent.bff-health-route can be off in the environment at UNDERCURRENT_PUBLIC_URL; activating the flag fixes this. Then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            else
+              echo "The BFF health path $base/api/health did not answer 200 with status UP and no other detail in time. Restore the BFF of Undercurrent, then run the undercurrent-outside-check workflow again with workflow_dispatch."
+            fi
             exit 1
           fi

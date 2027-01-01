@@ -3,6 +3,7 @@ package dev.kore.lanes.claims
 import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.flags.FlagSource
 import dev.kore.lanes.flags.isOn
+import dev.kore.lanes.github.GitHubAdapter
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.githubRefusalBody
@@ -17,6 +18,7 @@ import dev.kore.lanes.weights.SlotProduct
 import dev.kore.lanes.weights.WeightStore
 import dev.kore.lanes.weights.choose
 import java.math.BigDecimal
+import org.slf4j.LoggerFactory
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
@@ -49,6 +51,7 @@ class NextClaimController(
     private val gate: BearerGate,
     private val flags: FlagSource,
     private val locks: ClaimLocks = ClaimLocks(),
+    private val log: (String) -> Unit = { LOGGER.info(it) },
 ) {
     private val mapper = JsonMapper.builder().build()
 
@@ -84,7 +87,12 @@ class NextClaimController(
         val sandboxLock = locks.lockSandbox(request.sandbox)
         sandboxLock.lock()
         try {
-            return makeNextClaimLocked(store, request, key, caller)
+            locks.turnLock.lock()
+            try {
+                return makeNextClaimLocked(store, request, key, caller)
+            } finally {
+                locks.turnLock.unlock()
+            }
         } finally {
             sandboxLock.unlock()
         }
@@ -145,9 +153,20 @@ class NextClaimController(
                         .body(githubRefusalBody(counted, leafNext = ::missingLeafNextStep))
             }
         val products = (weightsByProduct.keys + openByProduct.keys).toSortedSet()
+        val sluggedProducts = products.filter { product ->
+            if (GitHubAdapter.SLUG.matches(product)) {
+                true
+            } else {
+                log(
+                    "Product `$product` is not a slug, so lanes skips it. " +
+                        "Store the weight again under the lower-case slug of the product.",
+                )
+                false
+            }
+        }
         val leafByProduct = mutableMapOf<String, Int?>()
 
-        for (product in products) {
+        for (product in sluggedProducts) {
             when (val first = firstEligibleLeaf(product, claimedLeaves)) {
                 is FirstLeaf.Found -> leafByProduct[product] = first.leaf
                 is FirstLeaf.Refused ->
@@ -157,7 +176,7 @@ class NextClaimController(
         }
 
         val chosen = choose(
-            products.map { product ->
+            sluggedProducts.map { product ->
                 SlotProduct(
                     slug = product,
                     weight = BigDecimal.valueOf(weightsByProduct[product] ?: 0L),
@@ -220,7 +239,7 @@ class NextClaimController(
         val ordered = queueOrder.orderedLeaves(product)
         val candidates = if (ordered.isNotEmpty()) ordered else {
             when (val open = port.openLeaves(product)) {
-                is GitHubResult.Done -> open.value.sorted()
+                is GitHubResult.Done -> open.value.map { it.number }.sorted()
                 is GitHubResult.Refused -> return FirstLeaf.Refused(open)
             }
         }
@@ -398,5 +417,6 @@ class NextClaimController(
         const val FLAG = "lanes-weights"
         const val CLAIMS_FLAG = "lanes-claims"
         const val MAKE_CLAIM_SCOPE = "make-claim"
+        private val LOGGER = LoggerFactory.getLogger(NextClaimController::class.java)
     }
 }

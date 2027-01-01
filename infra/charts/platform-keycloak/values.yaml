@@ -41,6 +41,13 @@ lanesServiceClient:
   clientId: ""
   issuer: ""
   suborg: ""
+agentRuntimeServiceClient:
+  disabled: false
+  clientId: ""
+  suborg: ""
+credentialProviderServiceClient:
+  disabled: false
+  clientId: ""
 cliClient:
   enabled: false
   clientId: kore-cli
