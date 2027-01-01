@@ -633,3 +633,104 @@ test.each([
     vi.useRealTimers();
   }
 });
+
+const FLAG_RETRY_EVERY_MS = 30_000;
+const FLAGS_RETRY_FLAG = 'undercurrent.flags-retry';
+
+test('App reads the flags once while the read succeeds, past 60 seconds with no focus change', async () => {
+  vi.useFakeTimers();
+  try {
+    const { calls } = fakePlatform(() => reply(200, { [COCKPIT_SCREEN_FLAG]: true }));
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(1);
+    await passTime(60_000);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('App makes no retry after a failed flag read that follows a good read with the flags retry flag off, and keeps the parts', async () => {
+  vi.useFakeTimers();
+  try {
+    let reads = 0;
+    fakePlatform(() => {
+      reads += 1;
+      return reads === 1 ? reply(200, { [COCKPIT_SCREEN_FLAG]: true }) : reply(500, {});
+    });
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    const before = document.querySelector('section.cockpit')?.innerHTML;
+    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const readsAfterFailure = reads;
+    expect(readsAfterFailure).toBeGreaterThan(1);
+    await passTime(60_000);
+    expect(reads).toBe(readsAfterFailure);
+    expect(document.querySelector('section.cockpit')?.innerHTML).toBe(before);
+    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('App retries after a failed flag read that follows a good read with the flags retry flag on, and keeps the parts', async () => {
+  vi.useFakeTimers();
+  try {
+    let reads = 0;
+    fakePlatform(() => {
+      reads += 1;
+      return reads === 1
+        ? reply(200, { [COCKPIT_SCREEN_FLAG]: true, [FLAGS_RETRY_FLAG]: true })
+        : reply(500, {});
+    });
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    const before = document.querySelector('section.cockpit')?.innerHTML;
+    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    const readsAfterFailure = reads;
+    expect(readsAfterFailure).toBeGreaterThan(1);
+    await passTime(FLAG_RETRY_EVERY_MS);
+    expect(reads).toBeGreaterThan(readsAfterFailure);
+    expect(document.querySelector('section.cockpit')?.innerHTML).toBe(before);
+    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test('App retries a failed first flag read with no flag, and shows the cockpit as soon as a later read succeeds', async () => {
+  vi.useFakeTimers();
+  try {
+    let reads = 0;
+    const { calls } = fakePlatform(() => {
+      reads += 1;
+      return reads === 1 ? Promise.reject(new TypeError('network down')) : reply(200, { [COCKPIT_SCREEN_FLAG]: true });
+    });
+    render(<App />);
+    await passTime(0);
+    await passTime(0);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(1);
+    expect(document.querySelector('section.cockpit')).toBeNull();
+    expect(document.getElementById('board')).not.toBeNull();
+    await passTime(FLAG_RETRY_EVERY_MS);
+    expect(asksFor(calls, FLAGS_PATH)).toBe(2);
+    expect(document.querySelectorAll('article.cockpit-card')).toHaveLength(1);
+    expect(document.getElementById('board')).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
