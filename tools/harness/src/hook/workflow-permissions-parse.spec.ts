@@ -27,6 +27,20 @@ describe("parseWorkflow", () => {
     });
   });
 
+  it("returns a parse fault when the YAML resolves an unknown anchor", () => {
+    expect(parseWorkflow("permissions: *x\n")).toEqual({
+      workflow: {},
+      errors: [
+        {
+          line: 1,
+          message:
+            "Unresolved alias (the anchor must be set before the alias): x",
+        },
+      ],
+      warnings: [],
+    });
+  });
+
   it("puts the document errors and warnings into the result with their line", () => {
     const text = `name: !foo x
 permissions: {}
@@ -81,6 +95,30 @@ jobs:
       "ci.yml: line 4: workflow YAML warning: Unresolved tag: !foo; fix the YAML so the whole workflow reads",
     ]);
   });
+
+  it("refuses an unknown anchor as a parse fault that names the file and the next step", () => {
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "permissions:\n  contents: read",
+      "permissions: *x",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: line 1: workflow YAML parse error: Unresolved alias (the anchor must be set before the alias): x; fix the YAML so the whole workflow reads",
+    ]);
+  });
+
+  it("refuses too many aliases as a parse fault that names the file and the next step", () => {
+    const aliases = Array.from(
+      { length: 110 },
+      (_, index) => `alias${index}: *a`,
+    ).join("\n");
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "name: x",
+      `name: &a x\n${aliases}`,
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: line 1: workflow YAML parse error: Excessive alias count indicates a resource exhaustion attack; fix the YAML so the whole workflow reads",
+    ]);
+  });
 });
 
 describe("permissionProblems: YAML merge keys", () => {
@@ -103,6 +141,38 @@ jobs:
 `;
     expect(permissionProblems({ "ci.yml": text })).toEqual([
       "ci.yml: job build uses the YAML merge key `<<`; write the job's keys out in full under the job and drop the merge key",
+    ]);
+  });
+
+  it("refuses the merge key << in the top-level permissions map", () => {
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "permissions:\n  contents: read",
+      "permissions: {<<: {contents: write}}",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: the YAML merge key `<<` appears under permissions; write the keys out in full under permissions and drop the merge key",
+    ]);
+  });
+
+  it("refuses the merge key << under on", () => {
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "on:\n  pull_request:",
+      "on:\n  <<:\n    pull_request: null",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: the YAML merge key `<<` appears under on; write the keys out in full under on and drop the merge key",
+    ]);
+  });
+
+  it("refuses the merge key << under jobs", () => {
+    const text = `name: x
+on:
+  pull_request:
+permissions: {}
+jobs: {<<: {build: {runs-on: ubuntu-latest}}}
+`;
+    expect(permissionProblems({ "ci.yml": text })).toEqual([
+      "ci.yml: the YAML merge key `<<` appears under jobs; write the keys out in full under jobs and drop the merge key",
     ]);
   });
 });
@@ -174,5 +244,33 @@ describe("permissionProblems: permissions written as a non-map scalar or a list"
     expect(permissionProblems({ "ci.yml": text })).toEqual([
       "ci.yml: job build requests 123: write; only release.yaml may write, so drop it",
     ]);
+  });
+});
+
+describe("permissionProblems: permission levels other than read or none count as write", () => {
+  const level = (value: string) =>
+    CI_ID_TOKEN.replace("      id-token: write", `      id-token: ${value}`);
+
+  it.each([
+    ["a capitalised Write", "Write"],
+    ["an empty value", ""],
+    ["a list", "[write]"],
+    ["an expression", "${{ inputs.level }}"],
+  ])("refuses %s level as a write", (_case, value) => {
+    expect(permissionProblems({ "ci.yml": level(value) })).toEqual([
+      `ci.yml: job build requests id-token: write; ${SIGNERS}`,
+    ]);
+  });
+
+  it.each(["read", "none"])("keeps the %s level read-only", (value) => {
+    expect(permissionProblems({ "ci.yml": level(value) })).toEqual([]);
+  });
+
+  it("refuses a capitalised Write level at the top level", () => {
+    const text = (readonly("ci.yml")["ci.yml"] ?? "").replace(
+      "  contents: read",
+      "  contents: Write",
+    );
+    expect(permissionProblems({ "ci.yml": text })).toEqual([TOP_BAD]);
   });
 });

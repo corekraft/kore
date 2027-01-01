@@ -42,13 +42,28 @@ function parseFault(error: YAMLError): ParseFault {
   return { line: error.linePos?.[0]?.line ?? 1, message };
 }
 
+function thrownParseFault(error: unknown): ParseFault {
+  const line =
+    (error as { linePos?: Array<{ line?: number }> } | null)?.linePos?.[0]
+      ?.line ?? 1;
+  const message = error instanceof Error ? error.message : String(error);
+  return { line, message };
+}
+
 export function parseWorkflow(text: string): ParsedWorkflow {
   const document = parseDocument(text, { merge: false });
-  const parsed: unknown = document.toJS();
+  const errors = document.errors.map(parseFault);
+  const warnings = document.warnings.map(parseFault);
+  let parsed: unknown = {};
+  try {
+    parsed = document.toJS();
+  } catch (error) {
+    errors.push(thrownParseFault(error));
+  }
   return {
     workflow: isObject(parsed) ? parsed : {},
-    errors: document.errors.map(parseFault),
-    warnings: document.warnings.map(parseFault),
+    errors,
+    warnings,
   };
 }
 
@@ -83,13 +98,40 @@ function blockProblems(file: string, body: string[]): string[] {
   return [];
 }
 
-export function triggers(on: unknown): string[] {
+export function onSourceLine(text: string): string {
+  const lines = text
+    .split("\n")
+    .map((raw) => raw.replace(/(^|\s)#.*$/, "").trimEnd());
+  const start = lines.findIndex((line) => ON_KEY.test(line));
+  if (start === -1) {
+    return "on";
+  }
+  const head = ON_KEY.exec(lines[start] ?? "");
+  const inline = (head?.[2] ?? "").trim();
+  if (inline !== "") {
+    return `on: ${inline}`;
+  }
+  for (const line of lines.slice(start + 1)) {
+    if (/^\S/.test(line)) {
+      break;
+    }
+    if (line.trim() !== "") {
+      return line.trim();
+    }
+  }
+  return "on";
+}
+
+export function triggers(on: unknown): string[] | null {
   if (isObject(on)) {
     return Object.keys(on);
   }
   if (Array.isArray(on)) {
-    return on
-      .map(scalarText)
+    const names = on.map(scalarText);
+    if (names.some((trigger) => trigger === undefined)) {
+      return null;
+    }
+    return names
       .filter((trigger): trigger is string => trigger !== undefined)
       .map((trigger) => trigger.trim())
       .filter(Boolean);

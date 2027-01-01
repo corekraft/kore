@@ -1,4 +1,4 @@
-import { scalarText } from "./workflow-permissions-on.js";
+import { scalarText, unreadableOn } from "./workflow-permissions-on.js";
 
 const GATE =
   "github.ref == 'refs/heads/main' && vars.COCKPIT_PUBLISH == 'true'";
@@ -98,13 +98,16 @@ export function cockpitJobProblems(
   return problems;
 }
 
-function triggerNames(on: unknown): string[] {
+function triggerNames(on: unknown): string[] | null {
   if (isMap(on)) {
     return Object.keys(on);
   }
   if (Array.isArray(on)) {
-    return on
-      .map(scalarText)
+    const names = on.map(scalarText);
+    if (names.some((trigger) => trigger === undefined)) {
+      return null;
+    }
+    return names
       .filter((trigger): trigger is string => trigger !== undefined)
       .map((trigger) => trigger.trim())
       .filter(Boolean);
@@ -130,12 +133,19 @@ function pushOnlyOnMain(on: unknown): boolean {
   );
 }
 
-export function cockpitTriggerProblems(file: string, on: unknown): string[] {
+export function cockpitTriggerProblems(
+  file: string,
+  on: unknown,
+  line = "on",
+): string[] {
   const entry = COCKPIT_ENTRIES.find((candidate) => candidate.file === file);
   if (entry === undefined) {
     return [];
   }
   const names = triggerNames(on);
+  if (names === null) {
+    return [unreadableOn(file, line)];
+  }
   const problems = names
     .filter((trigger) => !entry.triggers.includes(trigger))
     .map(

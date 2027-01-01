@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SIGNERS } from "./workflow-permissions-support.js";
+import { SIGNERS, UNREADABLE } from "./workflow-permissions-support.js";
 import { permissionProblems } from "./workflow-permissions.js";
 
 const FILE = "cockpit-publish.yml";
@@ -162,10 +162,10 @@ describe("permissionProblems: the cockpit file runs only on schedule, push to ma
     ]);
   });
 
-  it("ignores a mapping inside a flow list instead of naming it [object Object]", () => {
+  it("refuses a mapping inside a flow list", () => {
     const on = "on: [pull_request, {schedule: null}]";
     expect(permissionProblems({ [FILE]: cockpit({ on }) }, false)).toEqual([
-      `${FILE}: must not run on pull_request; it may run only on schedule, push to main and workflow_dispatch, so remove the trigger`,
+      UNREADABLE(FILE, "on: [pull_request, {schedule: null}]"),
     ]);
   });
 });

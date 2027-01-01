@@ -35,6 +35,17 @@ describe("permissionProblems: an on: value the guard cannot read whole in releas
     ]);
   });
 
+  it("refuses a mapping inside a flow list with unreadableOn", () => {
+    expect(
+      permissionProblems(
+        {
+          "release.yaml": releaseWithOn("on: [push, {pull_request: null}]\n"),
+        },
+        true,
+      ),
+    ).toEqual([UNREADABLE("release.yaml", "on: [push, {pull_request: null}]")]);
+  });
+
   it("keeps the block form of the tag trigger accepted", () => {
     expect(permissionProblems({ "release.yaml": release() }, true)).toEqual([]);
   });
@@ -68,6 +79,17 @@ describe("permissionProblems: with the flag off, the release on: value keeps its
     ).toEqual([PR]);
   });
 
+  it("refuses a mapping inside a flow list with unreadableOn", () => {
+    expect(
+      permissionProblems(
+        {
+          "release.yaml": releaseWithOn("on: [push, {pull_request: null}]\n"),
+        },
+        false,
+      ),
+    ).toEqual([UNREADABLE("release.yaml", "on: [push, {pull_request: null}]")]);
+  });
+
   it("keeps the block form of the tag trigger accepted", () => {
     expect(permissionProblems({ "release.yaml": release() }, false)).toEqual(
       [],
@@ -75,10 +97,31 @@ describe("permissionProblems: with the flag off, the release on: value keeps its
   });
 });
 
+describe("permissionProblems: a file with both on: and true: keys", () => {
+  const both = release().replace(
+    "permissions:\n",
+    "true:\n  pull_request:\npermissions:\n",
+  );
+
+  it.each([true, false])(
+    "refuses both keys with the flag %s, naming the one key to keep",
+    (flag) => {
+      expect(permissionProblems({ "release.yaml": both }, flag)).toEqual([
+        "release.yaml: on: appears more than once; keep one on: key",
+      ]);
+    },
+  );
+});
+
 describe("triggers: values parsed from YAML", () => {
-  it("ignores a mapping inside a flow list instead of naming it [object Object]", () => {
+  it("refuses a mapping inside a flow list", () => {
     const { workflow } = parseWorkflow("on: [push, {pull_request: null}]\n");
-    expect(triggers(workflow["on"])).toEqual(["push"]);
+    expect(triggers(workflow["on"])).toBeNull();
+  });
+
+  it("refuses a nested list inside a flow list", () => {
+    const { workflow } = parseWorkflow("on: [push, [pull_request]]\n");
+    expect(triggers(workflow["on"])).toBeNull();
   });
 
   it.each([

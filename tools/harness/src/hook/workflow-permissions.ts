@@ -8,6 +8,7 @@ import { issueJobProblems } from "./workflow-permissions-issue.js";
 import {
   imagesTriggerProblems,
   namedSignerProblems,
+  onSourceLine,
   onValueProblems,
   type ParseFault,
   type ParsedWorkflow,
@@ -15,6 +16,7 @@ import {
   pushKeyProblems,
   scalarText,
   triggers,
+  unreadableOn,
 } from "./workflow-permissions-on.js";
 
 export { parseWorkflow };
@@ -52,16 +54,28 @@ type Node = { [key: string]: unknown };
 const isMap = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-function containsMergeKey(value: unknown): boolean {
+function mergeKeyPaths(value: unknown, path: string[] = []): string[][] {
   if (Array.isArray(value)) {
-    return value.some(containsMergeKey);
+    return value.flatMap((child, index) =>
+      mergeKeyPaths(child, [...path, String(index)]),
+    );
   }
   if (!isMap(value)) {
-    return false;
+    return [];
   }
-  return Object.entries(value).some(
-    ([key, child]) => key === "<<" || containsMergeKey(child),
+  return Object.entries(value).flatMap(([key, child]) =>
+    key === "<<" ? [[...path, key]] : mergeKeyPaths(child, [...path, key]),
   );
+}
+
+function mergeKeyProblems(file: string, workflow: Node): string[] {
+  return mergeKeyPaths(workflow).map((path) => {
+    if (path[0] === "jobs" && path.length >= 3 && path[1] !== "<<") {
+      return `${file}: job ${path[1]} uses the YAML merge key \`<<\`; write the job's keys out in full under the job and drop the merge key`;
+    }
+    const where = path.slice(0, -1).join(".") || "the top level";
+    return `${file}: the YAML merge key \`<<\` appears under ${where}; write the keys out in full under ${where} and drop the merge key`;
+  });
 }
 
 function parseFaultProblems(file: string, parsed: ParsedWorkflow): string[] {
@@ -82,7 +96,7 @@ function writeScopes(permissions: unknown): string[] | null {
   }
   if (isMap(permissions)) {
     return Object.entries(permissions)
-      .filter(([, level]) => level === "write")
+      .filter(([, level]) => level !== "read" && level !== "none")
       .map(([scope]) => scope);
   }
   if (permissions === "read-all") {
@@ -176,18 +190,12 @@ function jobListProblems(
   on: string[] | null,
 ): string[] {
   const map = isMap(jobs) ? jobs : {};
-  return Object.entries(map).flatMap(([name, job]) => {
-    if (containsMergeKey(job)) {
-      return [
-        `${file}: job ${name} uses the YAML merge key \`<<\`; write the job's keys out in full under the job and drop the merge key`,
-      ];
-    }
-    return (
+  return Object.entries(map).flatMap(
+    ([name, job]) =>
       evidenceJobProblems(file, name, job, on) ??
       cockpit.cockpitJobProblems(file, name, job) ??
-      jobProblems(file, name, job, on)
-    );
-  });
+      jobProblems(file, name, job, on),
+  );
 }
 
 function releaseTriggerProblems(file: string, on: string[] | null): string[] {
@@ -214,6 +222,13 @@ function fileProblems(
   }
   const workflow = parsed.workflow;
   const problems: string[] = [];
+  if (Object.hasOwn(workflow, "on") && Object.hasOwn(workflow, "true")) {
+    return [`${file}: on: appears more than once; keep one on: key`];
+  }
+  const mergeProblems = mergeKeyProblems(file, workflow);
+  if (mergeProblems.length > 0) {
+    return mergeProblems;
+  }
   const top = writeScopes(workflow["permissions"]);
   if (top === null || top.length > 0) {
     problems.push(
@@ -223,11 +238,20 @@ function fileProblems(
   if (file === "evidence.yml") {
     problems.push(...evidenceWorkflowProblems(text));
   }
-  const onProblems = readableOn ? onValueProblems(file, text) : [];
-  problems.push(...onProblems);
   const raw = workflow["on"] ?? workflow["true"];
-  const on = onProblems.length === 0 ? triggers(raw) : null;
-  problems.push(...cockpit.cockpitTriggerProblems(file, raw));
+  const sourceLine = onSourceLine(text);
+  const names = triggers(raw);
+  const cockpitProblems = cockpit.cockpitTriggerProblems(file, raw, sourceLine);
+  const onProblems = readableOn ? onValueProblems(file, text) : [];
+  const unreadable = names === null ? [unreadableOn(file, sourceLine)] : [];
+  const primaryOnProblems = onProblems.length > 0 ? onProblems : unreadable;
+  problems.push(...primaryOnProblems);
+  const on = primaryOnProblems.length === 0 ? names : null;
+  problems.push(
+    ...cockpitProblems.filter(
+      (problem) => !primaryOnProblems.includes(problem),
+    ),
+  );
   problems.push(...jobListProblems(file, workflow["jobs"], on));
   if (IMAGES_CALLERS.includes(file)) {
     problems.push(
