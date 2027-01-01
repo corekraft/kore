@@ -17,6 +17,7 @@ import dev.kore.agentruntime.settings.SandboxSize
 import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
+import dev.kore.agentruntime.transcript.TranscriptRoom
 import dev.kore.agentruntime.undercurrent.SandboxReports
 import jakarta.annotation.PreDestroy
 import java.time.Clock
@@ -69,6 +70,7 @@ class SandboxService(
     private val credentialFilter: CredentialFilter = NoFilter,
     private val reports: SandboxReports? = null,
     private val grants: () -> Set<String> = { emptySet() },
+    private val transcriptRoom: TranscriptRoom? = null,
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -214,6 +216,7 @@ class SandboxService(
     }
 
     private fun createAdmitted(spec: SandboxSpec, holder: String, files: SandboxFiles?, attempt: Int = 1): SandboxRecord {
+        transcriptRoom?.requireRoom(spec)
         admit(spec)
         return try {
             admission.releasingOnFailure(spec.id, cluster) { createIdentified(spec, holder, files) }.also { issueEnds.remove(spec.id) }

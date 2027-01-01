@@ -100,7 +100,6 @@ class SubstrateSandboxCluster(
     private val settings: AgentRuntimeSettings.Substrate,
     private val records: SandboxRecordFiles,
     private val channel: ActorChannel = ActorChannel { _, _ -> throw SandboxActionUnavailable(NO_ROUTE) },
-    private val resumeWaits: () -> Boolean = { false },
 ) : SandboxCluster, SandboxActions {
     private val log = LoggerFactory.getLogger(SubstrateSandboxCluster::class.java)
 
@@ -121,7 +120,7 @@ class SubstrateSandboxCluster(
     override fun resume(id: String) {
         confine(actorOf(id), ruleOf(id))
         change("resume", "start the actor", id)
-        if (resumeWaits()) awaitAfterResume(id)
+        awaitAfterResume(id)
     }
 
     private fun awaitAfterResume(id: String) {

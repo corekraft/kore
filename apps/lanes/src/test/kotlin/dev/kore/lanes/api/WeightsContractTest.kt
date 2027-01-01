@@ -96,6 +96,12 @@ class WeightsContractTest {
     }
 
     @Test
+    fun `names a product that is not a slug in the 400 answer`() {
+        val response = operation("put", "/weights/{product}")["responses"].asMap()["400"].asMap()
+        assertThat(response["description"].toString()).contains("not a slug").contains("bad-request")
+    }
+
+    @Test
     fun `answers 409 with the code version-stale when the version is not current`() {
         val response = operation("put", "/weights/{product}")["responses"].asMap()["409"].asMap()
         assertThat(response["description"].toString()).contains("version-stale")
