@@ -1,6 +1,6 @@
 ---
 status: accepted
-summary: The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit, and a red, skipped, cancelled or missing job ends it red.
+summary: The release gate waits for the push runs of integration-kore, integration-harness and check on its own commit. A red, skipped or cancelled job ends it red at once, and a missing or running job ends it red at the time limit.
 date: 2027-01-01
 last-verified: 2027-01-01
 ---
@@ -21,7 +21,8 @@ A push to main runs `integration.yml`. `release.yaml` ran the integration tests 
 
 - The job `release-gate` of `release.yaml` replaces the job `integration`.
 - It waits for `integration-kore` and `integration-harness` of the push run of `integration.yml`, and for `check` of the push run of `check.yml`, on the same commit.
-- A red, skipped, cancelled or missing job ends the gate red.
+- A red, skipped or cancelled job ends the gate red at once.
+- A job that is missing or still runs counts as waiting. At the time limit it ends the gate red.
 - An unreadable GitHub answer counts as waiting, never as a pass.
 - Polls are 180 seconds apart, because of the limit of 1,000 requests per hour.
 - The time limit is 3,000 seconds.
@@ -30,5 +31,5 @@ A push to main runs `integration.yml`. `release.yaml` ran the integration tests 
 
 - A push to main always runs both integration jobs (`range=false`).
 - The commits before the last one of a merged batch have cancelled push runs. Their gate ends red, and the last commit decides.
-- The host accept rule holds a hand apply for a range that contains such a commit, or a commit older than this change.
-- `A commit whose push runs were cancelled is already held today, because its check run is not successful. This change adds no new hold for it.`
+- The host accept rule holds a range with a commit that is older than this change, because that commit has no `release-gate`. A session then applies the range by hand.
+- A commit whose push runs were cancelled is already held today, because its check run is not successful. This change adds no new hold for it.
