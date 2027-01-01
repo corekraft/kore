@@ -25,6 +25,7 @@ The nonprod OpenBao render had one Kubernetes auth path. A restore of the raft s
 - The restore layer of the nonprod OpenBao render has its own Kubernetes auth mount, `kore-backup-restore`.
 - One role binds the ServiceAccount `kore-backup-openbao-restore`, with a token lifetime of 900 seconds.
 - One policy allows `update` on `sys/storage/raft/snapshot` and nothing else.
+- The policy has a lifetime of 8 hours, `ttl = "8h"` in the restore policy request. The role's token lifetime of 900 seconds does not change.
 - The layer replaces the self-initialization audit enable with a config `audit "file" "file"` stanza. The audit block writes the audit log; OpenBao 2.7.3 refuses the audit request in self-initialization.
 - The layer renders only while the flag `openbao-restore-login` is on. The flag is off in every environment overlay and applies to nonprod only. No change in this record turns it on.
 - The operator login of the same chain is to get its own flag, `openbao-operator-login`. That flag is not declared yet. This record holds no check for it. Condition 4 names the check that must be on main first.
