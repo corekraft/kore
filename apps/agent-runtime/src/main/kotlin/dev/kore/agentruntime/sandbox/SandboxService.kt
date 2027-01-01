@@ -68,7 +68,7 @@ class SandboxService(
     private val refills: Executor = Executor { Thread.ofVirtual().name("warm-pool-refill").start(it) },
     private val credentialFilter: CredentialFilter = NoFilter,
     private val reports: SandboxReports? = null,
-    private val grants: Set<String> = emptySet(),
+    private val grants: () -> Set<String> = { emptySet() },
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -361,7 +361,7 @@ class SandboxService(
             )
         }
         val name = names.single()
-        if (name !in grants) {
+        if (name !in grants()) {
             throw ShapeRefused(
                 ShapeRefusal(
                     ShapeRefusal.UNKNOWN_GRANT,

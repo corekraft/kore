@@ -86,7 +86,7 @@ fun withApi(
     reports: SandboxReports? = null,
     consent: ConsentWork? = null,
     sources: TicketSources? = null,
-    grants: Set<String> = emptySet(),
+    grants: () -> Set<String> = { emptySet() },
     check: Api.() -> Unit,
 ) {
     var issued = 0

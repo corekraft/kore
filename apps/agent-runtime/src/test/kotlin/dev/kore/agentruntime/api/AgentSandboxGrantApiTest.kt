@@ -19,7 +19,7 @@ class AgentSandboxGrantApiTest {
             """"holder":"session-1","live":false,"host":"evil.example",""" +
             """"shape":{"vcpu":4,"memoryGiB":4,"egress":[],"secrets":["made-up-payments"],"timeLimitHours":24,"host":"evil.example"}}"""
 
-        withApi(flags = grantFlags, identity = identity, grants = setOf("made-up-payments")) {
+        withApi(flags = grantFlags, identity = identity, grants = { setOf("made-up-payments") }) {
             start(body).andExpect(status().isCreated)
         }
 

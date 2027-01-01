@@ -23,6 +23,10 @@ import org.junit.jupiter.api.Test
 import org.slf4j.LoggerFactory
 
 private const val GRANT = "made-up-payments"
+private const val BROKEN_GRANT_FILE =
+    "sandbox-grants.yaml is no YAML, so no agent sandbox starts. " +
+        "Write grants as a map of grant name to host, port and header."
+private val brokenGrantFile: () -> Set<String> = { throw IllegalArgumentException(BROKEN_GRANT_FILE) }
 
 internal class RecordingGrantIdentity : WorkerIdentityPort {
     val asked = mutableListOf<IdentityRequest>()
@@ -74,7 +78,11 @@ class SandboxGrantTest {
 
     private fun shape(secrets: List<String>) = WorkloadShape(4, 4, emptyList(), secrets, 24)
 
-    private fun service(flagsOn: Boolean = true, identityPort: WorkerIdentityPort? = identity) = SandboxService(
+    private fun service(
+        flagsOn: Boolean = true,
+        identityPort: WorkerIdentityPort? = identity,
+        grants: () -> Set<String> = { setOf(GRANT) },
+    ) = SandboxService(
         cluster,
         settings,
         clock,
@@ -83,13 +91,34 @@ class SandboxGrantTest {
         admission = places,
         identity = identityPort,
         flags = FlagSource { flag, _ -> flagsOn && flag == GRANTS },
-        grants = setOf(GRANT),
+        grants = grants,
     )
+
+    @Test
+    fun `with the flag off and a broken grant file, the service starts and a start without a grant works`() {
+        val view = service(flagsOn = false, grants = brokenGrantFile).start(request)
+
+        assertEquals("sbx-1", view.id)
+        assertEquals(1, cluster.list("factory").size)
+    }
+
+    @Test
+    fun `with the flag on, a named grant and a broken file, the start gets the clear refusal and the service creates nothing`() {
+        val failed = assertThrows(IllegalArgumentException::class.java) {
+            service(flagsOn = true, grants = brokenGrantFile)
+                .start(request.copy(shape = shape(listOf(GRANT))))
+        }
+
+        assertEquals(BROKEN_GRANT_FILE, failed.message)
+        assertEquals(emptyList<SandboxRecord>(), cluster.list("factory"))
+        assertEquals(emptyList<AdmissionRequest>(), places.asked)
+        assertEquals(emptyList<IdentityRequest>(), identity.asked)
+    }
 
     @Test
     fun `a named grant is refused while the flag is off, and nothing is created`() {
         val failed = assertThrows(ShapeRefused::class.java) {
-            service(flagsOn = false).start(request.copy(shape = shape(listOf(GRANT))))
+            service(flagsOn = false, grants = brokenGrantFile).start(request.copy(shape = shape(listOf(GRANT))))
         }
 
         assertEquals("SHAPE_FIELD_NOT_APPLIED", failed.refusal.code)

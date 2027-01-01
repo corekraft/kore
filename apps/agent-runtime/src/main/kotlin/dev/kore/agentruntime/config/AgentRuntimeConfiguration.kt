@@ -214,7 +214,7 @@ class AgentRuntimeConfiguration {
         personClientId = person.clientId,
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
         reports = reports,
-        grants = EgressPolicy.grantNames(),
+        grants = { EgressPolicy.grantNames() },
     )
 
     @Bean
