@@ -4,6 +4,7 @@ import {
   type PlanBlockInput,
   type PlanBlockStep,
 } from "./plan-block.js";
+import type { TicketFacts } from "./plan-reader.js";
 import {
   findBrokenRules,
   holdsTokenFragment,
@@ -21,6 +22,7 @@ import { UNDERCURRENT_SERVICE, type UptimeField } from "./uptime-publish.js";
 export interface SnapshotInput {
   observedAt: string;
   plans: PlanBlockInput[];
+  tickets?: TicketFacts | undefined;
   uptime?: { environment: string; field: UptimeField } | undefined;
   mandates?: MandateRow[] | undefined;
   platformServices?: readonly PlatformService[] | undefined;
@@ -74,7 +76,10 @@ export function buildSnapshot(input: SnapshotInput): CockpitSnapshot {
     observedAt: input.observedAt,
     generatedAt: input.observedAt,
     plans: input.plans.map((plan) =>
-      withOwnLinks(withStepAliases(planBlockOf(plan)), input.onLeftOut),
+      withOwnLinks(
+        withStepAliases(planBlockOf(plan, input.tickets)),
+        input.onLeftOut,
+      ),
     ),
     services: [
       ...planServices.map((name) => ({

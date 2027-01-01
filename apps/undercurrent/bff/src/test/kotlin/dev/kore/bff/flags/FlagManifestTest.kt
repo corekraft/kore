@@ -59,6 +59,7 @@ class FlagManifestTest :
                         "undercurrent.registration",
                         "undercurrent.cockpit-lane-subjects",
                         "undercurrent.cockpit-sandboxes",
+                        "undercurrent.flags-retry",
                     )
             }
 

@@ -29,4 +29,5 @@ export {
   type StepState,
   type TicketFact,
   type TicketFacts,
+  type TicketState,
 } from "./plan-reader.js";

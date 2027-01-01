@@ -33,4 +33,11 @@ class WeightsConfiguration {
         audit: AuditLog,
         jdbc: ObjectProvider<JdbcTemplate>,
     ): WeightBoard = WeightBoard(store, claims, audit, writeTransactionOf(jdbc.getIfAvailable()))
+
+    @Bean
+    fun slotStore(): SlotStore = InMemorySlotStore()
+
+    @Bean
+    fun slotBoard(store: SlotStore, claims: OpenClaimCounter, audit: AuditLog): SlotBoard =
+        SlotBoard(store, claims, audit)
 }

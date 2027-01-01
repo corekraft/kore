@@ -86,6 +86,7 @@ fun withApi(
     reports: SandboxReports? = null,
     consent: ConsentWork? = null,
     sources: TicketSources? = null,
+    grants: () -> Set<String> = { emptySet() },
     check: Api.() -> Unit,
 ) {
     var issued = 0
@@ -97,6 +98,8 @@ fun withApi(
         cluster, configured, clock, ids, archive, admission = admission, identity = identity, history = notices,
         results = results ?: NoResults,
         credentialFilter = credentialFilter,
+        flags = flags,
+        grants = grants,
     )
     val runner = WebApplicationContextRunner()
         .withConfiguration(
