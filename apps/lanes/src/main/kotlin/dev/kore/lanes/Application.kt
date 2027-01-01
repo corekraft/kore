@@ -8,3 +8,4 @@ import org.springframework.boot.autoconfigure.SpringBootApplication
 fun main(args: Array<String>) {
     SpringApplication.run(arrayOf(Application::class.java), args)
 }
+
