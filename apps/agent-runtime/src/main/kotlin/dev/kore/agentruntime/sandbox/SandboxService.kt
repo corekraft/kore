@@ -392,6 +392,15 @@ class SandboxService(
                 ),
             )
         }
+        if (!request.signIn) {
+            throw ShapeRefused(
+                ShapeRefusal(
+                    ShapeRefusal.GRANT_NEEDS_MARK,
+                    "blocked: the shape names the grant ${names.joinToString()}, and a start with a grant must be marked " +
+                        "for sign-in; send signIn true with the grant, or send secrets as an empty list",
+                ),
+            )
+        }
         return name
     }
 

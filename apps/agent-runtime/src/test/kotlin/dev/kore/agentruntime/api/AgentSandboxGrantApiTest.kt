@@ -16,7 +16,7 @@ class AgentSandboxGrantApiTest {
     fun `a start whose body names a host gets the grant of the list only, and its identity asks for that grant`() {
         val identity = RecordingGrantIdentity()
         val body = """{"suborg":"factory","lane":"a6","product":"agent-runtime","idea":"sandboxes",""" +
-            """"holder":"session-1","live":false,"host":"evil.example",""" +
+            """"holder":"session-1","live":false,"signIn":true,"host":"evil.example",""" +
             """"shape":{"vcpu":4,"memoryGiB":4,"egress":[],"secrets":["made-up-payments"],"timeLimitHours":24,"host":"evil.example"}}"""
 
         withApi(flags = grantFlags, identity = identity, grants = { setOf("made-up-payments") }) {
