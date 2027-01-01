@@ -26,7 +26,7 @@ grants:
   grantsEgress:
     namespace: made-up-grants-ns
     podLabel: made-up-grants
-    podPort: 8443
+    podPort: 9443
   realmEgress:
     namespace: made-up-realm-ns
     podLabel: made-up-realm

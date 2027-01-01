@@ -55,7 +55,9 @@ async function chartRender(...args: string[]): Promise<string> {
 
 function podOf(stdout: string): Pod {
   const deployment = parseAllDocuments(stdout)
-    .map((document) => document.toJS() as { kind: string; spec?: unknown } | null)
+    .map(
+      (document) => document.toJS() as { kind: string; spec?: unknown } | null,
+    )
     .find((manifest) => manifest?.kind === "Deployment") as {
     spec: { template: { spec: Pod } };
   };
@@ -70,10 +72,7 @@ function egressOf(stdout: string): unknown[] {
 }
 
 function setStrings(...pairs: [string, string][]): string[] {
-  return pairs.flatMap(([name, value]) => [
-    "--set-string",
-    `${name}=${value}`,
-  ]);
+  return pairs.flatMap(([name, value]) => ["--set-string", `${name}=${value}`]);
 }
 
 const grantsValues: [string, string][] = [
@@ -88,7 +87,7 @@ const grantsValues: [string, string][] = [
   ["grants.tokenAudience", "grants"],
   ["grants.grantsEgress.namespace", "made-up-grants-ns"],
   ["grants.grantsEgress.podLabel", "made-up-grants"],
-  ["grants.grantsEgress.podPort", "8443"],
+  ["grants.grantsEgress.podPort", "9443"],
   ["grants.realmEgress.namespace", "made-up-realm-ns"],
   ["grants.realmEgress.podLabel", "made-up-realm"],
   ["grants.realmEgress.podPort", "8444"],
@@ -116,7 +115,7 @@ const grantsEgressRule = {
     },
   ],
   ports: [
-    { protocol: "TCP", port: 8443 },
+    { protocol: "TCP", port: 9443 },
     { protocol: "TCP", port: 15008 },
   ],
 };
@@ -152,8 +151,7 @@ function expectGrantsEnvironment(stdout: string): void {
     AGENTRUNTIME_GRANTS_CLIENTID: "made-up-client",
     AGENTRUNTIME_GRANTS_REALMTOKENURL:
       "https://realm.made-up.example.invalid/token",
-    AGENTRUNTIME_GRANTS_REALMCAFILE:
-      "/var/run/secrets/grants-realm-ca/ca.crt",
+    AGENTRUNTIME_GRANTS_REALMCAFILE: "/var/run/secrets/grants-realm-ca/ca.crt",
     AGENTRUNTIME_GRANTS_TOKENFILE: "/var/run/secrets/grants/token",
     AGENTRUNTIME_GRANTS_SCOPE: "made-up-scope",
   });
@@ -290,9 +288,15 @@ test("the install of platform up refuses the service with the flag on and no ima
 });
 
 test("with the flag agent-runtime-grants off, the chart renders main byte for byte, also with every Grants value set", async () => {
-  const expected = (await readFile(join(await findRoot(), golden), "utf8")).trimEnd();
+  const expected = (
+    await readFile(join(await findRoot(), golden), "utf8")
+  ).trimEnd();
   expect(withoutSourceHeaders(await chartRender()).trimEnd()).toBe(expected);
-  const off = await chartRender("--set", "features.agent-runtime-grants=false", ...setStrings(...grantsValues));
+  const off = await chartRender(
+    "--set",
+    "features.agent-runtime-grants=false",
+    ...setStrings(...grantsValues),
+  );
   expect(withoutSourceHeaders(off).trimEnd()).toBe(expected);
 });
 
@@ -317,8 +321,6 @@ test.each(grantsValues.map(([name]) => name))(
   async (missing) => {
     const present = grantsValues.filter(([name]) => name !== missing);
 
-    await expect(
-      chartRender(...grantsOn(...present)),
-    ).rejects.toThrow(missing);
+    await expect(chartRender(...grantsOn(...present))).rejects.toThrow(missing);
   },
 );
