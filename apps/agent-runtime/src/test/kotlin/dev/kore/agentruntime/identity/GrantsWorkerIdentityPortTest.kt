@@ -312,6 +312,46 @@ class GrantsWorkerIdentityPortTest {
     }
 
     @Test
+    fun `a BODY_NOT_THE_CALLER answer at status 400 is a service fault too, and logs its code and no token`() {
+        grants.forced = GrantsReply(400, problem(400, "BODY_NOT_THE_CALLER", "The token $TOKEN is not valid."))
+
+        val (failure, lines) = logged { assertThrows(WorkerIdentityUnavailable::class.java) { port.issue(request) } }
+
+        assertEquals(
+            "Grants refused the service, not the start (status 400, code BODY_NOT_THE_CALLER). Nothing started. " +
+                "Ask the owner of agent-runtime to check its client in Grants, then send the start again.",
+            failure.message,
+        )
+        assertEquals(
+            listOf(
+                "Grants refused the service with status 400 and code BODY_NOT_THE_CALLER. That is a fault of the sign-in or the client of " +
+                    "agent-runtime, not of the start. Check the client in Grants, then send the start again.",
+            ),
+            lines,
+        )
+    }
+
+    @Test
+    fun `a CALLER_NOT_LISTED answer at status 400 is a service fault too, and logs its code and no token`() {
+        grants.forced = GrantsReply(400, problem(400, "CALLER_NOT_LISTED", "The token $TOKEN is not valid."))
+
+        val (failure, lines) = logged { assertThrows(WorkerIdentityUnavailable::class.java) { port.issue(request) } }
+
+        assertEquals(
+            "Grants refused the service, not the start (status 400, code CALLER_NOT_LISTED). Nothing started. " +
+                "Ask the owner of agent-runtime to check its client in Grants, then send the start again.",
+            failure.message,
+        )
+        assertEquals(
+            listOf(
+                "Grants refused the service with status 400 and code CALLER_NOT_LISTED. That is a fault of the sign-in or the client of " +
+                    "agent-runtime, not of the start. Check the client in Grants, then send the start again.",
+            ),
+            lines,
+        )
+    }
+
+    @Test
     fun `a start for another suborg than the fixed suborg of the client is refused before any call to Grants`() {
         var signIns = 0
         val fixed = GrantsWorkerIdentityPort(grants, GrantsSignIn { signIns++; TOKEN }, SERVICE_CLIENT, fixedSuborg = "acme")

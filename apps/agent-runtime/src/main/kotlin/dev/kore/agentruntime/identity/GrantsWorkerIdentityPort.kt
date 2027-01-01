@@ -65,6 +65,9 @@ class GrantsWorkerIdentityPort(
             workerIdentityBody(request.copy(requestedBy = clientId)),
             " ${holdNote(request)}",
         )
+        if (reply.status != 200 && reply.status != 201 && codeOf(reply) in SERVICE_FAULT_CODES) {
+            throw serviceFault(reply, token)
+        }
         return when (reply.status) {
             200, 201 -> answered(request, reply.body, token)
             401, 403 -> throw serviceFault(reply, token)
@@ -147,7 +150,6 @@ class GrantsWorkerIdentityPort(
         }
 
     private fun refused(reply: GrantsReply, token: String): IdentityAnswer {
-        if (codeOf(reply) in SERVICE_FAULT_CODES) throw serviceFault(reply, token)
         val detail = listOf(textOf(reply.body, "detail"), textOf(reply.body, "fix")).filter { it.isNotBlank() }
         val message = "Grants refused the start with status ${reply.status}. ${detail.joinToString(" ")}"
         return IdentityAnswer.Refused(codeOf(reply), scrub(message, token))
