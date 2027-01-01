@@ -9,11 +9,9 @@ vi.mock("node:os", async (original) => ({
 }));
 vi.mock("../cockpit/index.js", () => ({
   dryRunOf: vi.fn(),
-  dryRunUptimeOf: vi.fn(),
   factoryPublishOf: vi.fn(),
   lanePublishOf: vi.fn(),
   mandatesRunOf: vi.fn(),
-  postUptimeOf: vi.fn(),
   publishInputOf: vi.fn(),
   tilesCheckOf: vi.fn(),
 }));
@@ -24,7 +22,7 @@ vi.mock("../session/index.js", () => ({
 
 const command = cockpitCommands["factory-publish"]!;
 
-function running(options: Record<string, boolean>) {
+function running(options: Record<string, string | boolean>) {
   const found = fakeContext({ options });
   found.deps.env = { KORE_ROOT: "/repo" };
   return { ...found, run: () => command.run(found.context) };
@@ -85,12 +83,46 @@ describe("harness cockpit factory-publish", () => {
     );
   });
 
-  it("says in its help that a post needs the flag, and that a second host is not stopped", () => {
+  it("says in its help that a post needs the flag, and that the gap holds across hosts", () => {
     expect(command.help.effects.detail).toContain(
       "needs the flag `undercurrent.cockpit-factory` set to true on main and in this checkout",
     );
     expect(command.help.effects.detail).toContain(
-      "a second host is not stopped",
+      "the 4 minute gap holds across hosts",
     );
+  });
+});
+
+describe("the --accept-run option of factory-publish", () => {
+  it("passes --accept-run to the post as a list of run ids", async () => {
+    vi.mocked(factoryPublishOf).mockResolvedValue({
+      ok: true,
+      stdout: "sent\n",
+    });
+    const found = running({ "accept-run": "9" });
+
+    expect(await found.run()).toBe(0);
+    expect(factoryPublishOf).toHaveBeenCalledWith(
+      expect.objectContaining({ acceptRun: [9] }),
+    );
+  });
+
+  it("passes a comma-separated --accept-run to the post as a list of run ids", async () => {
+    vi.mocked(factoryPublishOf).mockResolvedValue({
+      ok: true,
+      stdout: "sent\n",
+    });
+    const found = running({ "accept-run": "9,10" });
+
+    expect(await found.run()).toBe(0);
+    expect(factoryPublishOf).toHaveBeenCalledWith(
+      expect.objectContaining({ acceptRun: [9, 10] }),
+    );
+  });
+
+  it("names the comma-separated form of --accept-run in its help", () => {
+    expect(command.help.flags["accept-run"]).toContain("--accept-run");
+    expect(command.help.flags["accept-run"]).toContain("comma-separated");
+    expect(command.help.flags["accept-run"]).toContain("9,10");
   });
 });

@@ -101,6 +101,7 @@ const fourFalse = {
     "agent-runtime.substrate": false,
     "agent-runtime.caller-tokens": false,
     "agent-runtime.start-waits": false,
+    "agent-runtime.unknown-flags-warn": false,
   },
 };
 

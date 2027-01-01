@@ -4,7 +4,6 @@ import {
   CI_ID_TOKEN,
   DOCS_WRITE_ALL,
   ISSUE_GATE,
-  PARSE_SAMPLE,
   PUBLISH_PACKAGES,
   SIGNERS,
   TOP_BAD,
@@ -18,7 +17,6 @@ import {
   sound,
 } from "./workflow-permissions-support.js";
 import {
-  parseWorkflow,
   permissionProblems,
   workflowProblems,
 } from "./workflow-permissions.js";
@@ -224,7 +222,7 @@ describe("permissionProblems: the needs and gate of the nightly failure-issue jo
 });
 
 describe("permissionProblems: the top-level and look-alike rules of nightly.yml", () => {
-  it("refuses flow-style permissions on the named job, naming the flow text", () => {
+  it("accepts flow-style permissions with the exact scopes on the named job", () => {
     expect(
       nightly(
         nightlyJob(
@@ -234,7 +232,7 @@ describe("permissionProblems: the top-level and look-alike rules of nightly.yml"
           }),
         ),
       ),
-    ).toEqual([notExact("{ issues: write, actions: read, contents: read }")]);
+    ).toEqual([]);
   });
 
   it("refuses an upper-case look-alike of the named job as an ordinary write", () => {
@@ -274,18 +272,6 @@ describe("permissionProblems: the top-level and look-alike rules of nightly.yml"
     expect(nightly(nightlyJob(sound({ needs })))).toEqual([
       "nightly.yml: job failure-issue must wait for the integration and live jobs; add `needs: [integration, live]`",
     ]);
-  });
-});
-
-describe("parseWorkflow", () => {
-  it("reads nested keys and flow values, dropping comments, list items and block scalars", () => {
-    const text = PARSE_SAMPLE;
-    expect(parseWorkflow(text)).toEqual({
-      name: "x",
-      on: { push: { branches: "[main]" } },
-      permissions: "{}",
-      jobs: { build: { run: "|", steps: {} } },
-    });
   });
 });
 

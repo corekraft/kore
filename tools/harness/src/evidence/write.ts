@@ -15,18 +15,22 @@ import {
   NO_PROOF_SKIP,
   renderSection,
   hasDeclaration,
+  runSectionOf,
   spliceSection,
   type Proof,
 } from "./section.js";
-import { postEvidenceStatus, stateOf } from "./status.js";
 import {
   SCAN_ARGS,
   FINDINGS_EXIT,
   findingMessage,
   findingsOf,
 } from "./scan.js";
-import { runsOf } from "./write-runs.js";
-import type { EvidenceInput, EvidenceResult } from "./write-runs.js";
+import { postEvidenceStatus, runStatusOf, stateOf } from "./status.js";
+import {
+  runsOf,
+  type EvidenceInput,
+  type EvidenceResult,
+} from "./write-runs.js";
 
 export type { EvidenceInput, EvidenceResult } from "./write-runs.js";
 
@@ -174,6 +178,18 @@ function proofPartOf(
 const failingTests = (input: EvidenceInput, proof?: Proof) =>
   input.noTestFails === true ? (proof?.runs ?? []) : undefined;
 
+function limitedBody(signed: { body: string } | { error: string }): string {
+  if ("error" in signed) {
+    throw new JudgeError(signed.error);
+  }
+  if (signed.body.length > BODY_LIMIT) {
+    throw new JudgeError(
+      `The evidence body is ${signed.body.length} characters, over GitHub's ${BODY_LIMIT}-character limit, so nothing was posted. Name fewer commands, or commands with shorter output, then rerun harness pr evidence.`,
+    );
+  }
+  return signed.body;
+}
+
 async function proofOf(
   runner: Runner,
   input: EvidenceInput,
@@ -252,6 +268,7 @@ export async function writeEvidence(
   const section = renderSection({
     head: view.headRefOid,
     runs,
+    ...runSectionOf(input.env),
     ...(diagram === undefined ? {} : { diagram }),
     ...(proof === undefined ? {} : { proof }),
     ...(live?.ok === true ? { outcome: live.outcome } : {}),
@@ -262,20 +279,12 @@ export async function writeEvidence(
   if ("error" in spliced) {
     throw new JudgeError(spliced.error);
   }
-  const signed = input.sign(spliced.body);
-  if ("error" in signed) {
-    throw new JudgeError(signed.error);
-  }
-  if (signed.body.length > BODY_LIMIT) {
-    throw new JudgeError(
-      `The evidence body is ${signed.body.length} characters, over GitHub's ${BODY_LIMIT}-character limit, so nothing was posted. Name fewer commands, or commands with shorter output, then rerun harness pr evidence.`,
-    );
-  }
-  await scanBody(runner, input.root, signed.body);
+  const body = limitedBody(input.sign(spliced.body));
+  await scanBody(runner, input.root, body);
   const edit = await runner.run(
     "gh",
     ["pr", "edit", String(input.pr), "--repo", input.repo, "--body-file", "-"],
-    { cwd: input.root, input: signed.body },
+    { cwd: input.root, input: body },
   );
   if (edit.code !== 0) {
     throw new JudgeError(
@@ -288,6 +297,7 @@ export async function writeEvidence(
     head: view.headRefOid,
     state: stateOf(runs, failingTests(input, proof)),
     digest: digestOf(section),
+    ...runStatusOf(input.env),
   });
   return {
     head: view.headRefOid,

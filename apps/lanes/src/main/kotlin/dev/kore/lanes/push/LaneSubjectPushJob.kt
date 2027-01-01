@@ -14,8 +14,9 @@ class LaneSubjectPushJob(
     private val port: LaneSubjectPort,
     private val now: () -> Instant,
     private val log: (String) -> Unit,
-    private val build: (String, List<SourceRequest>, Instant) -> SubjectBuild = { product, requested, moment ->
-        buildSubject(product, requested, moment)
+    private val fieldsFor: (String, List<SourceRequest>) -> SourceFields = { _, _ -> SourceFields() },
+    private val build: (String, List<SourceRequest>, Instant, SourceFields) -> SubjectBuild = { product, requested, moment, fields ->
+        buildSubject(product, requested, moment, fields)
     },
 ) {
     private val pushed = mutableMapOf<String, Pushed>()
@@ -32,9 +33,11 @@ class LaneSubjectPushJob(
                 is RequestRead.Done -> outcome
             }
         val moment = now()
-        val byProduct = read.requests.groupBy { it.product }
+        val allRequests = read.requests
+        val byProduct = allRequests.groupBy { it.product }
         for (product in (byProduct.keys + pushed.keys).sorted()) {
-            when (val built = build(product, byProduct[product].orEmpty(), moment)) {
+            val fields = fieldsFor(product, allRequests)
+            when (val built = build(product, byProduct[product].orEmpty(), moment, fields)) {
                 is SubjectBuild.Refused -> log("${built.code} $product: ${built.message}")
                 is SubjectBuild.Built -> {
                     built.notices.forEach(log)

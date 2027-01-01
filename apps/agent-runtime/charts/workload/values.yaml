@@ -18,4 +18,5 @@ githubEgress: { read: "", ranges: [] }
 callerTokens: { issuer: "", jwkSetUri: "" }
 tls: { issuer: "" }
 person: { clientId: "" }
+grants: { baseUrl: "", caFile: "" }
 serviceLimits: {}
