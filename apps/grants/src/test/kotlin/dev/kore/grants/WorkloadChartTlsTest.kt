@@ -137,6 +137,7 @@ class WorkloadChartTlsTest {
             .web(WebApplicationType.SERVLET)
             .properties(
                 "server.port=0",
+                "management.endpoint.health.validate-group-membership=false",
                 "server.ssl.bundle=serving",
                 "spring.ssl.bundle.pem.serving.keystore.certificate=file:$certificate",
                 "spring.ssl.bundle.pem.serving.keystore.private-key=file:$key",
