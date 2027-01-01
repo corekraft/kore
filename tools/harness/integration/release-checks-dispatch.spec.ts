@@ -43,6 +43,7 @@ const JOB_NAMES: Record<string, string[]> = {
     "fast",
     "scan",
     "changes",
+    "release-images-build",
     "undercurrent",
     "flag-service",
     "barrel-rule",
@@ -62,7 +63,7 @@ const JOB_NAMES: Record<string, string[]> = {
     "integration",
   ],
   "release.yaml": [
-    "integration",
+    "release-gate",
     "release-please",
     "dispatch",
     "guard",

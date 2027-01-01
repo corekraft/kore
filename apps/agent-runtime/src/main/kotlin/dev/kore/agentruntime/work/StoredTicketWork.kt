@@ -31,9 +31,10 @@ class StoredTicketWork(
     private val log = LoggerFactory.getLogger(StoredTicketWork::class.java)
 
     @Synchronized
-    override fun resultBytes(sandbox: String): ByteArray {
+    override fun resultBytes(sandbox: String, admit: (Int) -> Unit): ByteArray {
         val dir = dirOf(sandbox)
         val record = readWork(dir) ?: throw WorkNotStarted()
+        admit(record.ticket)
         if (record.state != WorkState.CHECKED) throw WorkNoResult()
         val resultFile = dir.resolve(RESULT)
         if (!Files.exists(resultFile)) throw WorkNoResult()
@@ -156,9 +157,9 @@ class StoredTicketWork(
         val resultBefore = if (Files.exists(dir.resolve(RESULT))) Files.readAllBytes(dir.resolve(RESULT)) else null
         writeAtomic(dir.resolve(PATHS), paths.joinToString("\n").toByteArray())
         save(dir, record, null)
+        runBeforeStart(dir, previous, pathsBefore, resultBefore, beforeStart)
         val state =
             try {
-                beforeStart()
                 relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive, run)
             } catch (refused: RelayRefused) {
                 val reason =
@@ -174,6 +175,21 @@ class StoredTicketWork(
         return settle(sandbox, dir, record, state, files).status()
     }
 
+    private fun runBeforeStart(
+        dir: Path,
+        previous: Record?,
+        pathsBefore: ByteArray?,
+        resultBefore: ByteArray?,
+        beforeStart: () -> Unit,
+    ) {
+        try {
+            beforeStart()
+        } catch (refusal: Exception) {
+            restore(dir, previous, pathsBefore, resultBefore)
+            throw refusal
+        }
+    }
+
     private fun refuse(
         dir: Path,
         previous: Record?,
@@ -181,6 +197,16 @@ class StoredTicketWork(
         resultBefore: ByteArray?,
         reason: WorkRefusal,
     ): Nothing {
+        restore(dir, previous, pathsBefore, resultBefore)
+        throw WorkRefused(reason)
+    }
+
+    private fun restore(
+        dir: Path,
+        previous: Record?,
+        pathsBefore: ByteArray?,
+        resultBefore: ByteArray?,
+    ) {
         if (previous != null && (previous.confirmed || previous.takenTickets.isNotEmpty()) && pathsBefore != null) {
             save(dir, previous, resultBefore)
             writeAtomic(dir.resolve(PATHS), pathsBefore)
@@ -188,7 +214,6 @@ class StoredTicketWork(
             Files.deleteIfExists(dir.resolve(WORK))
             Files.deleteIfExists(dir.resolve(PATHS))
         }
-        throw WorkRefused(reason)
     }
 
     private fun settle(

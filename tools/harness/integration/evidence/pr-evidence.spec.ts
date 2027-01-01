@@ -128,6 +128,44 @@ it("refuses a secret the scan finds, and posts neither the body nor the status",
   expect(gh.body).toBe(originalBody);
 });
 
+it("links the kore/evidence status to its run and names the run, head and main start in the Evidence text", async () => {
+  const runUrl = "https://github.com/corekraft/kore/actions/runs/4242";
+  const code = await run(
+    [
+      "pr",
+      "evidence",
+      String(PR),
+      "--run",
+      TEST_COMMAND,
+      "--diagram",
+      diagram,
+      "--test",
+      TEST_COMMAND,
+    ],
+    depsFor(runner, fixture, out, err, {
+      PATH: process.env["PATH"] ?? "",
+      GITHUB_SERVER_URL: "https://github.com",
+      GITHUB_REPOSITORY: "corekraft/kore",
+      GITHUB_RUN_ID: "4242",
+      GITHUB_REF: "refs/heads/main",
+    }),
+  );
+
+  expect(code).toBe(0);
+  const [body] = gh.edits;
+  expect(body).toContain(
+    `Run ${runUrl}, started from main. The run checks out head \`${fixture.head}\`.`,
+  );
+  expect(gh.statuses).toEqual([
+    expect.objectContaining({
+      sha: fixture.head,
+      context: "kore/evidence",
+      state: "success",
+      targetUrl: runUrl,
+    }),
+  ]);
+});
+
 it("posts a kore/evidence digest that matches the Evidence section the body now holds", async () => {
   const code = await evidence([
     "--run",
@@ -147,6 +185,7 @@ it("posts a kore/evidence digest that matches the Evidence section the body now 
       description: expect.stringMatching(/^sha256:[0-9a-f]{64}$/) as string,
     }),
   ]);
+  expect(gh.statuses[0]?.targetUrl).toBeUndefined();
   const judged = {
     pr: PR,
     repo: REPO,
