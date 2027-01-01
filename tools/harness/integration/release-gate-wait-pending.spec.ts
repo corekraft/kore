@@ -30,7 +30,7 @@ describe("the release gate wait script pending release pull requests", () => {
     expect(result.stderr).toBe("");
   });
 
-  it("a merged untagged pull request on another head branch and a release branch of a fork", () => {
+  it("ignores a merged untagged pull request on another head branch and a release branch of a fork", () => {
     const otherBranch = 501;
     const forkBranch = 502;
     const result = wait(

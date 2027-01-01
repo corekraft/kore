@@ -6,9 +6,7 @@ import {
   pageLimit,
   passedLine,
   PENDING,
-  pendingCancelled,
   pendingConcluded,
-  pendingSkipped,
   pull,
   RELEASE_PR,
   run,
@@ -176,7 +174,7 @@ describe("the release gate wait script page of 99 merged release pull requests",
 });
 
 describe("the release gate wait script names the advice for a merged untagged release pull request", () => {
-  it("gives the cancelled advice of the own commit when a job of its merge commit is cancelled", () => {
+  it("gives the pending rerun advice when a job of a merged untagged release pull request merge commit is cancelled", () => {
     const result = wait(
       fixture({
         pulls: [
@@ -199,17 +197,17 @@ describe("the release gate wait script names the advice for a merged untagged re
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      pendingCancelled(
+      pendingConcluded(
         RELEASE_PR,
         PENDING,
-        "integration.yml run 301",
         "integration-kore",
         "cancelled",
+        301,
       ),
     );
   });
 
-  it("gives the skipped advice of the own commit when a job of its merge commit is skipped", () => {
+  it("gives the pending rerun advice when a job of a merged untagged release pull request merge commit is skipped", () => {
     const result = wait(
       fixture({
         pulls: [
@@ -232,11 +230,12 @@ describe("the release gate wait script names the advice for a merged untagged re
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toBe(
-      pendingSkipped(
+      pendingConcluded(
         RELEASE_PR,
         PENDING,
-        "integration.yml run 301",
         "integration-harness",
+        "skipped",
+        301,
       ),
     );
   });

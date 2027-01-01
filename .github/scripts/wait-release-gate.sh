@@ -148,12 +148,12 @@ record_failure() {
   local conclusion="$5"
   local jobs_json="$6"
   local run_id="$7"
-  if run_is_cancelled "$jobs_json"; then
+  if [ -n "$scope" ]; then
+    failures+=("$scope$subject job $job concluded $conclusion. To continue, rerun the failed or cancelled jobs of run $run_id, then start release.yaml again. If the job does not end with success after the rerun, the fault is real. A new commit does not clear merge commit $commit. Owner-main decides how to clear pull request #$pull_number; do not change its label.")
+  elif run_is_cancelled "$jobs_json"; then
     failures+=("$scope$subject job $job concluded $conclusion in a cancelled run on commit $commit. The session that merges a batch cancels the push runs of each commit except the last one. If $commit is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If $commit is the last one, rerun the cancelled run, then start release.yaml again.")
   elif [ "$conclusion" = skipped ]; then
     failures+=("$scope$subject job $job was skipped on commit $commit. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.")
-  elif [ -n "$scope" ]; then
-    failures+=("$scope$subject job $job concluded $conclusion. To continue, rerun the failed or cancelled jobs of run $run_id, then start release.yaml again. If the job fails again, the fault is real. A new commit does not clear merge commit $commit. Owner-main decides how to clear pull request #$pull_number; do not change its label.")
   else
     failures+=("$subject job $job concluded $conclusion on commit $commit. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.")
   fi

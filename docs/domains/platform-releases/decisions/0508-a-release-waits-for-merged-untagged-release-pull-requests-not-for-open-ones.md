@@ -28,7 +28,7 @@ A merged release pull request that has no tag yet carries the label `autorelease
 - The gate reads all pages of 100 pull requests, from page 1, up to 10 pages. It reads the next page while a page holds 100 pull requests.
 - The gate refuses only past 10 pages, when each of the 10 pages holds 100 pull requests. It then cannot read a merged untagged pull request on a later page, so it ends red.
 - A page that fails to read counts as not read. The gate waits and retries, and it never passes.
-- A red, cancelled or skipped job on the merge commit of a merged untagged release pull request names the way out. A red job names a rerun of the failed or cancelled jobs of its run. If the job fails again, the fault is real. A new commit does not clear that merge commit, so owner-main decides how to clear the pull request.
+- A red, cancelled or skipped job on the merge commit of a merged untagged release pull request names the way out. Red, cancelled and skipped all name the rerun of the run. If the job does not end with success after the rerun, the fault is real. A new commit does not clear that merge commit, so owner-main decides how to clear the pull request.
 
 ## Consequences
 
