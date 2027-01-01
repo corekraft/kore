@@ -86,6 +86,18 @@
       }
     },
     {
+      "name": "lanes-line-fields",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod shows four fields of a lane subject on the cockpit: current work, blockers, asks and pull requests"],
+        "soakHours": 24
+      }
+    },
+    {
       "name": "lanes-mcp",
       "default": false,
       "owner": "lanes-lead",
