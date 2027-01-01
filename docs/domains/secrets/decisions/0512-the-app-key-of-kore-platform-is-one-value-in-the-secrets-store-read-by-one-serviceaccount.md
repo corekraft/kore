@@ -7,6 +7,8 @@ last-verified: 2027-01-01
 
 # ADR 0512: the App key of kore-platform is one value in the secrets store, read by one ServiceAccount
 
+Refines: [the record 0432 of the secrets API](0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md). It adds a platform table, a platform route on the mount secret, and a role that no suborg holds.
+
 Status: proposed. Owner-main decided the five points on 2027-01-01 in its decision for P5 v3. This record holds them.
 
 ## Context
@@ -37,13 +39,15 @@ The writer has two parts. This record names both.
 
 The caller is the owner. The owner signs in with a person's sign-in, in the Keycloak group `platform-secret-writers`. Only the owner is in that group. No suborg token can hold it.
 
-The store login of the secrets API is a separate role, `secrets-api-platform-key`. It has `create` and `update` on `secret/data/kore-platform/app-key`. It has no `read`, no `list` and no `delete`. No suborg policy contains this role. The login pattern follows [ADR 0432](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), step 3.
+The store login of the secrets API is a separate role, `kore-platform-app-key-writer`. It has `create` and `update` on `secret/data/kore-platform/app-key`. It has no `read`, no `list` and no `delete`. No suborg policy contains this role. The login pattern follows [ADR 0432](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), step 3.
+
+Each write names the version it replaces. The route sends the check-and-set value of the store, with 0 for the first write. The route refuses a write that names no version.
 
 ### Point 4: the route and its flag
 
 The route sits behind a flag. The flag is off in every environment. It turns on only for a sitting of the owner.
 
-The route uses the first-value gate of the suborg route. Without the three facts, the route refuses. The route follows [ADR 0432](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md), step 5.
+The route uses the first-value gate of the suborg route. Without the three facts, the route refuses. The route follows [ADR 0432](../../secrets/decisions/0432-the-secrets-api-verifies-a-keycloak-token-and-logs-in-to-openbao-per-suborg-with-its-own-identity.md).
 
 No answer and no log line holds a value.
 
@@ -63,6 +67,7 @@ The API must refuse these requests:
 - a caller without the platform role
 - each request while the flag is off
 - a platform client without the group, a platform group without the client, and a suborg writer, each refused
+- a write that names no version
 
 The proof has three parts. Owner-main gives the GO for each live run.
 
@@ -122,7 +127,7 @@ The rules follow record 0511, which comes first. Record 0511 models [ADR 0362](.
 1. This record. Owner-main reads its exact head before the merge.
 2. The group and the client of the platform table, in identity-lead's pull request, flag off. Owner-main reads its head before its OK.
 3. The store policy and roles, in the stack `openbao-vault`.
-   They hold the policy for the one path, the reader role `kore-platform-key-reader` and the writer login role `secrets-api-platform-key`.
+   They hold the policy for the one path, the reader role `kore-platform-key-reader` and the writer login role `kore-platform-app-key-writer`.
    No wildcard. Identity-lead confirms points 2 and 3 before this head. Owner-main reads the head before its OK.
 4. The API route, behind a flag that is off in every environment.
    It uses the first-value gate, the platform row of the API table and the refusals of point 5.

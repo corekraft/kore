@@ -7,6 +7,8 @@ last-verified: 2027-01-01
 
 # ADR 0511: the downloaded key file of the App of kore-platform is a recorded exception
 
+Refines: [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md).
+
 Status: proposed. This record follows the section "The downloaded file" of [ADR 0362](../../agent-runtime/decisions/0362-the-github-app-private-key-of-agent-runtime-is-a-recorded-exception-to-secrets-living-only-in-the-store.md).
 
 ## Context
@@ -26,6 +28,24 @@ The owner deletes the file only after the consumer in the cluster gives the publ
 When the owner stops the work, the owner deletes the file too.
 
 The store keeps the value after the owner deletes the file. Every version stays in the store until a gated delete removes it. The store backups hold the value too.
+
+## Rotate
+
+The key is at most 90 days old. The 90 days count from the creation of the key on GitHub. This limit is not the limit of the file. The file lives only until the end of its sitting.
+
+Each rotation is a sitting. It needs a GO of owner-main. The secrets product holds the due date on its ticket and asks at day 75.
+
+Steps, in this order:
+
+1. The owner makes a new key on GitHub and downloads its file. The file has the same limits as the first file.
+2. The owner writes the value as a new version through the platform route. The write names the version that it replaces.
+3. The consumer in the cluster shows the public key fingerprint and the App id. Both must equal the App page for the new key.
+4. Only after step 3 passes, the owner deletes the old key on GitHub. Then the owner deletes the new file.
+5. If step 3 fails, the owner deletes the new key on GitHub and its file. The old key stays in use. The old version becomes current again by a rollback in the store. The rollback names the old version. The store keeps every version until a gated delete. No person or agent reads the value.
+
+After a leak, the owner deletes the leaked key on GitHub at once. Then the owner does steps 1 to 3. The pass stops until step 3 is good.
+
+GitHub refuses a key that the owner deleted. The old version stays in the store until a gated delete.
 
 ## Consequences
 
