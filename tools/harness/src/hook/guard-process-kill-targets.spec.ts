@@ -80,7 +80,7 @@ describe("the refusal of a stop that names what, why and the way out", () => {
   it("refuses pid 0 as the group of this shell", () => {
     expect(checkProcessKillTarget("kill 0", madeUp)?.message).toBe(
       refused(
-        "`kill 0` sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
+        "`kill` with the target 0 sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
       ),
     );
   });
@@ -90,7 +90,7 @@ describe("the refusal of a stop that names what, why and the way out", () => {
     (command) => {
       expect(checkProcessKillTarget(command, madeUp)?.message).toBe(
         refused(
-          "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+          "`kill` with the target 1 stops pid 1, the init of the host, which holds every session, timer and writer.",
         ),
       );
     },
@@ -109,7 +109,7 @@ describe("the refusal of a stop that names what, why and the way out", () => {
   it("refuses an ancestor of the session", () => {
     expect(checkProcessKillTarget("kill 9001", madeUp)?.message).toBe(
       refused(
-        "`kill 9001` stops pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
+        "`kill` with the target 9001 stops pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
       ),
     );
   });
@@ -197,7 +197,7 @@ describe("a process table that cannot read /proc", () => {
     expect(() => checkProcessKillTarget("kill 1", unreadable)).not.toThrow();
     expect(checkProcessKillTarget("kill 1", unreadable)?.message).toBe(
       refused(
-        "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+        "`kill` with the target 1 stops pid 1, the init of the host, which holds every session, timer and writer.",
       ),
     );
   });

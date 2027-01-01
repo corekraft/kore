@@ -54,7 +54,7 @@ describe("a kill finding", () => {
     const found = runs("kill 0");
     expect(killFinding(found, "kill 0", boundValues(found), madeUp)).toEqual(
       blocked(
-        "`kill 0` sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
+        "`kill` with the target 0 sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
       ),
     );
   });
@@ -65,7 +65,7 @@ describe("a kill finding", () => {
       killFinding(found, "kill -9 9001", boundValues(found), madeUp),
     ).toEqual(
       blocked(
-        "`kill 9001` stops pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
+        "`kill` with the target 9001 stops pid 9001, an ancestor of this session, so it stops this session and the sessions above it.",
       ),
     );
   });
@@ -85,7 +85,7 @@ describe("a kill finding", () => {
     const found = runs(command);
     expect(killFinding(found, command, boundValues(found), madeUp)).toEqual(
       blocked(
-        "`kill 1127` stops pid 1127, which is systemd and holds the sessions, timers and writers of your user.",
+        "`kill` with the target 1127 stops pid 1127, which is systemd and holds the sessions, timers and writers of your user.",
       ),
     );
   });

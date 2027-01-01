@@ -68,7 +68,7 @@ function resolve(word: string, values: Values): Target[] {
 function pidFinding(pid: number, table: ProcessTable): Finding {
   if (pid === 0) {
     return stop(
-      "`kill 0` sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
+      "`kill` with the target 0 sends the signal to every process in the group of this shell, which can hold the sessions of other lanes.",
     );
   }
   if (pid === -1) {
@@ -80,17 +80,17 @@ function pidFinding(pid: number, table: ProcessTable): Finding {
   const subject = pid < 0 ? `the group of pid ${id}` : `pid ${id}`;
   if (id === 1) {
     return stop(
-      "`kill 1` stops pid 1, the init of the host, which holds every session, timer and writer.",
+      "`kill` with the target 1 stops pid 1, the init of the host, which holds every session, timer and writer.",
     );
   }
   if (table.nameOf(id) === "systemd") {
     return stop(
-      `\`kill ${pid}\` stops ${subject}, which is systemd and holds the sessions, timers and writers of your user.`,
+      `\`kill\` with the target ${pid} stops ${subject}, which is systemd and holds the sessions, timers and writers of your user.`,
     );
   }
   if (table.ancestorsOfSession().includes(id)) {
     return stop(
-      `\`kill ${pid}\` stops ${subject}, an ancestor of this session, so it stops this session and the sessions above it.`,
+      `\`kill\` with the target ${pid} stops ${subject}, an ancestor of this session, so it stops this session and the sessions above it.`,
     );
   }
   return null;
