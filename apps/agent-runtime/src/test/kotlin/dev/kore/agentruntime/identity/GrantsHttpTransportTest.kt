@@ -1,9 +1,18 @@
 package dev.kore.agentruntime.identity
 
+import com.sun.net.httpserver.HttpServer
 import java.io.File
+import java.io.IOException
+import java.net.InetAddress
+import java.net.InetSocketAddress
+import java.net.URI
 import java.net.http.HttpClient
+import java.net.http.HttpRequest
 import java.nio.file.Files
 import java.security.cert.CertificateFactory
+import java.time.Duration
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assertions.assertThrows
@@ -11,6 +20,31 @@ import org.junit.jupiter.api.Test
 import org.mockito.Mockito.mock
 
 class GrantsHttpTransportTest {
+    @Test
+    fun `a response that sends its headers and then stalls fails at the time limit`() {
+        val release = CountDownLatch(1)
+        val server = HttpServer.create(InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0)
+        server.createContext("/") { exchange ->
+            exchange.sendResponseHeaders(200, 0)
+            exchange.responseBody.write("{".toByteArray())
+            exchange.responseBody.flush()
+            release.await(10, TimeUnit.SECONDS)
+            exchange.close()
+        }
+        server.start()
+        try {
+            val asked = HttpRequest.newBuilder(URI.create("http://127.0.0.1:${server.address.port}/")).build()
+            val started = System.nanoTime()
+
+            assertThrows(IOException::class.java) { sendWithin(HttpClient.newHttpClient(), asked, Duration.ofSeconds(1)) }
+
+            assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(8))
+        } finally {
+            release.countDown()
+            server.stop(0)
+        }
+    }
+
     @Test
     fun `refuses a base address that is not https, and names the setting`() {
         val failure = assertThrows(IllegalStateException::class.java) {

@@ -68,7 +68,74 @@
         "working": { "type": "integer", "minimum": 0 },
         "blocked": { "type": "integer", "minimum": 0 },
         "spendTodayUsd": { "type": ["number", "null"], "minimum": 0 },
-        "asOf": { "$ref": "#/$defs/utcDateTime" }
+        "asOf": { "$ref": "#/$defs/utcDateTime" },
+        "domains": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/laneDomain" }
+        },
+        "unassigned": { "$ref": "#/$defs/laneUnassigned" }
+      }
+    },
+    "laneSpend": {
+      "type": ["number", "null"],
+      "minimum": 0
+    },
+    "laneAgent": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "state"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^(?![A-Za-z0-9._-]*(ghp_|github_pat_|[0-9a-f]{20}))[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "state": {
+          "type": "string",
+          "enum": ["working", "waiting", "blocked", "silent", "done", "failed"]
+        }
+      }
+    },
+    "laneCapability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "spendTodayUsd", "agents"],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^(?![a-z0-9/-]*(ghp_|github_pat_|[0-9a-f]{20}))[a-z][a-z0-9-]{0,39}/[a-z][a-z0-9-]{0,39}$"
+        },
+        "spendTodayUsd": { "$ref": "#/$defs/laneSpend" },
+        "agents": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/laneAgent" }
+        }
+      }
+    },
+    "laneDomain": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["domain", "spendTodayUsd", "capabilities"],
+      "properties": {
+        "domain": { "$ref": "#/$defs/slug" },
+        "spendTodayUsd": { "$ref": "#/$defs/laneSpend" },
+        "capabilities": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/laneCapability" }
+        }
+      }
+    },
+    "laneUnassigned": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spendTodayUsd", "agents"],
+      "properties": {
+        "spendTodayUsd": { "$ref": "#/$defs/laneSpend" },
+        "agents": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/laneAgent" }
+        }
       }
     },
     "mandate": {

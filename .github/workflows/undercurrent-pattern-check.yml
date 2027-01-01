@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "apps/**"
+    types: [opened, synchronize, reopened, edited]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
@@ -39,22 +40,30 @@ jobs:
       - name: Fetch the present main
         run: |
           set -euo pipefail
-          git fetch origin main
-          echo "MAIN_SHA=$(git rev-parse origin/main)" >> "$GITHUB_ENV"
+          git fetch origin +refs/heads/main:refs/remotes/origin/main
+          main_sha="$(git rev-parse --verify refs/remotes/origin/main)" || { echo "git rev-parse cannot read refs/remotes/origin/main, so the check has no present main. Check that the fetch above reached origin main, then push again." >&2; exit 1; }
+          echo "MAIN_SHA=$main_sha" >> "$GITHUB_ENV"
       - name: Find the merge base of the pull request
         run: |
           set -euo pipefail
-          echo "BASE=$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" >> "$GITHUB_ENV"
+          base="$(git merge-base "$MAIN_SHA" "$HEAD_SHA")" || { echo "git merge-base failed for main at $MAIN_SHA and the head $HEAD_SHA, so the check has no base. Check that both commits are in the checkout, then push again." >&2; exit 1; }
+          echo "BASE=$base" >> "$GITHUB_ENV"
       - name: Find the published app folders that the pull request changes
         id: changed
         run: |
           set -euo pipefail
-          files="$(git -C "$GITHUB_WORKSPACE" -c core.quotePath=false diff --no-renames --name-only "$BASE" "$HEAD_SHA")"
           changed=()
           for app in $PUBLISHED_APPS; do
-            if grep -q "^$app/" <<< "$files"; then
-              changed+=("$app")
-            fi
+            status=0
+            git -C "$GITHUB_WORKSPACE" diff --quiet --ignore-submodules=none "$BASE" "$HEAD_SHA" -- "$app/" || status=$?
+            case "$status" in
+              0) ;;
+              1) changed+=("$app") ;;
+              *)
+                echo "git diff failed with exit code $status while it compared $app with the merge base $BASE, so the check cannot tell whether $app changed. Check that the merge base and the head are in the checkout, then push again." >&2
+                exit 1
+                ;;
+            esac
           done
           if [[ ${#changed[@]} -eq 0 ]]; then
             echo "Nothing needs the pattern check: the pull request changes no published app folder below apps/. Published app folders: $PUBLISHED_APPS."

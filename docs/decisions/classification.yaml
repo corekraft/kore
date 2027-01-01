@@ -1867,4 +1867,9 @@
       "home": "identity",
       "why": "Decides that the Grants readiness group always includes the database health, that the liveness group never includes it, and that Grants still does not start without a database address, which the identity domain owns.",
     },
+  "0506":
+    {
+      "home": "policy",
+      "why": "Decides that a catalog component marks its namespace as an application namespace, and that one rule defines the platform namespaces for the admission gate and the Crossplane Secret binding.",
+    },
 }

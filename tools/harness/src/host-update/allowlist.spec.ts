@@ -50,4 +50,15 @@ describe("the host update lists", () => {
   it("names the one label that holds the rollout stopped", () => {
     expect(ROLLOUT_STOP_LABEL).toBe("vps-rollout-stop");
   });
+
+  it("no allowlist prefix covers the judge role path", () => {
+    const judgePath = "infra/hosts/vps/roles/judge/";
+    const prefixes = [...APPLY_PREFIXES, INERT_PREFIX, ...SETTINGS_PREFIXES];
+    expect(
+      prefixes.filter(
+        (prefix) =>
+          judgePath.startsWith(prefix) || prefix.startsWith(judgePath),
+      ),
+    ).toEqual([]);
+  });
 });

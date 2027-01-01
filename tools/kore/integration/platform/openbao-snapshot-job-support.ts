@@ -1,14 +1,20 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { access, readdir } from "node:fs/promises";
+import { join } from "node:path";
 import {
+  findRoot,
   loadOpenBaoSealKeyId,
+  loadRepository,
   type Repository,
 } from "../../src/config/index.js";
 import { helmTemplateArgs } from "../../src/platform/index.js";
 import { withAbsoluteChart } from "../../src/testing/index.js";
 import {
   copyFacts,
+  throwawayRecipients,
   vpsRepository,
+  withBackupImage,
 } from "../contracts/secrets/backup-copy-support.js";
 
 export const snapshotTemplate = "templates/openbao-snapshot-job.yaml";
@@ -42,6 +48,7 @@ export interface Container {
     volumeMounts?: unknown[];
     env: { name: string; value?: string }[];
   }[];
+  initContainers?: unknown[];
   volumes?: unknown[];
 }
 
@@ -126,6 +133,123 @@ interface Resources {
   limits: Record<string, string>;
 }
 
-export function resourcesOf(job: Container): Resources {
-  return (job.containers![0] as unknown as { resources: Resources }).resources;
+export function resourcesOfEachContainer(job: Container): Resources[] {
+  const containers = [...job.containers!, ...(job.initContainers ?? [])];
+  return containers.map(
+    (container) => (container as unknown as { resources: Resources }).resources,
+  );
+}
+
+export interface SnapshotEnvironment {
+  name: string;
+  requires: string[];
+}
+
+const snapshotFlag = "openbao-snapshots";
+const backupFlag = "database-backups";
+const sealKeyFlag = "openbao-restore-login";
+const backupEndpointName = "KORE_BACKUP_ENDPOINT";
+const backupEndpointForTest = "https://kore-backup.test.invalid";
+
+export async function snapshotEnvironments(): Promise<SnapshotEnvironment[]> {
+  const found: SnapshotEnvironment[] = [];
+  for (const name of await environmentNames()) {
+    const repository = await loadRepository(name);
+    if (repository.environment.backup?.target === undefined) {
+      continue;
+    }
+    const entry = repository.flags.flags.find(
+      (flag) => flag.name === snapshotFlag,
+    );
+    if (entry === undefined || !(entry.applies ?? []).includes(name)) {
+      continue;
+    }
+    const sealKeyEntry = repository.flags.flags.find(
+      (flag) => flag.name === sealKeyFlag,
+    );
+    const sealKeyFlags =
+      sealKeyEntry !== undefined && (sealKeyEntry.applies ?? []).includes(name)
+        ? [sealKeyFlag]
+        : [];
+    found.push({
+      name,
+      requires: [...(entry.requires ?? []), ...sealKeyFlags],
+    });
+  }
+  return found;
+}
+
+export async function snapshotOverlay(
+  environment: SnapshotEnvironment,
+  databaseBackups: boolean,
+): Promise<Repository> {
+  const features: Record<string, boolean> = { [snapshotFlag]: true };
+  for (const required of environment.requires) {
+    features[required] = true;
+  }
+  features[backupFlag] = databaseBackups;
+  const loaded = await loadRepository(environment.name, undefined, {
+    features,
+  });
+  if (!databaseBackups) {
+    return loaded;
+  }
+  return {
+    ...loaded,
+    sopsRecipients: throwawayRecipients,
+    approved: withBackupImage(loaded.approved),
+  };
+}
+
+export async function snapshotJobOfOverlay(
+  environment: SnapshotEnvironment,
+): Promise<Container> {
+  const repository = await snapshotOverlay(environment, true);
+  const [cronJob] = documentsOf(
+    renderTemplate(repository, snapshotTemplate, egress),
+  ).filter((document) => document.kind === "CronJob");
+  assert.ok(
+    cronJob,
+    `the real overlay of ${environment.name} with openbao-snapshots and database-backups on renders the snapshot CronJob`,
+  );
+  return cronJob.spec!.jobTemplate!.spec.template.spec;
+}
+
+export async function withBackupEndpoint<T>(
+  body: () => Promise<T>,
+): Promise<T> {
+  const previous = process.env[backupEndpointName];
+  process.env[backupEndpointName] = backupEndpointForTest;
+  try {
+    return await body();
+  } finally {
+    if (previous === undefined) {
+      delete process.env[backupEndpointName];
+    } else {
+      process.env[backupEndpointName] = previous;
+    }
+  }
+}
+
+async function environmentNames(): Promise<string[]> {
+  const environments = join(await findRoot(), "infra/environments");
+  const names: string[] = [];
+  for (const entry of await readdir(environments, { withFileTypes: true })) {
+    if (
+      entry.isDirectory() &&
+      (await exists(join(environments, entry.name, "environment.yaml")))
+    ) {
+      names.push(entry.name);
+    }
+  }
+  return names;
+}
+
+async function exists(path: string): Promise<boolean> {
+  try {
+    await access(path);
+    return true;
+  } catch {
+    return false;
+  }
 }

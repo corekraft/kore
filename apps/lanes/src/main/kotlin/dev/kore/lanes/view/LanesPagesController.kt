@@ -52,7 +52,7 @@ class LanesPagesController(
         return page("Lanes: ${HtmlUtils.htmlEscape(product)}", productPage.render(product))
     }
 
-    private fun viewIsOn(): Boolean = isOn(FLAG, flags)
+    private fun viewIsOn(): Boolean = isOn("lanes-view", flags)
 
     private fun signInRedirect(): ResponseEntity<Any> =
         ResponseEntity.status(HttpStatus.FOUND).location(URI.create(SecurityConfiguration.SIGN_IN_PATH)).build()

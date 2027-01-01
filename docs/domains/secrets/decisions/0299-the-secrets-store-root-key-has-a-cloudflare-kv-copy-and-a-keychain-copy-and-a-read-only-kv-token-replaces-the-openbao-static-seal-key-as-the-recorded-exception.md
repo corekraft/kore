@@ -97,3 +97,11 @@ The owner does these steps by hand. No agent reads, moves or prints a key.
 1. Make the KV namespace in the existing Cloudflare account. Write the root key into it as one value.
 2. Make the read token. Limit it to read rights on that one KV namespace. Place it in the root-only file on the host, with mode 0400.
 3. Make the keychain copy. Store the same root key in the keychain of the owner's Mac.
+
+## Refinement, 2027-01-01: the key stays in pod memory, and the swap check of a virtual machine does not see its host
+
+- The OpenBao server runs as user 100, and the memory-only file of the host belongs to root. So the server cannot read that file. An init container must copy the root key into a memory-only volume of the pod, as the init container `place-seal-key` does on kore-vps today.
+- The copy in the pod stays until the pod goes away. The host deletes only its own file. This is the third place that holds the key in memory, beside the host file and the server process. It is part of the point "key copy in the memory of the store".
+- A container that starts again in the same pod still finds the key. A new pod does not, because the host has removed the file. [Fill the OpenBao seal key file in memory at host boot from the Cloudflare KV copy](https://github.com/corekraft/kore/issues/6621) must cover that case. Until then the store stays sealed after a new pod.
+- The values file `infra/environments/common/values/openbao-memory-seal.yaml` has no such init container yet. The `openbao` flag stays off in kore-nonprod and kore-prod until it has one.
+- The swap check of the boot step sees only the swap of the virtual machine. It does not see the swap of the host kore-epyc. So a pass of that check does not open the gate above. Only [Turn off or encrypt the swap of kore-epyc before a real secret value enters a store](https://github.com/corekraft/kore/issues/9731) opens it.

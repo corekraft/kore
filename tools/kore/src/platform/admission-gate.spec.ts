@@ -1,6 +1,7 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { featureEnabled, isLocalProvider } from "../config/index.js";
 import { declaredGateParameters } from "./admission-gate-schema.js";
+import { fixedSystemNamespaces } from "./platform-namespaces.js";
 import {
   applicationAdmissionDenyFlag,
   admissionGate,
@@ -26,12 +27,17 @@ import {
   runnerFake,
 } from "./gate-unit-support.js";
 
-vi.mock("../config/index.js");
+vi.mock("../config/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../config/index.js")>()),
+  featureEnabled: vi.fn(),
+  isLocalProvider: vi.fn(),
+}));
 vi.mock("./admission-gate-schema.js");
 
 const repository = repositoryOf({ kubeContext: "k3d-kore-local" }, [
   componentOf("registry", { namespace: "registry-ns" }),
 ]);
+const platformList = [...fixedSystemNamespaces, "registry-ns"].sort();
 const current = platformGeneration(repository);
 const absent = commandFailure(
   'error: the server doesn\'t have a resource type "koreapplicationadmission"',
@@ -83,12 +89,7 @@ test("the gate is dryrun, matches the application kinds, and lists every platfor
     apiGroups: ["apps", "batch"],
     kinds: expect.arrayContaining(["Deployment", "Job", "CronJob"]),
   });
-  expect(gate.spec.parameters.platformNamespaces).toEqual([
-    "kube-node-lease",
-    "kube-public",
-    "kube-system",
-    "registry-ns",
-  ]);
+  expect(gate.spec.parameters.platformNamespaces).toEqual(platformList);
 });
 
 test("while database-backups is off, the gate lists the same platform namespaces as main and names no backup namespace", () => {
@@ -97,14 +98,7 @@ test("while database-backups is off, the gate lists the same platform namespaces
   const names = admissionGate(repository, "closed").spec.parameters
     .platformNamespaces;
 
-  expect(JSON.stringify(names)).toBe(
-    JSON.stringify([
-      "kube-node-lease",
-      "kube-public",
-      "kube-system",
-      "registry-ns",
-    ]),
-  );
+  expect(JSON.stringify(names)).toBe(JSON.stringify(platformList));
 });
 
 test("while database-backups is on, the gate also lists the backup job namespace and the freshness namespace", () => {
@@ -115,14 +109,9 @@ test("while database-backups is on, the gate also lists the backup job namespace
   const names = admissionGate(repository, "closed").spec.parameters
     .platformNamespaces;
 
-  expect(names).toEqual([
-    "kore-backup",
-    "kore-backup-freshness",
-    "kube-node-lease",
-    "kube-public",
-    "kube-system",
-    "registry-ns",
-  ]);
+  expect(names).toEqual(
+    ["kore-backup", "kore-backup-freshness", ...platformList].sort(),
+  );
 });
 
 test("the gate denies application workloads while application-admission-deny is on", () => {

@@ -12,6 +12,7 @@ data class ShapeRefusal(val code: String, val message: String) {
         const val TOO_MANY_GRANTS = "TOO_MANY_GRANTS"
         const val UNKNOWN_GRANT = "UNKNOWN_GRANT"
         const val NO_IDENTITY_PORT = "NO_IDENTITY_PORT"
+        const val GRANT_NEEDS_MARK = "GRANT_NEEDS_MARK"
     }
 }
 

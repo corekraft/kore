@@ -1,9 +1,11 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   readDatabase,
+  realDeps,
   scanTarget,
   updateDatabase,
 } from "./image-scan-runner.js";
+import { outputLimitBytes } from "./image-scan-spawn.js";
 import {
   dbJson,
   exited,
@@ -13,6 +15,29 @@ import {
   sbom,
   timedOut,
 } from "./image-scan.fixtures.js";
+
+const spawnSync = vi.hoisted(() => vi.fn());
+vi.mock("node:child_process", () => ({ spawnSync }));
+
+test("ends a hung tool with SIGKILL when its time limit passes", () => {
+  spawnSync.mockReturnValue({
+    status: 0,
+    stdout: "",
+    stderr: "",
+    error: undefined,
+  });
+  realDeps.run("syft", ["docker:reference"], {
+    timeoutMs: 300_000,
+    env: { PATH: "/tools" },
+  });
+  expect(spawnSync).toHaveBeenCalledWith("syft", ["docker:reference"], {
+    encoding: "utf8",
+    maxBuffer: outputLimitBytes,
+    timeout: 300_000,
+    env: { PATH: "/tools" },
+    killSignal: "SIGKILL",
+  });
+});
 
 test("runs Syft on the built image and Grype on its SBOM, then reads the findings", () => {
   const deps = fakeDeps({});

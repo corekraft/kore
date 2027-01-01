@@ -6,6 +6,7 @@ import dev.kore.agentruntime.admission.SHAPE_CONFLICT
 import dev.kore.agentruntime.flags.CALLER_TOKENS
 import dev.kore.agentruntime.flags.FlagSource
 import dev.kore.agentruntime.flags.GRANTS
+import dev.kore.agentruntime.flags.TRANSCRIPT_VOLUME
 import dev.kore.agentruntime.identity.IdentityAnswer
 import dev.kore.agentruntime.identity.IdentityRequest
 import dev.kore.agentruntime.identity.SANDBOX_CONFLICT
@@ -18,6 +19,7 @@ import dev.kore.agentruntime.shape.ShapeCheck
 import dev.kore.agentruntime.shape.ShapeRefusal
 import dev.kore.agentruntime.shape.WorkloadShape
 import dev.kore.agentruntime.transcript.TranscriptRoom
+import dev.kore.agentruntime.transcript.TranscriptVolume
 import dev.kore.agentruntime.undercurrent.SandboxReports
 import jakarta.annotation.PreDestroy
 import java.time.Clock
@@ -71,6 +73,7 @@ class SandboxService(
     private val reports: SandboxReports? = null,
     private val grants: () -> Set<String> = { emptySet() },
     private val transcriptRoom: TranscriptRoom? = null,
+    private val transcriptVolume: TranscriptVolume? = null,
 ) {
     private val ends = EndRules(settings.expiry)
     private val identityLifetime = Duration.ofHours(minOf(settings.expiry.aliveHours, MAX_IDENTITY_HOURS).toLong())
@@ -94,6 +97,12 @@ class SandboxService(
     val archiveOrResultsSet: Boolean get() = !noArchive || results !== NoResults
     val filterWired: Boolean get() = credentialFilter !== NoFilter
     val archiveNote: String? = NO_ARCHIVE_NOTE.takeIf { noArchive }
+
+    private fun archiveFor(suborg: String, signIn: Boolean): ArchivePort? = when {
+        archive !== NoArchiveAdapter -> archive
+        signIn -> null
+        else -> transcriptVolume?.storeFor(suborg)
+    }
 
     init {
         archiveNote?.let { log.warn(it) }
@@ -383,6 +392,15 @@ class SandboxService(
                 ),
             )
         }
+        if (!request.signIn) {
+            throw ShapeRefused(
+                ShapeRefusal(
+                    ShapeRefusal.GRANT_NEEDS_MARK,
+                    "blocked: the shape names the grant ${names.joinToString()}, and a start with a grant must be marked " +
+                        "for sign-in; send signIn true with the grant, or send secrets as an empty list",
+                ),
+            )
+        }
         return name
     }
 
@@ -629,15 +647,22 @@ class SandboxService(
 
     fun ended(suborg: String): List<EndedSandbox> = history.endedOf(suborg)
 
-    internal fun finishEnds() = eachOne(history.pendingEnds()) { id ->
-        try {
-            if (locked(sandboxLocks, id) { finishEnd(id) }) {
-                kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
+    internal fun finishEnds() {
+        eachOne(history.pendingEnds()) { id ->
+            try {
+                if (locked(sandboxLocks, id) { finishEnd(id) }) {
+                    kept[id]?.let { freePlace(it.spec) } ?: admission?.release(id)
+                }
+            } catch (failed: SandboxActionFailed) {
+                finishedLater(id, failed)
+                if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
             }
-        } catch (failed: SandboxActionFailed) {
-            finishedLater(id, failed)
-            if (history.endedAtOnce(id)) notDeleted(id, failed.withoutOutput)
         }
+        eachOne(history.pendingTranscriptEnds()) { id -> locked(sandboxLocks, id) { completeTranscriptEnd(id) } }
+    }
+
+    private fun completeTranscriptEnd(id: String) {
+        if (cluster.find(id) == null) history.finishTranscriptEnd(id)
     }
 
     private fun <T> eachOne(all: Iterable<T>, run: (T) -> Unit) {
@@ -660,6 +685,7 @@ class SandboxService(
         if (live?.state == SandboxState.ARCHIVING) return false
         live?.let { signOutAgain(merged(it)) }
         cluster.delete(id)
+        history.pendingEnd(id)?.let { recordTranscriptEnd(it) }
         history.finishEnd(id)
         kept[id]?.let { record -> keep(record) { it.copy(state = SandboxState.GONE) } }
         return true
@@ -784,13 +810,25 @@ class SandboxService(
         signOut(record)
         revokeOrKeep(record)
         val signed = history.wasSignedOut(id)
-        val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed, reason)
+        val endedAt = clock.instant()
+        val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed, reason)
         val lastEnd = LastEnd.NO_ADAPTER_UNREAD.takeIf { noArchive && reason == EndReason.LOST }
         history.ending(
-            PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, causeOf(reason)),
+            PendingEnd(
+                ended,
+                spec.requestKey,
+                lastEnd,
+                id in signInUnchecked,
+                id in signOutFailed,
+                causeOf(reason),
+                transcriptMark(spec),
+            ),
         )
         reports?.sandboxChanged(record.copy(state = SandboxState.GONE))
         cluster.delete(id)
+        if (flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)) {
+            history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
+        }
         history.finishEnd(id)
         kept.remove(id)
         admission?.release(id)
@@ -800,6 +838,16 @@ class SandboxService(
         EndReason.CRASHED -> EndCause.CRASHED
         EndReason.SUSPENDED -> EndCause.SUSPENDED
         EndReason.LOST -> EndCause.LOST
+    }
+
+    private fun transcriptMark(spec: SandboxSpec): Boolean? =
+        spec.signIn.takeIf { flags.isOn(TRANSCRIPT_VOLUME, spec.suborg) }
+
+    private fun recordTranscriptEnd(end: PendingEnd) {
+        val marked = end.marked ?: return
+        if (flags.isOn(TRANSCRIPT_VOLUME, end.ended.suborg)) {
+            history.transcriptEnded(end.ended.id, end.ended.suborg, end.ended.endedAt, marked)
+        }
     }
 
     private fun finishedLater(id: String, failed: RuntimeException) {
@@ -817,7 +865,8 @@ class SandboxService(
     internal fun archiveAtWarning(id: String) = locked(sandboxLocks, id) {
         val record = find(id)
         if (record.earlyArchive == null) {
-            when (val result = archive.archive(record)) {
+            val result = archiveFor(record.spec.suborg, record.spec.signIn)?.archive(record) ?: ArchiveResult.NotSet
+            when (result) {
                 is ArchiveResult.Confirmed -> keep(record) { it.copy(earlyArchive = result) }
                 is ArchiveResult.Failed ->
                     log.warn(
@@ -902,7 +951,7 @@ class SandboxService(
 
     private fun archiveAndDelete(record: SandboxRecord, cause: SandboxEnd?): SandboxRecord {
         val id = record.spec.id
-        val unarchivable = record.spec.signIn && noArchive
+        val unarchivable = record.spec.signIn && archiveFor(record.spec.suborg, true) == null
         val read = unarchivable && readLastResults(id)
         val state = SandboxTransitions.next(record.state, SandboxEvent.BEGIN_ARCHIVE)
         if (record.spec.signIn) signOut(record)
@@ -920,7 +969,7 @@ class SandboxService(
             revokeOrKeep(record)
             return delete(record, archiving, null, if (read) LastEnd.NO_ADAPTER else LastEnd.NO_ADAPTER_UNREAD)
         }
-        val archived = archive.archive(archiving)
+        val archived = archiveFor(record.spec.suborg, record.spec.signIn)?.archive(archiving) ?: ArchiveResult.NotSet
         val lastDay = record.spec.signIn && ends.pastLastEnd(record, clock.instant())
         if (archived !is ArchiveResult.Confirmed && !lastDay) {
             throw ArchiveNotConfirmed(id, archiveCause(archived))
@@ -991,17 +1040,29 @@ class SandboxService(
         lastEnd: LastEnd?,
     ): SandboxRecord {
         val id = record.spec.id
+        val spec = record.spec
+        val endedAt = clock.instant()
+        val volume = flags.isOn(TRANSCRIPT_VOLUME, spec.suborg)
         if (record.spec.signIn) {
-            val spec = record.spec
             val signed = history.wasSignedOut(id)
-            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, clock.instant(), signed)
+            val ended = EndedSandbox(id, spec.suborg, record.holder, spec.lane, endedAt, signed)
             val expired = archiving.endedBy == SandboxEnd.EXPIRY
-            val cause = if (expired) ends.cause(record, clock.instant()) else EndCause.STOPPED
+            val cause = if (expired) ends.cause(record, endedAt) else EndCause.STOPPED
             history.ending(
-                PendingEnd(ended, spec.requestKey, lastEnd, id in signInUnchecked, id in signOutFailed, cause),
+                PendingEnd(
+                    ended,
+                    spec.requestKey,
+                    lastEnd,
+                    id in signInUnchecked,
+                    id in signOutFailed,
+                    cause,
+                    transcriptMark(spec),
+                ),
             )
         }
+        if (volume) history.transcriptEnding(id, spec.suborg, endedAt, spec.signIn)
         cluster.delete(id)
+        if (volume) history.transcriptEnded(id, spec.suborg, endedAt, spec.signIn)
         history.finishEnd(id)
         val gone = keep(archiving) {
             it.copy(

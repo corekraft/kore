@@ -26,6 +26,7 @@ import dev.kore.agentruntime.flags.WARM_POOL_SUBJECT
 import dev.kore.agentruntime.identity.WorkerIdentityPort
 import dev.kore.agentruntime.result.GitHubHosts
 import dev.kore.agentruntime.result.HttpGitHubTransport
+import dev.kore.agentruntime.sandbox.AlertPort
 import dev.kore.agentruntime.sandbox.ArchivePort
 import dev.kore.agentruntime.sandbox.CredentialFilter
 import dev.kore.agentruntime.sandbox.NoArchiveAdapter
@@ -52,6 +53,7 @@ import dev.kore.agentruntime.substrate.RouterTls
 import dev.kore.agentruntime.substrate.SandboxRecordFiles
 import dev.kore.agentruntime.substrate.SubstrateSandboxCluster
 import dev.kore.agentruntime.substrate.withTemplateFile
+import dev.kore.agentruntime.transcript.TranscriptVolume
 import dev.kore.agentruntime.work.GitHubTicketSources
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSources
@@ -180,6 +182,10 @@ class AgentRuntimeConfiguration {
     }
 
     @Bean
+    fun transcriptVolume(settings: AgentRuntimeSettings, flags: FlagSource): TranscriptVolume =
+        TranscriptVolume(flags, Path.of(settings.transcripts.directory), settings.links.transcriptBase)
+
+    @Bean
     fun sandboxService(
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
@@ -196,6 +202,7 @@ class AgentRuntimeConfiguration {
         person: PersonValues,
         credentialFilter: ObjectProvider<CredentialFilter>,
         reports: SandboxReports,
+        transcripts: TranscriptVolume,
     ): SandboxService = SandboxService(
         cluster,
         settings,
@@ -213,6 +220,10 @@ class AgentRuntimeConfiguration {
         credentialFilter = credentialFilter.getIfAvailable { NoFilter },
         reports = reports,
         grants = { EgressPolicy.grantNames() },
+        transcriptRoom = transcripts.room(
+            AlertPort { LoggerFactory.getLogger("dev.kore.agentruntime.transcript").error("ALARM: {}", it) },
+        ),
+        transcriptVolume = transcripts,
     )
 
     @Bean

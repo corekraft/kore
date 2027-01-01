@@ -87,6 +87,7 @@ export const grantsValues: [string, string][] = [
   ["grants.caConfigMap", "made-up-grants-ca"],
   ["grants.caKey", "ca.pem"],
   ["grants.clientId", "made-up-client"],
+  ["grants.suborg", "acme"],
   ["grants.realmCaConfigMap", "kore-local-ca"],
   ["grants.realmCaKey", "ca.crt"],
   ["grants.realmTokenUrl", "https://realm.made-up.example.invalid/token"],
@@ -98,6 +99,12 @@ export const grantsValues: [string, string][] = [
   ["grants.realmEgress.namespace", "made-up-realm-ns"],
   ["grants.realmEgress.podLabel", "made-up-realm"],
   ["grants.realmEgress.podPort", "8444"],
+];
+
+export const grantsGatewayValues: [string, string][] = [
+  ...grantsValues.filter(([name]) => !name.endsWith(".podLabel")),
+  ["grants.grantsEgress.gateway", "kore-gateway"],
+  ["grants.realmEgress.gateway", "kore-gateway"],
 ];
 
 export function grantsOn(...pairs: [string, string][]): string[] {
@@ -162,6 +169,44 @@ export const realmEgressRule = {
   ],
 };
 
+export const gatewayGrantsEgressRule = {
+  to: [
+    {
+      namespaceSelector: {
+        matchLabels: {
+          "kubernetes.io/metadata.name": "made-up-grants-ns",
+        },
+      },
+      podSelector: {
+        matchLabels: { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
+      },
+    },
+  ],
+  ports: [
+    { protocol: "TCP", port: 9443 },
+    { protocol: "TCP", port: 15008 },
+  ],
+};
+
+export const gatewayRealmEgressRule = {
+  to: [
+    {
+      namespaceSelector: {
+        matchLabels: {
+          "kubernetes.io/metadata.name": "made-up-realm-ns",
+        },
+      },
+      podSelector: {
+        matchLabels: { "gateway.networking.k8s.io/gateway-name": "kore-gateway" },
+      },
+    },
+  ],
+  ports: [
+    { protocol: "TCP", port: 8444 },
+    { protocol: "TCP", port: 15008 },
+  ],
+};
+
 export function expectGrantsEnvironment(stdout: string): void {
   const container = podOf(stdout).containers[0]!;
   const environment = Object.fromEntries(
@@ -172,6 +217,7 @@ export function expectGrantsEnvironment(stdout: string): void {
     AGENTRUNTIME_GRANTS_BASEURL: "https://grants.made-up.example.invalid",
     AGENTRUNTIME_GRANTS_CAFILE: "/var/run/secrets/grants-ca/ca.pem",
     AGENTRUNTIME_GRANTS_CLIENTID: "made-up-client",
+    AGENTRUNTIME_GRANTS_SUBORG: "acme",
     AGENTRUNTIME_GRANTS_REALMTOKENURL:
       "https://realm.made-up.example.invalid/token",
     AGENTRUNTIME_GRANTS_REALMCAFILE: "/var/run/secrets/grants-realm-ca/ca.crt",
