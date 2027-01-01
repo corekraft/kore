@@ -2,7 +2,7 @@
 status: accepted
 summary: The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount, the Kubernetes auth method and its backend config, beside the kore-suborgs role and templated policy, which reverses "Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg"'s self-initialization-only ownership for those objects.
 date: 2026-12-02
-last-verified: 2026-12-02
+last-verified: 2026-12-29
 ---
 
 # ADR 0207: The pinned OpenTofu vault config owns OpenBao's secret/ KV v2 mount and Kubernetes auth method, beside the kore-suborgs role and templated policy
@@ -80,3 +80,69 @@ The service account of OpenBao can ask the cluster whether a token is valid. The
 ### Checked and not checked
 
 The source of OpenBao 2.7.3 shows this: with a CA set and no `token_reviewer_jwt`, OpenBao still uses its local token. Nobody ran a render or a live login. The pull request that changes the chart value shows with a render that no environment changes.
+
+## Refinement, 2026-12-29: the stack holds the signing objects of the database backup job
+
+This refinement widens the stack scope of this record to the signing objects of the database backup job. It changes no other decision here.
+
+### Context
+
+The backup job signs the SHA-256 digest of each database dump with a key that the store holds, so that a restore can check the dump. The signing objects sit in the same stack, beside the objects of the Decision above. This record did not name them, so its stack scope did not cover them. The stack's README lists them now.
+
+### Decision
+
+- While the flag `database-backups` is true, the stack holds the policy `kore-backup-dump-signing` and the role `kore-backup-dump-signing` on the Kubernetes auth mount. The policy grants `update` on the `sha2-256` sign path of the key and on no other path. The role binds only the service account `kore-backup-daily` in the namespace `kore-backup`, with the audience `openbao-backup-sign`.
+- While the flag `database-backups` is true or the variable `dump_signing_key_retained` is true, the stack holds the transit mount `kore-backup-signing` and its one key `backup-dump`, of type ecdsa-p256, never exported, with no plaintext backup and no deletion.
+- The output `dump_signing_public_keys` follows the key, not the flag. It lists the public key of every key version, sorted, and holds no secret. It is non-empty while the store holds the key and empty while neither the flag nor the variable is true.
+- The signing mount and its key carry `prevent_destroy`. The variable `dump_signing_key_retained` defaults to false. An operator sets it true only on a store that already holds the mount and the key, in the same change that turns the flag false.
+- With the flag false and the variable true, the plan removes the signing policy and the signing role only. The backup job then has no access. The mount, the key and the output stay.
+- With the flag false and the variable false, a plan on a store that holds the key fails before any write.
+- Retiring the key is a separate decision. Neither the flag nor the variable makes it.
+
+### Reason
+
+A restore accepts a signature that one listed key verifies, and git holds that list. A key that a flag change could delete would take every signed dump with it. The mount and the key therefore stay when the flag goes off, and the variable keeps them. The flag off removes the access of the backup job, which the earlier design could not do. The output lets git hold the public keys, which are not secrets.
+
+### Price
+
+A store that holds the key cannot retire it through this stack. The retirement needs its own decision. The operator also sets the variable in the same change as the flag, so the two variables must be read together.
+
+### Checked and not checked
+
+The offline tests render the objects. On 2026-12-29 a throwaway OpenBao container of the pinned image `quay.io/openbao/openbao:2.7.3`, at its pinned digest, held the signing objects. That run was made before the second variable existed. With the flag on, an apply created them and a second plan showed no change. With the flag off, a plan and an apply were both refused before any write, and the role, the policy, the mount and the key stayed. The store refused the delete of the key, because its `deletion_allowed` is false. The plan named the signing mount, not the key, so the key's own `prevent_destroy` was not reached in that run. The container was not a cluster, and no check ran against kore-nonprod. That run covers the path of the flag off with the second variable off.
+
+The path with the second variable on is proved only against the fake OpenBao on 127.0.0.1, by the spec `openbao-vault-stack-signing.spec.ts`. It applies with the flag on, and then plans the flag off with the variable on: the plan deletes the signing policy and the signing role, and no delete of the mount or the key. It also plans the flag off with the variable off on that state: the plan fails with `prevent_destroy`, and it writes nothing. The fake server answers the transit key routes that the stack uses. It does not prove the store's own answers, and it does not prove the key-delete refusal of the store. Nothing was proved against a cluster.
+
+## Refinement, 2026-12-29: the sign-in test roles and the token self rights
+
+This refinement adds objects to the stack for the sign-in test user. It does not change the owner split in the Decision above.
+
+### Decision
+
+- The stack holds two sign-in test policies and two Kubernetes-auth roles. Each role binds one ServiceAccount in the namespace `kore-signin-test`, takes the audience `openbao`, gives tokens that live 60 seconds with no default policy, and takes its own policy only:
+  - The role `kore-signin-test-job` binds the ServiceAccount `signin-test-job` and takes the policy `kore-signin-test-job`. The policy creates, updates and reads `secret/data/kore-signin-test/signin-test-password`, and deletes `secret/metadata/kore-signin-test/signin-test-password`.
+  - The role `kore-signin-test-sweeper` binds the ServiceAccount `signin-test-sweeper` and takes the policy `kore-signin-test-sweeper`. The policy deletes `secret/metadata/kore-signin-test/signin-test-password` and nothing else.
+- Both sign-in policies and the `kore-suborgs` policy grant the token self rights: `auth/token/lookup-self` with `read`, and `auth/token/revoke-self` with `update`. A caller can read and revoke only its own token.
+- The reason for the sign-in roles is that the job writes the sign-in test password and the sweeper deletes its metadata. The reason for the token self rights on `kore-suborgs` is External Secrets, pinned at version 2.14.0. When its Vault token cache is off, `Close` in `providers/v1/vault/client.go` calls `revokeTokenIfValid` in `auth.go`. That function calls `lookup-self` and then `revoke-self`. This repository does not turn the cache on. No run proved these calls against this store.
+- Both sign-in roles set `token_no_default_policy = true`, so their tokens carry no `default` policy. For that reason each sign-in policy grants `lookup-self` and `revoke-self` itself.
+- The sign-in test job and the sign-in test sweeper will use these roles. Today the password is a Kubernetes Secret named `signin-test-password` in the namespace `kore-signin-test`. The job creates it, and the sweeper deletes it.
+
+### Exception: the sign-in test job writes its first value straight into the store
+
+The sign-in test job writes the sign-in test password straight into the store, not through the secrets API. The check on a first value sits in the secrets API, so this write skips that check. The write is a recorded exception to [Application secrets never enter git, not even encrypted](0292-application-secrets-never-enter-git-not-even-encrypted-they-enter-the-platform-only-through-the-secrets-api-of-the-secrets-product-the-store-keeps-them-encrypted-at-rest.md). Until the store runs in an environment, the Kubernetes Secret of today is also a recorded exception to [Secrets live only in the secrets store](../../../principles/platform/secrets-live-in-the-store.md).
+The readers of the Kubernetes Secret `signin-test-password` are a cluster administrator, root on a node, the ServiceAccount `signin-test-job` and `provider-keycloak`. The chart takes the password of its User from this Secret. Each service account that can read all Secrets of the cluster is also a reader; [The backup write key is a recorded exception to secrets living only in the store](../../data-protection/decisions/0397-the-backup-write-key-is-a-recorded-exception-to-secrets-living-only-in-the-store.md) lists them. An identity that can create a pod in the namespace `kore-signin-test` can also read the Secret. Each run of the job makes a new value, and the job or the sweeper deletes the Secret.
+
+The exception has five limits:
+
+- (a) One path and one value. The job makes the value itself, at the path `secret/data/kore-signin-test/signin-test-password`. It is for one test person. The job may not write to the store before a test proves that the value is in use for at most 30 minutes.
+- (b) No person and no other service writes to that path. The stack's policies grant no other caller a write there. `kore-signin-test-job` is the job's own policy and creates, updates and reads the path. `kore-signin-test-sweeper` deletes the path's metadata and writes no value. `kore-suborgs` reads only below `kore-suborgs/`. `secrets-api-<suborg>` writes only below `kore-suborgs/`, and a suborg name may not start with `kore-`. `kore-openbao-snapshot` reads only the raft snapshot. The operator token that applies the stack can still write this path. No policy of the stack can stop that.
+- (c) The job may not write to the store before a test proves that, until the backup proof stands, as [restore drills prove each backup](../../../principles/safety/restore-drills-prove-each-backup.md) requires, the value begins with `made-up-`.
+- (d) The job may not write to the store before the chart holds limit (d): the job keeps the Kubernetes Secret `signin-test-password` of today until the store runs in that environment.
+- (e) On 2026-12-29 the owner allowed the exception. The [comment that holds the acceptance](https://github.com/corekraft/kore/pull/9729#issuecomment-8251086199) records the owner's answer. It applies only on `kore-local` and `kore-nonprod`, for at most 30 minutes. It never applies to `kore-prod`. The stack takes only these two cluster names.
+
+Limits (c) and (d) are later work in the chart. This record changes no chart.
+
+### Consequences
+
+- The four sign-in objects have no `prevent_destroy`, so a plan may delete or replace them. The delete and replace check covers the six objects that have it, as the stack's README states.
+- No flag turns the sign-in objects on, and nothing applies them.

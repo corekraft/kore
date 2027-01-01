@@ -24,6 +24,11 @@ const CHARTS = [
   "kore-local-tls",
   "kore-agent-sandbox-runtime-classes",
   "kore-platform-config",
+  "kore-canary-prober",
+  "kore-signin-test-user",
+  "kore-image-digest-check",
+  "kore-hostname-ownership-listener-sets-templates",
+  "kore-hostname-ownership-listener-sets",
 ];
 
 async function workflow(): Promise<string> {
@@ -44,6 +49,20 @@ function job(text: string, name: string): string {
 async function script(): Promise<string> {
   return readFile(
     join(await findRoot(), ".github/scripts/package-platform-charts.sh"),
+    "utf8",
+  );
+}
+
+async function publishScript(): Promise<string> {
+  return readFile(
+    join(await findRoot(), ".github/scripts/publish-platform-charts.sh"),
+    "utf8",
+  );
+}
+
+async function verifyLockScript(): Promise<string> {
+  return readFile(
+    join(await findRoot(), ".github/scripts/verify-platform-charts-lock.sh"),
     "utf8",
   );
 }
@@ -71,18 +90,22 @@ test("the charts job is tag-only and holds only the signing scopes", async () =>
 
 test("the charts job packages, pushes by digest, signs and verifies every chart", async () => {
   const charts = job(await workflow(), "charts");
+  const publish = await publishScript();
   assert.match(charts, /\.github\/scripts\/package-platform-charts\.sh/);
+  assert.match(charts, /\.github\/scripts\/publish-platform-charts\.sh tag/);
   assert.match(charts, /CHARTS: ghcr\.io\/corekraft\/kore\/charts/);
-  assert.match(charts, /link-mirror-package\.sh "\$CHARTS\//);
-  assert.match(charts, /helm push/);
-  assert.match(charts, /cosign sign --yes "\$CHARTS\/\$name@\$digest"/);
-  assert.match(charts, /cosign verify/);
-  assert.match(charts, /--certificate-identity "\$IDENTITY"/);
-  assert.match(charts, /already published with a different digest/);
+  assert.match(publish, /link-mirror-package\.sh" "\$CHARTS\/\$name"/);
+  assert.match(publish, /helm push/);
+  assert.match(publish, /cosign sign --yes "\$CHARTS\/\$name@\$digest"/);
+  assert.match(publish, /cosign verify/);
+  assert.match(publish, /--certificate-identity "\$IDENTITY"/);
+  assert.match(publish, /--certificate-oidc-issuer "\$ISSUER"/);
+  assert.match(publish, /already published with a different digest/);
 });
 
 test("the chart lock names every chart by version and digest and is verified before upload", async () => {
   const charts = job(await workflow(), "charts");
+  const verifyScript = await verifyLockScript();
   const write = charts.indexOf("- name: Write the platform chart lock");
   const verify = charts.indexOf("- name: Verify every chart lock entry");
   const upload = charts.indexOf("name: platform-charts.lock.json");
@@ -90,9 +113,15 @@ test("the chart lock names every chart by version and digest and is verified bef
   assert.match(charts.slice(write, verify), /authorizedSigners: \[\$signer\]/);
   assert.match(
     charts.slice(verify, upload),
+    /\.github\/scripts\/verify-platform-charts-lock\.sh/,
+  );
+  assert.match(
+    verifyScript,
     /jq -r '\.entries\[\] \| "\\\(\.chart\)@\\\(\.digest\)"'/,
   );
-  assert.match(charts.slice(verify, upload), /cosign verify/);
+  assert.match(verifyScript, /cosign verify/);
+  assert.match(verifyScript, /--certificate-identity "\$IDENTITY"/);
+  assert.match(verifyScript, /--certificate-oidc-issuer "\$ISSUER"/);
 });
 
 test("a separate write-assets job attaches the chart lock and never replaces a different one", async () => {
@@ -128,26 +157,31 @@ test("the charts-main job runs only on main, with no needs, and signs with the m
 
 test("the charts-main job packages the same charts and pushes only a version that is absent", async () => {
   const main = job(await workflow(), "charts-main");
+  const publish = await publishScript();
   assert.match(main, /\.github\/scripts\/package-platform-charts\.sh/);
+  assert.match(main, /\.github\/scripts\/publish-platform-charts\.sh main/);
   assert.match(main, /CHARTS: ghcr\.io\/corekraft\/kore\/charts/);
   assert.match(
-    main,
+    publish,
     /if digest="\$\(mise exec -- crane digest "\$CHARTS\/\$name:\$version" 2> \/dev\/null\)"; then/,
   );
-  assert.match(main, /helm push/);
-  assert.match(main, /already published with a different digest/);
+  assert.match(publish, /helm push/);
+  assert.match(publish, /already published with a different digest/);
 });
 
 test("the charts-main job signs only a digest the main identity does not already verify", async () => {
   const main = job(await workflow(), "charts-main");
+  const publish = await publishScript();
+  assert.match(main, /\.github\/scripts\/publish-platform-charts\.sh main/);
   assert.match(
-    main,
-    /if ! mise exec -- cosign verify[\s\S]*?cosign sign --yes "\$CHARTS\/\$name@\$digest"/,
+    publish,
+    /if ! TUF_ROOT="\$tuf_root" mise exec -- cosign verify[\s\S]*?cosign sign --yes "\$CHARTS\/\$name@\$digest"/,
   );
 });
 
 test("the charts-main job verifies every lock entry against the main identity before it uploads the lock", async () => {
   const main = job(await workflow(), "charts-main");
+  const verifyScript = await verifyLockScript();
   const write = main.indexOf("- name: Write the platform chart lock");
   const verify = main.indexOf("- name: Verify every chart lock entry");
   const upload = main.indexOf(
@@ -160,6 +194,10 @@ test("the charts-main job verifies every lock entry against the main identity be
   assert.match(main.slice(write, verify), /authorizedSigners: \[\$signer\]/);
   assert.match(
     main.slice(verify, upload),
+    /\.github\/scripts\/verify-platform-charts-lock\.sh/,
+  );
+  assert.match(
+    verifyScript,
     /cosign verify[\s\S]*--certificate-identity "\$IDENTITY"/,
   );
 });

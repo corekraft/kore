@@ -246,6 +246,7 @@ const checkNeeds = new RegExp(
     "fast",
     "scan",
     "changes",
+    "release-images-build",
     "flag-service",
     "barrel-rule",
     "validate-catalogs",
@@ -491,7 +492,7 @@ test("a first job of full.yml records the commit of origin/main, and the shard a
   }
 });
 
-test("check.yml runs the fast set and the scans only", () => {
+test("check.yml runs the fast set, the scans and the release image build only", () => {
   const text = check();
   assert.match(
     text,
@@ -511,6 +512,7 @@ test("check.yml runs the fast set and the scans only", () => {
     "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "bash .github/scripts/resolve-check-range.sh",
+    "bash .github/scripts/build-release-images.sh",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
@@ -552,6 +554,23 @@ test("the undercurrent job installs the browser and then runs the layout test, w
   assert.ok(install > checks, "the browser install follows the checks");
   assert.ok(layout > install, "the layout test follows the browser install");
   assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
+});
+
+test("the flag-service job of check.yml and of full.yml each has timeout-minutes 25", () => {
+  const files = {
+    "check.yml": check(),
+    "full.yml": readFileSync(join(workflows, "full.yml"), "utf8"),
+  };
+  for (const [file, text] of Object.entries(files)) {
+    const match = text.match(
+      /\n  flag-service:\n(?:.*\n)*?    timeout-minutes: (\d+)\n/,
+    );
+    assert.equal(
+      match?.[1],
+      "25",
+      `${file}: the flag-service job needs timeout-minutes: 25`,
+    );
+  }
 });
 
 test("check.yml runs the type-aware lint of each changed package only when the type-aware-lint-in-ci flag is on", () => {
@@ -951,6 +970,7 @@ const checkOutputs = (on = []) =>
       "tofu_static",
       "kore_unit",
       "base_image_node_version",
+      "release_images",
     ].map((name) => [name, on.includes(name)]),
   );
 
@@ -1297,7 +1317,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 11],
+    [check(), 12],
     [full(), 8],
   ]) {
     const jobs = text
@@ -1716,7 +1736,7 @@ test("the release workflow names the registry once and emits an image lock", () 
 });
 
 test("the release workflow checks out without credentials and installs only the signing tools", () => {
-  for (const name of ["release", "mirror", "integration"]) {
+  for (const name of ["release", "mirror"]) {
     const job = jobText(name);
     assert.match(
       job,
@@ -1732,8 +1752,8 @@ test("the release workflow checks out without credentials and installs only the 
   assert.match(jobText("release"), /install_args: cosign$/m);
   assert.match(jobText("mirror"), /install_args: cosign crane$/m);
   assert.match(
-    jobText("integration"),
-    /install_args: node npm opa gator helm promtool opentofu$/m,
+    jobText("release-gate"),
+    /^ {10}persist-credentials: false$/m,
   );
 });
 

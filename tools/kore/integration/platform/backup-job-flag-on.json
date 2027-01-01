@@ -70,6 +70,14 @@
                     "value": "interim"
                   },
                   {
+                    "name": "KORE_OPENBAO_ADDR",
+                    "value": "http://openbao-active.openbao:8200"
+                  },
+                  {
+                    "name": "KORE_OPENBAO_TOKEN_PATH",
+                    "value": "/var/run/secrets/openbao/token"
+                  },
+                  {
                     "name": "AWS_ACCESS_KEY_ID",
                     "valueFrom": {
                       "secretKeyRef": {
@@ -107,6 +115,11 @@
                 },
                 "volumeMounts": [
                   {
+                    "name": "openbao-token",
+                    "mountPath": "/var/run/secrets/openbao",
+                    "readOnly": true
+                  },
+                  {
                     "name": "passwords",
                     "mountPath": "/var/run/kore-backup/passwords",
                     "readOnly": true
@@ -115,6 +128,20 @@
               }
             ],
             "volumes": [
+              {
+                "name": "openbao-token",
+                "projected": {
+                  "sources": [
+                    {
+                      "serviceAccountToken": {
+                        "audience": "openbao-backup-sign",
+                        "expirationSeconds": 3600,
+                        "path": "token"
+                      }
+                    }
+                  ]
+                }
+              },
               {
                 "name": "passwords",
                 "projected": {

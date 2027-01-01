@@ -1,7 +1,9 @@
 package dev.kore.bff.cockpit
 
+import io.kotest.assertions.withClue
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -123,6 +125,133 @@ class SchemaCheckTest :
 
                 errors.single() shouldBe
                     "snapshot.products[0] is missing the required field `lane`."
+            }
+
+            it("accepts a lane with domains, capabilities and unassigned agents") {
+                SchemaCheck.check(fixture("lane/lane-capabilities")).shouldBeEmpty()
+            }
+
+            it("accepts a lane with no domains and no unassigned agents") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val lane = snapshot.get("products").get(0).get("lane") as ObjectNode
+                lane.remove("domains")
+                lane.remove("unassigned")
+
+                SchemaCheck.check(snapshot).shouldBeEmpty()
+            }
+
+            it("refuses a lane field the layout does not name and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val lane = snapshot.get("products").get(0).get("lane") as ObjectNode
+                lane.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane has an unknown field `colour`. The layout allows: working, blocked, spendTodayUsd, asOf, domains, unassigned."
+            }
+
+            it("refuses a lane agent field the layout does not name and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val agent =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0)
+                        .get("capabilities")
+                        .get(0)
+                        .get("agents")
+                        .get(0) as ObjectNode
+                agent.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0].capabilities[0].agents[0] has an unknown field `colour`. The layout allows: name, state."
+            }
+
+            it("refuses an agent state that is not a word of the layout and names the value") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val agent =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0)
+                        .get("capabilities")
+                        .get(0)
+                        .get("agents")
+                        .get(0) as ObjectNode
+                agent.put("state", "idle")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0].capabilities[0].agents[0].state is \"idle\". Use one of: working, waiting, blocked, silent, done, failed."
+            }
+
+            it("refuses an agent state under the unassigned part of a lane and names the value") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val agent =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("unassigned")
+                        .get("agents")
+                        .get(0) as ObjectNode
+                agent.put("state", "idle")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.unassigned.agents[0].state is \"idle\". Use one of: working, waiting, blocked, silent, done, failed."
+            }
+
+            it("refuses an unknown field on the unassigned part of a lane and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val unassigned =
+                    snapshot.get("products").get(0).get("lane").get("unassigned") as ObjectNode
+                unassigned.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.unassigned has an unknown field `colour`. The layout allows: spendTodayUsd, agents."
+            }
+
+            it("refuses an unknown field on a lane domain and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val domain =
+                    snapshot.get("products").get(0).get("lane").get("domains").get(0) as ObjectNode
+                domain.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0] has an unknown field `colour`. The layout allows: domain, spendTodayUsd, capabilities."
+            }
+
+            it("refuses an unknown field on a capability and names that field") {
+                val snapshot = fixture("lane/lane-capabilities")
+                val capability =
+                    snapshot
+                        .get("products")
+                        .get(0)
+                        .get("lane")
+                        .get("domains")
+                        .get(0)
+                        .get("capabilities")
+                        .get(0) as ObjectNode
+                capability.put("colour", "red")
+
+                val errors = SchemaCheck.check(snapshot)
+
+                errors.single() shouldBe
+                    "snapshot.products[0].lane.domains[0].capabilities[0] has an unknown field `colour`. The layout allows: id, spendTodayUsd, agents."
             }
 
             it(
@@ -397,7 +526,276 @@ class SchemaCheckTest :
                         "is not shown. The layout allows: closed, total."
             }
         }
+
+        describe("SchemaCheck.check of the lane contract") {
+            it("refuses each refused lane fixture with the field and rule it breaks") {
+                for ((name, message) in refusedLaneFixtures) {
+                    withClue(name) { checkLanes(laneFixture(name)) shouldBe listOf(message) }
+                }
+            }
+
+            it("has a refusal case for every refused lane fixture") {
+                refusedLaneFixtureFiles() shouldBe refusedLaneFixtures.keys
+            }
+
+            it(
+                "answers each refused lane fixture and a bad product lane asOf with no lane refusal " +
+                    "when the lane rules flag is off"
+            ) {
+                for (name in refusedLaneFixtures.keys) {
+                    withClue(name) { SchemaCheck.check(laneFixture(name)).shouldBeEmpty() }
+                }
+
+                val snapshot = laneFixture("lane-capabilities")
+                (snapshot.at("/products/0/lane") as ObjectNode).put("asOf", BAD_AS_OF)
+
+                SchemaCheck.check(snapshot).shouldBeEmpty()
+            }
+
+            it(
+                "refuses a product lane asOf that is not a UTC date-time, and names its field and not its value"
+            ) {
+                val snapshot = laneFixture("lane-capabilities")
+                (snapshot.at("/products/0/lane") as ObjectNode).put("asOf", BAD_AS_OF)
+
+                val errors = checkLanes(snapshot)
+
+                errors shouldBe listOf("FIELD_INVALID: $PRODUCT_LANE.asOf $UTC_DATE_TIME_RULE")
+                errors.single() shouldNotContain BAD_AS_OF
+            }
+
+            it("accepts every lane fixture that is not refused, including lane-capabilities") {
+                val accepted = File(LANE_FIXTURES).list()!!.filterNot { it.startsWith("refused-") }
+
+                accepted shouldContain "lane-capabilities.json"
+                for (file in accepted) {
+                    withClue(file) {
+                        checkLanes(laneFixture(file.removeSuffix(".json"))).shouldBeEmpty()
+                    }
+                }
+            }
+
+            it("refuses each refused lane fixture with the text check flag on, by the same rule") {
+                for ((name, message) in refusedLaneFixtures) {
+                    withClue(name) {
+                        checkLanes(laneFixture(name), placesOnly = true) shouldBe listOf(message)
+                    }
+                }
+            }
+
+            it("refuses a lane domain that is not a slug, and names its field") {
+                for (domain in listOf("Factory", "1factory", "x".repeat(41), HEX_RUN_DOMAIN)) {
+                    val snapshot = laneFixture("lane-capabilities")
+                    snapshot.firstDomain().put("domain", domain)
+                    snapshot.firstDomain().set("capabilities", noCapabilities())
+
+                    checkLanes(snapshot) shouldBe
+                        listOf("FIELD_INVALID: $DOMAIN.domain $DOMAIN_RULE")
+                }
+            }
+
+            it("accepts a lane domain of 40 characters") {
+                val snapshot = laneFixture("lane-capabilities")
+                snapshot.firstDomain().put("domain", "x".repeat(40))
+                snapshot.firstDomain().set("capabilities", noCapabilities())
+
+                checkLanes(snapshot).shouldBeEmpty()
+            }
+
+            it("refuses a spend below 0 or a spend that is not a number, and names its field") {
+                for ((parent, path) in spendParents) {
+                    for (value in listOf("-1", "-0.5", "\"5\"", "true")) {
+                        val snapshot = laneFixture("lane-capabilities")
+                        (snapshot.at(parent) as ObjectNode).set(
+                            "spendTodayUsd",
+                            ObjectMapper().readTree(value),
+                        )
+
+                        withClue("$path = $value") {
+                            checkLanes(snapshot) shouldBe listOf("FIELD_INVALID: $path $SPEND_RULE")
+                        }
+                    }
+                }
+            }
+
+            it("accepts a spend of 0, a fraction or null on each lane part") {
+                for (parent in spendParents.map { it.first }) {
+                    for (value in listOf("0", "12.5", "null")) {
+                        val snapshot = laneFixture("lane-capabilities")
+                        (snapshot.at(parent) as ObjectNode).set(
+                            "spendTodayUsd",
+                            ObjectMapper().readTree(value),
+                        )
+
+                        withClue("$parent = $value") {
+                            checkLanes(snapshot).shouldBeEmpty()
+                        }
+                    }
+                }
+            }
+
+            it("refuses an agent name of 0 or 81 characters, and names its field") {
+                for (name in listOf("", "x".repeat(81))) {
+                    val snapshot = laneFixture("lane-capabilities")
+                    snapshot.firstAgent().put("name", name)
+
+                    checkLanes(snapshot) shouldBe
+                        listOf("FIELD_INVALID: $AGENT.name $NAME_LENGTH_RULE")
+                }
+            }
+
+            it("accepts an agent name of 80 characters") {
+                val snapshot = laneFixture("lane-capabilities")
+                snapshot.firstAgent().put("name", "x".repeat(80))
+
+                checkLanes(snapshot).shouldBeEmpty()
+            }
+
+            it("refuses a capability id whose second part is 41 characters, and names its field") {
+                val snapshot = laneFixture("lane-capabilities")
+                snapshot.firstCapability().put("id", "factory/" + "x".repeat(41))
+
+                checkLanes(snapshot) shouldBe listOf("FIELD_INVALID: $CAPABILITY.id $ID_RULE")
+            }
+
+            it("accepts a capability id of two 40-character parts under a 40-character domain") {
+                val snapshot = laneFixture("lane-capabilities")
+                val capability = ObjectMapper().createObjectNode()
+                capability.put("id", "x".repeat(40) + "/" + "y".repeat(40))
+                capability.set("spendTodayUsd", ObjectMapper().readTree("null"))
+                capability.set("agents", ObjectMapper().createArrayNode())
+                snapshot.firstDomain().put("domain", "x".repeat(40))
+                snapshot
+                    .firstDomain()
+                    .set(
+                        "capabilities",
+                        ObjectMapper().createArrayNode().add(capability),
+                    )
+
+                checkLanes(snapshot).shouldBeEmpty()
+            }
+
+            it("refuses a capability id whose part before the slash only starts with its domain") {
+                val snapshot = laneFixture("lane-capabilities")
+                snapshot.firstCapability().put("id", "factory2/x")
+
+                checkLanes(snapshot) shouldBe
+                    listOf("FIELD_INVALID: $CAPABILITY.id $ID_PREFIX_RULE")
+            }
+
+            it(
+                "refuses a product lane count that is negative, not whole or not a number, and names its field"
+            ) {
+                for (field in listOf("working", "blocked")) {
+                    for (value in listOf("-1", "1.5", "\"3\"", "null")) {
+                        val snapshot = laneFixture("lane-capabilities")
+                        (snapshot.at("/products/0/lane") as ObjectNode).set(
+                            field,
+                            ObjectMapper().readTree(value),
+                        )
+
+                        withClue("$field = $value") {
+                            checkLanes(snapshot) shouldBe
+                                listOf("FIELD_INVALID: $PRODUCT_LANE.$field $COUNT_RULE")
+                        }
+                    }
+                }
+            }
+
+            it("accepts a product lane count of 0 or more for working and blocked") {
+                for (field in listOf("working", "blocked")) {
+                    for (value in listOf("0", "7")) {
+                        val snapshot = laneFixture("lane-capabilities")
+                        (snapshot.at("/products/0/lane") as ObjectNode).set(
+                            field,
+                            ObjectMapper().readTree(value),
+                        )
+
+                        withClue("$field = $value") {
+                            checkLanes(snapshot).shouldBeEmpty()
+                        }
+                    }
+                }
+            }
+
+            it("names the field and never the value in a lane refusal") {
+                val snapshot = laneFixture("lane-capabilities")
+                snapshot.firstAgent().put("name", "/home/agent/secret-path")
+
+                val errors = checkLanes(snapshot)
+
+                errors shouldBe listOf("FIELD_INVALID: $AGENT.name $NAME_SHAPE_RULE")
+                errors.single() shouldNotContain "secret-path"
+            }
+        }
     })
+
+private const val LANE_FIXTURES = "../schema/fixtures/lane"
+private const val HEX_RUN_DOMAIN = "factory0123456789abcdef0123"
+private const val DOMAIN = "snapshot.products[0].lane.domains[0]"
+private const val CAPABILITY = "$DOMAIN.capabilities[0]"
+private const val AGENT = "$CAPABILITY.agents[0]"
+private const val DOMAIN_RULE =
+    "must be a slug: a lower-case letter, then up to 39 lower-case letters, digits or hyphens, " +
+        "with no run of 20 hex characters."
+private const val ID_RULE =
+    "must be two slugs joined by a slash, each slug as in a domain, with no run of 20 hex " +
+        "characters and no GitHub token prefix."
+private const val ID_PREFIX_RULE = "must start with the domain of its lane, then a slash."
+private const val NAME_LENGTH_RULE = "must be text of 1 to 80 characters."
+private const val NAME_SHAPE_RULE =
+    "must start with a letter or digit, then letters, digits, dots, underscores or hyphens, " +
+        "with no run of 20 hex characters and no GitHub token prefix."
+private const val SPEND_RULE = "must be a number of 0 or more, or null."
+private const val PRODUCT_LANE = "snapshot.products[0].lane"
+private const val COUNT_RULE = "must be a whole number of 0 or more."
+private const val BAD_AS_OF = "2026-13-01T08:55:00Z"
+private const val UTC_DATE_TIME_RULE =
+    "must be a UTC date-time of up to 80 characters that ends in Z, " +
+        "such as 2026-12-16T08:55:00Z."
+
+private val spendParents =
+    listOf(
+        "/products/0/lane/domains/0" to "$DOMAIN.spendTodayUsd",
+        "/products/0/lane/domains/0/capabilities/0" to "$CAPABILITY.spendTodayUsd",
+        "/products/0/lane/unassigned" to "snapshot.products[0].lane.unassigned.spendTodayUsd",
+        "/products/0/lane" to "$PRODUCT_LANE.spendTodayUsd",
+    )
+
+private val refusedLaneFixtures: Map<String, String> =
+    mapOf(
+        "refused-lane-agent-name-hex" to "FIELD_INVALID: $AGENT.name $NAME_SHAPE_RULE",
+        "refused-lane-agent-name" to "FIELD_INVALID: $AGENT.name $NAME_SHAPE_RULE",
+        "refused-lane-agent-name-token" to "FIELD_INVALID: $AGENT.name $NAME_SHAPE_RULE",
+        "refused-lane-capability-domain" to "FIELD_INVALID: $CAPABILITY.id $ID_PREFIX_RULE",
+        "refused-lane-capability-id-hex" to "FIELD_INVALID: $CAPABILITY.id $ID_RULE",
+        "refused-lane-capability-id-token" to "FIELD_INVALID: $CAPABILITY.id $ID_RULE",
+    )
+
+private fun laneFixture(name: String): ObjectNode = fixture("lane/$name")
+
+private fun checkLanes(
+    json: JsonNode,
+    placesOnly: Boolean = false,
+): List<String> = SchemaCheck.check(json, placesOnly = placesOnly, laneRules = true)
+
+private fun noCapabilities(): JsonNode = ObjectMapper().createArrayNode()
+
+private fun refusedLaneFixtureFiles(): Set<String> =
+    File(LANE_FIXTURES)
+        .list()!!
+        .filter { it.startsWith("refused-") }
+        .map { it.removeSuffix(".json") }
+        .toSet()
+
+private fun ObjectNode.firstDomain(): ObjectNode =
+    get("products").get(0).get("lane").get("domains").get(0) as ObjectNode
+
+private fun ObjectNode.firstCapability(): ObjectNode =
+    firstDomain().get("capabilities").get(0) as ObjectNode
+
+private fun ObjectNode.firstAgent(): ObjectNode =
+    firstCapability().get("agents").get(0) as ObjectNode
 
 private const val MANDATE_SECTION =
     """[{"name":"Undercurrent","label":"tier:now-1","tickets":{"closed":12,"total":20},""" +

@@ -261,7 +261,7 @@
       "expiry": "2027-06-30",
       "rollout": {
         "kind": "flag",
-        "criteria": ["a workflow_dispatch run of the Undercurrent outside check on main writes one line to the job summary and reads the public address up"],
+        "criteria": ["a workflow_dispatch run of the Undercurrent outside check on main writes one line to the job summary and reads the public address up", "a run with the frontend down still writes a line for the BFF"],
         "soakHours": 24
       }
     },
@@ -310,6 +310,30 @@
       "rollout": {
         "kind": "flag",
         "criteria": ["a live run on kore-nonprod shows one sandbox row for each agent sandbox that a registration push of agent-runtime stored, with its lane, its ticket and its state"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.flags-retry",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod with the flag on shows the screen keeps the parts after a failed GET /api/flags and reads GET /api/flags again 30 seconds later"],
+        "soakHours": 24
+      }
+    },
+    {
+      "name": "undercurrent.cockpit-lane-rules",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod with the flag on refuses a snapshot whose lane agent name holds a home-directory path with its FIELD_INVALID message in the 422 body, and refuses a product lane asOf that is not a UTC date-time"],
         "soakHours": 24
       }
     }

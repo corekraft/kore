@@ -30,15 +30,15 @@ class GitHubAdapterOpenLeavesTest : GitHubPortOpenLeavesContract() {
     fun `excludes open issues that have sub-issues when listing leaves`() {
         val result = portForListingOpenLeaves().openLeaves("alpha")
 
-        assertThat(result).isEqualTo(GitHubResult.Done(listOf(21, 22)))
+        assertThat(result).isEqualTo(GitHubResult.Done(listOf(OpenLeaf(21, listOf("product-alpha", "shape:impl")), OpenLeaf(22, listOf("product-alpha")))))
     }
 
     @Test
     fun `excludes closed issues when listing leaves`() {
         val result = portForListingOpenLeaves().openLeaves("alpha")
 
-        assertThat(result).isEqualTo(GitHubResult.Done(listOf(21, 22)))
-        assertThat((result as GitHubResult.Done).value).doesNotContain(20, 24)
+        assertThat(result).isEqualTo(GitHubResult.Done(listOf(OpenLeaf(21, listOf("product-alpha", "shape:impl")), OpenLeaf(22, listOf("product-alpha")))))
+        assertThat((result as GitHubResult.Done).value.map { it.number }).doesNotContain(20, 24)
     }
 
     @Test

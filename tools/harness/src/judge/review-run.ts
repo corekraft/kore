@@ -148,6 +148,7 @@ export class ReviewRun {
       const done = await postReview(
         {
           pr,
+          head: reviewed,
           findings,
           dryRun: false,
           sender,

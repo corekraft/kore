@@ -23,20 +23,44 @@ import java.time.Duration
 import java.time.Instant
 import java.util.Date
 
-internal class TestPki(private val dir: Path) {
+internal class TestPki(
+    private val dir: Path,
+    serverNames: List<String> = listOf("localhost", "127.0.0.1"),
+    serverCertificateTime: (Instant) -> Pair<Instant, Instant> = { now ->
+        now.minus(Duration.ofDays(1)) to now.plus(Duration.ofDays(1))
+    },
+) {
     private val caName = X500Name("CN=test-ca")
     private val caKeys = newKeys()
     val caCert: X509Certificate = certificate(caName, caKeys.public, caKeys.private, caName, null, ca = true)
     val caFile: Path = write("client-ca.pem", pem("CERTIFICATE", caCert.encoded))
     private val serverKeys = newKeys()
-    private val serverCert = certificate(
-        X500Name("CN=localhost"),
-        serverKeys.public,
-        caKeys.private,
-        caName,
-        GeneralNames(arrayOf(GeneralName(GeneralName.dNSName, "localhost"), GeneralName(GeneralName.iPAddress, "127.0.0.1"))),
-        ca = false,
-    )
+    val serverCert: X509Certificate
+
+    init {
+        val now = Instant.now()
+        val (from, to) = serverCertificateTime(now)
+        serverCert = certificate(
+            X500Name("CN=${serverNames.first()}"),
+            serverKeys.public,
+            caKeys.private,
+            caName,
+            GeneralNames(
+                serverNames.map { name ->
+                    val kind = if (name.all { it.isDigit() || it == '.' || it == ':' }) {
+                        GeneralName.iPAddress
+                    } else {
+                        GeneralName.dNSName
+                    }
+                    GeneralName(kind, name)
+                }.toTypedArray(),
+            ),
+            ca = false,
+            from = from,
+            to = to,
+        )
+    }
+
     val bundle: Path = write(
         "tls-bundle.pem",
         pem("CERTIFICATE", serverCert.encoded) + pem("PRIVATE KEY", serverKeys.private.encoded),
@@ -60,13 +84,14 @@ internal class TestPki(private val dir: Path) {
         issuer: X500Name,
         names: GeneralNames?,
         ca: Boolean,
+        from: Instant = Instant.now().minus(Duration.ofDays(1)),
+        to: Instant = Instant.now().plus(Duration.ofDays(1)),
     ): X509Certificate {
-        val now = Instant.now()
         val builder = JcaX509v3CertificateBuilder(
             issuer,
             BigInteger(63, SecureRandom()),
-            Date.from(now.minus(Duration.ofDays(1))),
-            Date.from(now.plus(Duration.ofDays(1))),
+            Date.from(from),
+            Date.from(to),
             subject,
             subjectKey,
         )

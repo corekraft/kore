@@ -3,6 +3,7 @@ package dev.kore.bff.cockpit
 import dev.kore.bff.flags.FlagStates
 import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.ints.shouldBeGreaterThan
+import io.kotest.matchers.ints.shouldBeLessThan
 import io.kotest.matchers.ints.shouldBeLessThanOrEqual
 import io.kotest.matchers.shouldBe
 import java.time.Instant
@@ -10,6 +11,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
 import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.JsonNode
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 
 private val MAPPER = JsonMapper.builder().build()
 private const val FLAGS_WITH_LANE_SUBJECTS =
@@ -31,11 +33,16 @@ private const val PLAN_BODY =
     """{"service":"undercurrent","purpose":"ship","source":{"file":"plan.md","version":"1"},""" +
         """"stepKeys":[]}"""
 
+private const val OLDER_STORED_AT = "2026-12-28T08:00:00Z"
+
+private fun storedAtHour(hour: Int): String = "2026-12-28T0$hour:00:00Z"
+
 private fun registrationBody(
     product: String,
     ticket: String,
+    storedAt: String = STORED_AT,
 ): String =
-    """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$STORED_AT",""" +
+    """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$storedAt",""" +
         """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":3},""" +
         """"requests":[{"key":"lanes-requests-1","title":"Ship the lane row","link":"$ticket",""" +
         """"station":"specced","spendCents":null,"currency":null,"band":"normal","sign":"ok"}]}"""
@@ -44,14 +51,30 @@ private fun registration(
     id: Long,
     product: String,
     ticket: String,
+    storedAt: String = STORED_AT,
 ): LatestRecord =
     LatestRecord(
         id,
         "registration/lane/$product",
         "lane",
-        MAPPER.readTree(registrationBody(product, ticket)),
+        MAPPER.readTree(registrationBody(product, ticket, storedAt)),
+        Instant.parse(storedAt),
+    )
+
+private fun registrationWithLegacyField(
+    id: Long,
+    product: String,
+): LatestRecord {
+    val body = MAPPER.readTree(registrationBody(product, UNDERCURRENT_TICKET)) as ObjectNode
+    body.put("legacyField", "stored before the layout changed")
+    return LatestRecord(
+        id,
+        "registration/lane/$product",
+        "lane",
+        body,
         Instant.parse(STORED_AT),
     )
+}
 
 private fun handPostedLane(
     id: Long,
@@ -106,18 +129,20 @@ private fun answer(
 ): JsonNode = MAPPER.readTree(answerBytes(records, flags))
 
 private const val BYTE_CAP = 65_536
-private const val REQUESTS_PER_LARGE_REPORT = 60
+private const val REQUESTS_PER_LARGE_REPORT = 50
+private val LARGE_REQUEST_TITLE = "request title ".repeat(7).trimEnd()
 
 private fun largeRegistration(
     id: Long,
     product: String,
+    storedAt: String = STORED_AT,
 ): LatestRecord {
     val request =
-        """{"key":"lanes-requests-1","title":"${"t".repeat(100)}","link":"$UNDERCURRENT_TICKET",""" +
+        """{"key":"lanes-requests-1","title":"$LARGE_REQUEST_TITLE","link":"$UNDERCURRENT_TICKET",""" +
             """"station":"specced","spendCents":null,"currency":null,"band":"normal","sign":"ok"}"""
     val requests = List(REQUESTS_PER_LARGE_REPORT) { request }.joinToString(",")
     val body =
-        """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$STORED_AT",""" +
+        """{"schemaVersion":1,"kind":"lane","product":"$product","observedAt":"$storedAt",""" +
             """"stations":{"received":1,"grilling":0,"specced":2,"delivering":1,"live":3},""" +
             """"requests":[$requests]}"""
     return LatestRecord(
@@ -125,7 +150,7 @@ private fun largeRegistration(
         "registration/lane/$product",
         "lane",
         MAPPER.readTree(body),
-        Instant.parse(STORED_AT),
+        Instant.parse(storedAt),
     )
 }
 
@@ -151,7 +176,7 @@ class SnapshotLaneSubjectsTest :
     DescribeSpec({
         describe("GET /api/cockpit/snapshot with the lane subjects flag") {
             it(
-                "answers laneSubjects with the newest stored report of each product, ordered by product"
+                "answers laneSubjects with the newest stored report of each product, then by product name"
             ) {
                 val records =
                     listOf(
@@ -177,6 +202,62 @@ class SnapshotLaneSubjectsTest :
 
                 subject shouldBe
                     MAPPER.readTree(registrationBody("undercurrent", UNDERCURRENT_TICKET))
+            }
+
+            it(
+                "leaves a stored lane subject that the layout refuses out of laneSubjects, and counts it as left out"
+            ) {
+                val records =
+                    listOf(
+                        registrationWithLegacyField(8, "legacy-product"),
+                        registration(9, "undercurrent", UNDERCURRENT_TICKET),
+                    )
+
+                val answer = answer(records, FLAGS_WITH_LANE_SUBJECTS)
+
+                answer.get("laneSubjects").toList().map { it.path("product").asString() } shouldBe
+                    listOf("undercurrent")
+                answer.get("laneSubjectsLeftOut").intValue() shouldBe 1
+            }
+
+            it("keeps a stored lane subject that the post's own check accepts") {
+                val record = registration(8, "undercurrent", UNDERCURRENT_TICKET)
+
+                LaneSubjectCheck.check(record.body) shouldBe emptyList()
+                answer(listOf(record), FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").size() shouldBe
+                    1
+            }
+
+            it("lists the newest lane subject first, even when its name sorts last") {
+                val records =
+                    listOf(
+                        registration(8, "aaa-product", UNDERCURRENT_TICKET, OLDER_STORED_AT),
+                        registration(9, "zzz-product", AGENT_RUNTIME_TICKET),
+                    )
+
+                val products =
+                    answer(records, FLAGS_WITH_LANE_SUBJECTS).get("laneSubjects").toList().map {
+                        it.path("product").asString()
+                    }
+
+                products shouldBe listOf("zzz-product", "aaa-product")
+            }
+
+            it("keeps the newest lane subjects when the byte limit leaves the rest out") {
+                val records =
+                    (1..6).map { largeRegistration(it.toLong(), "product-$it", storedAtHour(it)) }
+
+                LaneSubjectCheck.check(records.first().body) shouldBe emptyList()
+
+                val bytes = answerBytes(records, FLAGS_WITH_LANE_SUBJECTS)
+                val answer = MAPPER.readTree(bytes)
+                val products =
+                    answer.get("laneSubjects").toList().map { it.path("product").asString() }
+
+                bytes.size shouldBeLessThanOrEqual BYTE_CAP
+                products shouldBe (6 downTo 1).map { "product-$it" }.take(products.size)
+                products.size shouldBeLessThan 6
+                answer.get("laneSubjectsLeftOut").intValue() shouldBe 6 - products.size
             }
 
             it("leaves laneSubjects out of the answer while the lane subjects flag is off") {

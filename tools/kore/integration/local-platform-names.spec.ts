@@ -27,13 +27,27 @@ const hits = (file: string): string[] =>
   readFileSync(file, "utf8").match(
     /tcp\(8443\)|kore\\*\.local|\b8443\b|\b30500\b/g,
   ) ?? [];
+const agentRuntimeGoldenFixture =
+  "config/fixtures/agent-runtime-workload-default.golden.yaml";
 const workerNetworkSpec = "config/agent-substrate-upstream-network-support.ts";
 const substrateWorkerPortNotOurGateway = ["tcp(8443)", "tcp(8443)"];
+const credentialProviderChartSpec = "config/credential-provider-chart.spec.ts";
+const credentialProviderPortNotOurGateway = [
+  "8443",
+  "8443",
+  "8443",
+  "8443",
+  "8443",
+];
 
 test("no integration spec hardcodes the platform domain, the gateway port or the registry port", () => {
   const offenders = sources(here)
     .filter(
-      (file) => !thisFolder(file) && relative(here, file) !== workerNetworkSpec,
+      (file) =>
+        !thisFolder(file) &&
+        relative(here, file) !== agentRuntimeGoldenFixture &&
+        relative(here, file) !== workerNetworkSpec &&
+        relative(here, file) !== credentialProviderChartSpec,
     )
     .filter((file) => hits(file).length > 0)
     .map((file) => relative(here, file));
@@ -43,6 +57,12 @@ test("no integration spec hardcodes the platform domain, the gateway port or the
 test("the worker network spec writes Agent Substrate's worker port, not our gateway port, exactly twice and no other platform name", () => {
   expect(hits(join(here, workerNetworkSpec))).toEqual(
     substrateWorkerPortNotOurGateway,
+  );
+});
+
+test("the credential provider chart spec writes the provider's own port 8443, not our gateway port, exactly five times and no other platform name", () => {
+  expect(hits(join(here, credentialProviderChartSpec))).toEqual(
+    credentialProviderPortNotOurGateway,
   );
 });
 

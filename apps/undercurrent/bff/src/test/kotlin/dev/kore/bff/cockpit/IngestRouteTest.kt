@@ -19,6 +19,9 @@ private fun allWell(): ObjectNode = fixtureSnapshot("all-well")
 private fun fixtureSnapshot(name: String): ObjectNode =
     ObjectMapper().readTree(File("../schema/fixtures/$name.json")) as ObjectNode
 
+private fun laneFixture(name: String): ObjectNode =
+    ObjectMapper().readTree(File("../schema/fixtures/lane/$name.json")) as ObjectNode
+
 private class RecordingAppender(private val answer: AppendResult = AppendResult.Appended) :
     RecordAppender {
     val posts = mutableListOf<SnapshotPost>()
@@ -100,6 +103,56 @@ class IngestRouteTest :
                 val result = IngestRoute(appender).post(fixtureSnapshot("refused-product-path"))
 
                 result shouldBe IngestResult.Redacted(listOf("/products/0/name"))
+                result.httpStatus shouldBe 422
+                appender.posts.shouldBeEmpty()
+            }
+
+            it(
+                "hands a lane with domains, capabilities and unassigned agents to the appender and answers 202"
+            ) {
+                val appender = RecordingAppender()
+
+                val result = IngestRoute(appender).post(laneFixture("lane-capabilities"))
+
+                result shouldBe IngestResult.Appended
+                result.httpStatus shouldBe 202
+                appender.posts shouldHaveSize 1
+            }
+
+            it(
+                "redacts a lane agent whose name holds a home-directory path with 422 " +
+                    "when the lane rules flag is off, and does not hand it to the appender"
+            ) {
+                val appender = RecordingAppender()
+
+                val result = IngestRoute(appender).post(laneFixture("refused-lane-agent-name"))
+
+                result shouldBe
+                    IngestResult.Redacted(
+                        listOf("/products/0/lane/domains/0/capabilities/0/agents/0/name")
+                    )
+                result.httpStatus shouldBe 422
+                appender.posts.shouldBeEmpty()
+            }
+
+            it(
+                "refuses a lane agent whose name holds a home-directory path with 422 " +
+                    "when the lane rules flag is on, and does not hand it to the appender"
+            ) {
+                val appender = RecordingAppender()
+                val flagOn = IngestRoute(appender, onNames = { setOf(LANE_RULES_FLAG) })
+
+                val result = flagOn.post(laneFixture("refused-lane-agent-name"))
+
+                result shouldBe
+                    IngestResult.Invalid(
+                        listOf(
+                            "FIELD_INVALID: snapshot.products[0].lane.domains[0].capabilities[0]" +
+                                ".agents[0].name must start with a letter or digit, then letters, " +
+                                "digits, dots, underscores or hyphens, with no run of 20 hex " +
+                                "characters and no GitHub token prefix."
+                        )
+                    )
                 result.httpStatus shouldBe 422
                 appender.posts.shouldBeEmpty()
             }

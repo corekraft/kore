@@ -7,11 +7,21 @@ import { evidenceJobProblems } from "./workflow-permissions-evidence.js";
 import { issueJobProblems } from "./workflow-permissions-issue.js";
 import {
   imagesTriggerProblems,
+  mergeKeyProblems,
   namedSignerProblems,
+  nodeProblems,
+  onSourceLine,
   onValueProblems,
+  parseFaultProblems,
+  parseWorkflow,
   pushKeyProblems,
+  rawTextProblems,
+  scalarText,
   triggers,
+  unreadableOn,
 } from "./workflow-permissions-on.js";
+
+export { parseWorkflow };
 
 export const UNREADABLE_ON_FLAG = "workflow-permissions-unreadable-on";
 
@@ -41,90 +51,25 @@ const SIGNING_JOBS = new Map<string, { gate: string; runsOn: string }>([
 ]);
 const SIGNING_JOB_NAMES = [...SIGNING_JOBS.keys()];
 
-type Node = { [key: string]: string | Node };
+type Node = { [key: string]: unknown };
 
 const isMap = (value: unknown): value is Node =>
-  typeof value === "object" && value !== null;
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
-type Frame = { indent: number; node: Node };
-
-function addEntry(stack: Frame[], indent: number, body: string): number | null {
-  const match = /^["']?([^:"']+)["']?:\s*(.*)$/.exec(body);
-  if (!match) {
-    return null;
-  }
-  const key = match[1] as string;
-  while ((stack[stack.length - 1] as Frame).indent >= indent) {
-    stack.pop();
-  }
-  const parent = (stack[stack.length - 1] as Frame).node;
-  const value = (match[2] as string).trim();
-  if (value === "") {
-    const child: Node = {};
-    parent[key] = child;
-    stack.push({ indent, node: child });
-    return null;
-  }
-  parent[key] = value;
-  return /^[|>]/.test(value) ? indent : null;
-}
-
-type OpenIf = { indent: number; node: Node };
-
-export function parseWorkflow(text: string): Node {
-  const rootNode: Node = {};
-  const stack: Frame[] = [{ indent: -1, node: rootNode }];
-  let skipAbove: number | null = null;
-  let openIf: OpenIf | null = null;
-  for (const raw of text.split("\n")) {
-    const line = raw.replace(/(^|\s)#.*$/, "");
-    const indent = line.length - line.trimStart().length;
-    if (line.trim() === "" || (skipAbove !== null && indent > skipAbove)) {
-      continue;
-    }
-    const body = line.trim();
-    if (openIf !== null && indent > openIf.indent) {
-      const first = openIf.node["if"];
-      openIf.node["if"] = `${typeof first === "string" ? first : ""}\n${body}`;
-      continue;
-    }
-    openIf = null;
-    skipAbove = null;
-    if (body.startsWith("-")) {
-      skipAbove = indent - 1;
-      continue;
-    }
-    skipAbove = addEntry(stack, indent, body);
-    const top = stack[stack.length - 1];
-    if (
-      skipAbove === null &&
-      top !== undefined &&
-      /^["']?if["']?:\s*\S/.test(body)
-    ) {
-      openIf = { indent, node: top.node };
-    }
-  }
-  return rootNode;
-}
-
-function writeScopes(permissions: string | Node | undefined): string[] | null {
-  if (permissions === undefined) {
+function writeScopes(permissions: unknown): string[] | null {
+  if (permissions === undefined || permissions === null) {
     return null;
   }
   if (isMap(permissions)) {
     return Object.entries(permissions)
-      .filter(([, level]) => level === "write")
+      .filter(([, level]) => level !== "read" && level !== "none")
       .map(([scope]) => scope);
   }
   if (permissions === "read-all") {
     return [];
   }
-  if (!permissions.trimStart().startsWith("{")) {
-    return [permissions];
-  }
-  return [...permissions.matchAll(/([\w-]+)\s*:\s*write\b/g)].map(
-    (m) => m[1] as string,
-  );
+  const text = scalarText(permissions);
+  return text === undefined ? null : [text];
 }
 
 function imagesJobProblems(
@@ -157,15 +102,36 @@ function imagesJobProblems(
   ];
 }
 
+function earlyJobProblems(
+  file: string,
+  name: string,
+  job: unknown,
+): string[] | undefined {
+  const issue = issueJobProblems(file, name, job);
+  if (issue !== undefined) {
+    return issue;
+  }
+  if (file !== RELEASE || !isMap(job)) {
+    return undefined;
+  }
+  const text = scalarText(job["permissions"]);
+  if (text === undefined || text === "read-all") {
+    return undefined;
+  }
+  return [
+    `${file}: job ${name} requests ${text}; name each scope, so that the guard can read which ones write`,
+  ];
+}
+
 function jobProblems(
   file: string,
   name: string,
   job: unknown,
   on: string[] | null,
 ): string[] {
-  const issue = issueJobProblems(file, name, job);
-  if (issue !== undefined) {
-    return issue;
+  const early = earlyJobProblems(file, name, job);
+  if (early !== undefined) {
+    return early;
   }
   const scopes = isMap(job) ? writeScopes(job["permissions"]) : null;
   if (scopes === null || !isMap(job)) {
@@ -192,9 +158,7 @@ function jobProblems(
   const condition = job["if"];
   if (signer !== undefined && signing.length > 0 && condition !== signer.gate) {
     problems.push(
-      typeof condition === "string" && condition.includes("\n")
-        ? `${file}: signing job ${name} must run only for ${signer.runsOn}; its if: spans more than one line, and the gate must be one line equal to the exact condition, so write \`if: ${signer.gate}\` on one line`
-        : `${file}: signing job ${name} must run only for ${signer.runsOn}; add \`if: ${signer.gate}\``,
+      `${file}: signing job ${name} must run only for ${signer.runsOn}; add \`if: ${signer.gate}\``,
     );
   }
   if (!isRelease && !IMAGES_CALLERS.includes(file)) {
@@ -207,53 +171,116 @@ function jobProblems(
   return problems;
 }
 
+function jobListProblems(
+  file: string,
+  jobs: unknown,
+  on: string[] | null,
+): string[] {
+  if (!isMap(jobs) || Object.keys(jobs).length === 0) {
+    return [
+      `${file}: jobs is not a map of job names, so the guard cannot check any job; write jobs: with one key for each job`,
+    ];
+  }
+  return Object.entries(jobs).flatMap(
+    ([name, job]) =>
+      evidenceJobProblems(file, name, job, on) ??
+      cockpit.cockpitJobProblems(file, name, job) ??
+      jobProblems(file, name, job, on),
+  );
+}
+
+function releaseTriggerProblems(file: string, on: string[] | null): string[] {
+  if (file !== RELEASE || on === null) {
+    return [];
+  }
+  return on
+    .filter((trigger) => PR_TRIGGERS.includes(trigger))
+    .map(
+      (trigger) =>
+        `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,
+    );
+}
+
+type ParsedFileWorkflow = { refusal: string[] } | { workflow: Node };
+
+function parseFileWorkflow(file: string, text: string): ParsedFileWorkflow {
+  const raw = rawTextProblems(file, text);
+  if (raw.length > 0) {
+    return { refusal: raw };
+  }
+  const nodes = nodeProblems(file, text);
+  if (nodes.length > 0) {
+    return { refusal: nodes };
+  }
+  const parsed = parseWorkflow(text);
+  const faults = parseFaultProblems(file, parsed);
+  if (faults.length > 0) {
+    return { refusal: faults };
+  }
+  const workflow = parsed.workflow;
+  const duplicateOn = `${file}: on: appears more than once; keep one on: key`;
+  if (Object.hasOwn(workflow, "on") && Object.hasOwn(workflow, "true")) {
+    return { refusal: [duplicateOn] };
+  }
+  const mergeProblems = mergeKeyProblems(file, workflow);
+  return mergeProblems.length > 0 ? { refusal: mergeProblems } : { workflow };
+}
+
+function topPermissionProblems(file: string, workflow: Node): string[] {
+  const top = writeScopes(workflow["permissions"]);
+  return top === null || top.length > 0
+    ? [
+        `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
+      ]
+    : [];
+}
+
+function onCheck(
+  file: string,
+  text: string,
+  raw: unknown,
+  readableOn: boolean,
+): { on: string[] | null; problems: string[] } {
+  const sourceLine = onSourceLine(text);
+  const names = triggers(raw);
+  const cockpitProblems = cockpit.cockpitTriggerProblems(file, raw, sourceLine);
+  const onProblems = readableOn ? onValueProblems(file, text) : [];
+  const unreadable = names === null ? [unreadableOn(file, sourceLine)] : [];
+  const primaryOnProblems = onProblems.length > 0 ? onProblems : unreadable;
+  const problems = [
+    ...primaryOnProblems,
+    ...cockpitProblems.filter(
+      (problem) => !primaryOnProblems.includes(problem),
+    ),
+  ];
+  return { on: primaryOnProblems.length === 0 ? names : null, problems };
+}
+
 function fileProblems(
   file: string,
   text: string,
   readableOn: boolean,
 ): string[] {
-  const workflow = parseWorkflow(text);
-  const problems: string[] = [];
-  const top = writeScopes(workflow["permissions"]);
-  if (top === null || top.length > 0) {
-    problems.push(
-      `${file}: top-level permissions must be present and read-only; add \`permissions: {}\` or \`contents: read\``,
-    );
+  const parsed = parseFileWorkflow(file, text);
+  if ("refusal" in parsed) {
+    return parsed.refusal;
   }
-  if (file === "evidence.yml") {
-    problems.push(...evidenceWorkflowProblems(text));
-  }
-  const onProblems = readableOn ? onValueProblems(file, text) : [];
-  problems.push(...onProblems);
-  const on =
-    onProblems.length === 0
-      ? triggers(workflow["on"] ?? workflow["true"])
-      : null;
-  problems.push(
-    ...cockpit.cockpitTriggerProblems(file, workflow["on"] ?? workflow["true"]),
-  );
-  const jobs = isMap(workflow["jobs"]) ? workflow["jobs"] : {};
-  for (const [name, job] of Object.entries(jobs)) {
-    problems.push(
-      ...(evidenceJobProblems(file, name, job, on) ??
-        cockpit.cockpitJobProblems(file, name, job) ??
-        jobProblems(file, name, job, on)),
-    );
-  }
+  const workflow = parsed.workflow;
+  const raw = workflow["on"] ?? workflow["true"];
+  const checked = onCheck(file, text, raw, readableOn);
+  const problems = [
+    ...topPermissionProblems(file, workflow),
+    ...(file === "evidence.yml" ? evidenceWorkflowProblems(text) : []),
+    ...checked.problems,
+    ...jobListProblems(file, workflow["jobs"], checked.on),
+  ];
   if (IMAGES_CALLERS.includes(file)) {
-    const raw = workflow["on"] ?? workflow["true"];
     problems.push(
-      ...imagesTriggerProblems(file, on, raw),
+      ...imagesTriggerProblems(file, checked.on, raw),
       ...pushKeyProblems(file, raw),
     );
   }
-  if (file === RELEASE && on !== null) {
-    for (const trigger of on.filter((t) => PR_TRIGGERS.includes(t))) {
-      problems.push(
-        `${file}: must not run on ${trigger}; a pull request could mint a trusted signature, so remove the trigger`,
-      );
-    }
-  }
+  problems.push(...releaseTriggerProblems(file, checked.on));
   return problems;
 }
 

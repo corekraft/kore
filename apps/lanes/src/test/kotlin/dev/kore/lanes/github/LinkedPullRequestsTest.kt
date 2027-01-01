@@ -27,6 +27,16 @@ class LinkedPullRequestsTest {
     }
 
     @Test
+    fun `keeps an unreadable pull request marked even when it lists no issue with the product label`() {
+        val unreadable = PullRequestView(30, "Link the issues", prLink, emptyList(), unreadable = true)
+
+        val answer = LinkedPullRequests("alpha").answer(listOf(unreadable))
+
+        assertThat(answer.single().unreadable).isTrue()
+        assertThat(answer.single().issues).isEmpty()
+    }
+
+    @Test
     fun `drops a pull request that links no issue with the product label`() {
         val answer = LinkedPullRequests("gamma").answer(listOf(pullRequest(issues = listOf(alphaIssue, betaIssue))))
 

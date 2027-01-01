@@ -110,6 +110,7 @@ describe("the committed inventory", () => {
       "kubectl-exec",
       "platform-domain-leak",
       "pr-open-flag-names",
+      "process-kill-target",
       "role-bare-comment",
       "role-hc-raw",
       "secret-output",

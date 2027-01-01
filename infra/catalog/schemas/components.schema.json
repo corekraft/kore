@@ -70,6 +70,10 @@
             "pattern": "^[a-z][a-z0-9-]*$",
             "description": "A flag in the environment overlay's features map; the component is installed only when it is true."
           },
+          "applicationNamespace": {
+            "type": "boolean",
+            "description": "The component only brings something into an application namespace. The platform namespace lists leave its namespace out, so the admission gate and the Crossplane Secret binding treat it as an application namespace."
+          },
           "owner": {
             "enum": ["kore", "argocd"],
             "description": "The release's desired-state owner; omitted means kore. argocd takes effect only while platform-argocd-delivery is on, and only for configuration-phase releases (ADR 0043)."

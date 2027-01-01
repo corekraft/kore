@@ -48,8 +48,8 @@ class GitHubAdapterPullRequestsTest {
     @Test
     fun `makes no request to GitHub while lanes-claims is off`() {
         GitHubStubForPullRequests().use { stub ->
-            val flagOff = { _: String -> false }
-            val result = adapter(stub, flagOff).openPullRequests()
+            val flagsOff = mapOf("lanes-claims" to false)
+            val result = adapter(stub) { flagName -> flagsOff[flagName] == true }.openPullRequests()
 
             assertThat((result as GitHubResult.Refused).code).isEqualTo("not-enabled")
             assertThat(stub.requests).isEmpty()
@@ -77,24 +77,86 @@ class GitHubAdapterPullRequestsTest {
     }
 
     @Test
-    fun `refuses when a linked issue list has more pages`() {
-        GitHubStubWithCutIssuesList().use { stub ->
+    fun `marks a pull request unreadable when a linked issue lies in another repository`() {
+        GitHubStubWithForeignLinkedIssue().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            val refused = result as GitHubResult.Refused
-            assertThat(refused.code).isEqualTo("github-unavailable")
-            assertThat(refused.message).isEqualTo("GitHub POST /graphql: pull request 30 closes more than 20 issues. Link at most 20 issues to it, then read again.")
+            val pullRequests = (result as GitHubResult.Done).value
+            val pullRequest = pullRequests.single()
+            assertThat(pullRequest.unreadable).isTrue()
+            assertThat(pullRequest.issues).isEmpty()
+            val body = stub.testRequests().first { it.path == "/graphql" }.body
+            assertThat(body).contains("nameWithOwner")
         }
     }
 
     @Test
-    fun `refuses when a label list has more pages`() {
+    fun `marks a pull request unreadable when a linked issue has no repository name`() {
+        GitHubStubWithLinkedIssueWithoutRepository().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            val pullRequest = pullRequests.single()
+            assertThat(pullRequest.unreadable).isTrue()
+            assertThat(pullRequest.issues).isEmpty()
+        }
+    }
+
+    @Test
+    fun `keeps a linked issue when the repository setting differs from the answer only in case`() {
+        GitHubStubForPullRequests().use { stub ->
+            val result = GitHubAdapter(stub.baseUrl, "CoreKraft/Kore", credential, flagOn).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            assertThat(pullRequests.first { it.number == 30 }.issues.map { it.number }).containsExactly(11, 12)
+        }
+    }
+
+    @Test
+    fun `keeps the other pull requests when one closes more issues than one page`() {
+        GitHubStubWithCutIssuesList().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            assertThat(pullRequests.map { it.number }).containsExactly(30, 31)
+            assertThat(pullRequests.first { it.number == 31 }.issues.map { it.number }).containsExactly(12)
+        }
+    }
+
+    @Test
+    fun `keeps the other pull requests when one label list is longer than one page`() {
         GitHubStubWithCutLabelsList().use { stub ->
             val result = adapter(stub).openPullRequests()
 
-            val refused = result as GitHubResult.Refused
-            assertThat(refused.code).isEqualTo("github-unavailable")
-            assertThat(refused.message).isEqualTo("GitHub POST /graphql: an issue of pull request 30 has more than 50 labels. Remove labels from that issue, then read again.")
+            val pullRequests = (result as GitHubResult.Done).value
+            assertThat(pullRequests.map { it.number }).containsExactly(30, 31)
+            assertThat(pullRequests.first { it.number == 31 }.issues.map { it.number }).containsExactly(12)
+        }
+    }
+
+    @Test
+    fun `marks a pull request with a cut issue list unreadable and returns none of its issues`() {
+        GitHubStubWithCutIssuesList().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            val cut = pullRequests.first { it.number == 30 }
+            assertThat(cut.unreadable).isTrue()
+            assertThat(cut.issues).isEmpty()
+            assertThat(pullRequests.first { it.number == 31 }.unreadable).isFalse()
+        }
+    }
+
+    @Test
+    fun `marks a pull request with a cut label list unreadable and returns none of its issues`() {
+        GitHubStubWithCutLabelsList().use { stub ->
+            val result = adapter(stub).openPullRequests()
+
+            val pullRequests = (result as GitHubResult.Done).value
+            val cut = pullRequests.first { it.number == 30 }
+            assertThat(cut.unreadable).isTrue()
+            assertThat(cut.issues).isEmpty()
+            assertThat(pullRequests.first { it.number == 31 }.unreadable).isFalse()
         }
     }
 

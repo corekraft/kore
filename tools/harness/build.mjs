@@ -60,6 +60,9 @@ async function bundleTo(entry, destination, define) {
       platform: "node",
       format: "esm",
       target: "node26",
+      banner: {
+        js: 'import { createRequire } from "node:module"; const require = createRequire(import.meta.url);',
+      },
       define,
       legalComments: "none",
       outfile: temp,
