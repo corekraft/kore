@@ -429,7 +429,8 @@ class GrantsWorkerGrantsTest {
 
             assertEquals(tlsFailureText("SSLHandshakeException"), failure.message)
             assertEquals(
-                "Set ${GrantsSettings.CA_FILE} to a PEM file of the CA that signs the certificates of Grants, then retry the fetch.",
+                "Check that the certificate names the host of ${GrantsSettings.URL} and has not expired. " +
+                    "For a private CA, set ${GrantsSettings.CA_FILE} to a PEM file of the CA that signs the certificates of Grants, start the provider again, then retry the fetch.",
                 failure.fix,
             )
             assertFalse(failure.retryable)

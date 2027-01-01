@@ -194,7 +194,8 @@ internal enum class GrantsCa(
 
     fun tlsFix(caFile: Path?): String =
         if (caFile == null) {
-            "Set $setting to $holds, then retry the fetch."
+            "Check that the certificate names the host of $host and has not expired. " +
+                "For a private CA, set $setting to $holds, start the provider again, then retry the fetch."
         } else {
             "Check that the file in $setting holds the CA that signs $signs, " +
                 "that the certificate names the host of $host, and that it has not expired."

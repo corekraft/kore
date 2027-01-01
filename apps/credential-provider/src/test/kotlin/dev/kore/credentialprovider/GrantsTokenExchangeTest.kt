@@ -854,12 +854,15 @@ class GrantsTokenExchangeTest {
     fun `refuses to give out a token that an invalidation rejected while its exchange was in flight`() {
         val pki = pki()
         val rejected = accessToken("grants", Instant.now().plusSeconds(300))
+        val fresh = accessToken("grants", Instant.now().plusSeconds(600))
         val calls = AtomicInteger(0)
         lateinit var exchange: GrantsTokenExchange
         val tokenServer = TestHttps(pki) { request ->
             request.requestBody.readAllBytes()
-            if (calls.incrementAndGet() == 2) exchange.invalidate()
-            answerJson(request, 200, """{"access_token":"$rejected","expires_in":300}""")
+            val call = calls.incrementAndGet()
+            if (call == 2) exchange.invalidate()
+            val issued = if (call >= 3) fresh else rejected
+            answerJson(request, 200, """{"access_token":"$issued","expires_in":300}""")
         }
         try {
             exchange = GrantsTokenExchange(
@@ -878,6 +881,9 @@ class GrantsTokenExchangeTest {
             assertEquals(2, calls.get())
             assertFalse(failure.message!!.contains(rejected), failure.message)
             assertFalse(failure.fix!!.contains(rejected), failure.fix)
+
+            assertEquals(fresh, exchange.accessToken(deadline))
+            assertEquals(3, calls.get())
         } finally {
             tokenServer.close()
         }

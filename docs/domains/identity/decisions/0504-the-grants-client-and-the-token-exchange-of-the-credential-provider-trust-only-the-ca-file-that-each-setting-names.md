@@ -33,7 +33,7 @@ The chart of the credential provider renders only with the flag `credential-prov
 9. The setting `KORE_CREDENTIAL_PROVIDER_GRANTS_SERVICE_ACCOUNT_TOKEN_FILE` refuses the default Kubernetes ServiceAccount token directories. The refusal resolves `..` and symbolic links first. The OpenBao token file setting uses the same rule. The provider does not start when a setting refuses its path.
 10. The provider discards an access token that an invalidation overtakes during its exchange. The provider does not cache it and does not give it out.
 11. When a CA file becomes unreadable after start, the provider writes one line that names the setting and the cause. This holds for both CA files.
-12. When a setting is not set or is blank, the behavior stays as on main, except for rule 7. No chart sets these settings yet.
+12. When a setting is not set or is blank, the behavior stays as on main, with two exceptions. Rule 7 applies. A blank token CA setting makes the token endpoint use the system roots. This holds also when the operator sets the Grants CA setting. Main trusted the Grants CA file for the token endpoint. No chart sets these settings yet.
 13. The flag `credential-provider` is off in every environment.
 
 ## Reasons
