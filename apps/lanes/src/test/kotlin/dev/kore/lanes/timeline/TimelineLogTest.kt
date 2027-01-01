@@ -17,39 +17,49 @@ class TimelineLogTest {
     @Test
     fun `addLine with a short text stores one line with the result fired`() {
         val line = line(text = "the request moved")
-        given(store.add("alpha-1", line)).willReturn(AddLineResult.Stored)
+        given(store.add("alpha-1", line, line)).willReturn(AddLineResult.Stored)
 
         val answer = log.addLine("alpha-1", line)
 
         assertThat(answer).isEqualTo(AddLineResult.Stored)
-        verify(store).add("alpha-1", line)
+        verify(store).add("alpha-1", line, line)
     }
 
     @Test
     fun `cuts a text of 200 characters to 159 characters and an ellipsis`() {
+        val raw = line(text = "x".repeat(200))
         val stored = line(text = "x".repeat(159) + "…")
-        given(store.add("alpha-1", stored)).willReturn(AddLineResult.Stored)
+        given(store.add("alpha-1", raw, stored)).willReturn(AddLineResult.Stored)
 
-        log.addLine("alpha-1", line(text = "x".repeat(200)))
+        log.addLine("alpha-1", raw)
 
-        verify(store).add("alpha-1", stored)
+        verify(store).add("alpha-1", raw, stored)
     }
 
     @Test
     fun `cuts rule, event, before and after over 160 characters to 159 characters and an ellipsis`() {
         val long = "x".repeat(200)
         val cut = "x".repeat(159) + "…"
+        val raw = line(rule = long, event = long, before = long, after = long)
         val stored = line(rule = cut, event = cut, before = cut, after = cut)
-        given(store.add("alpha-1", stored)).willReturn(AddLineResult.Stored)
+        given(store.add("alpha-1", raw, stored)).willReturn(AddLineResult.Stored)
 
-        log.addLine("alpha-1", line(rule = long, event = long, before = long, after = long))
+        log.addLine("alpha-1", raw)
 
-        verify(store).add("alpha-1", stored)
+        verify(store).add("alpha-1", raw, stored)
     }
 
     @Test
     fun `stores rule, event, before, after and text that the redaction check refuses as refused text and keeps the result`() {
         val token = "ghp_" + "0123456789abcdefABCDwxyz"
+        val raw =
+            line(
+                rule = "rule $token",
+                event = "event $token",
+                before = "before $token",
+                after = "after $token",
+                text = "used $token",
+            )
         val stored =
             line(
                 rule = "[refused text]",
@@ -58,20 +68,11 @@ class TimelineLogTest {
                 after = "[refused text]",
                 text = "[refused text]",
             )
-        given(store.add("alpha-1", stored)).willReturn(AddLineResult.Stored)
+        given(store.add("alpha-1", raw, stored)).willReturn(AddLineResult.Stored)
 
-        log.addLine(
-            "alpha-1",
-            line(
-                rule = "rule $token",
-                event = "event $token",
-                before = "before $token",
-                after = "after $token",
-                text = "used $token",
-            ),
-        )
+        log.addLine("alpha-1", raw)
 
-        verify(store).add("alpha-1", stored)
+        verify(store).add("alpha-1", raw, stored)
     }
 
     @Test
@@ -85,44 +86,44 @@ class TimelineLogTest {
     @Test
     fun `keeps a text of exactly 160 characters unchanged`() {
         val text = "y".repeat(160)
-        val stored = line(text = text)
-        given(store.add("alpha-1", stored)).willReturn(AddLineResult.Stored)
+        val line = line(text = text)
+        given(store.add("alpha-1", line, line)).willReturn(AddLineResult.Stored)
 
-        log.addLine("alpha-1", line(text = text))
+        log.addLine("alpha-1", line)
 
-        verify(store).add("alpha-1", stored)
+        verify(store).add("alpha-1", line, line)
     }
 
     @Test
     fun `keeps a null before and after`() {
-        val stored = line(before = null, after = null)
-        given(store.add("alpha-1", stored)).willReturn(AddLineResult.Stored)
+        val line = line(before = null, after = null)
+        given(store.add("alpha-1", line, line)).willReturn(AddLineResult.Stored)
 
-        log.addLine("alpha-1", line(before = null, after = null))
+        log.addLine("alpha-1", line)
 
-        verify(store).add("alpha-1", stored)
+        verify(store).add("alpha-1", line, line)
     }
 
     @Test
-    fun `returns Repeated when the store finds the same lineId and adds no second line`() {
+    fun `returns the store's Repeated answer unchanged`() {
         val line = line()
-        given(store.add("alpha-1", line)).willReturn(AddLineResult.Repeated)
+        given(store.add("alpha-1", line, line)).willReturn(AddLineResult.Repeated)
 
         val answer = log.addLine("alpha-1", line)
 
         assertThat(answer).isEqualTo(AddLineResult.Repeated)
-        verify(store).add("alpha-1", line)
+        verify(store).add("alpha-1", line, line)
     }
 
     @Test
-    fun `returns Conflict when the store finds another line under the same lineId`() {
+    fun `returns the store's Conflict answer unchanged`() {
         val line = line()
-        given(store.add("alpha-1", line)).willReturn(AddLineResult.Conflict)
+        given(store.add("alpha-1", line, line)).willReturn(AddLineResult.Conflict)
 
         val answer = log.addLine("alpha-1", line)
 
         assertThat(answer).isEqualTo(AddLineResult.Conflict)
-        verify(store).add("alpha-1", line)
+        verify(store).add("alpha-1", line, line)
     }
 
     private fun line(

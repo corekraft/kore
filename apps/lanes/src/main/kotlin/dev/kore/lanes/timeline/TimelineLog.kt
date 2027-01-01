@@ -25,7 +25,7 @@ class TimelineLog(
                 after = line.after?.let(::storedText),
                 text = storedText(line.text),
             )
-        return store.add(request, stored)
+        return store.add(request, line, stored)
     }
 
     private fun storedText(text: String): String {

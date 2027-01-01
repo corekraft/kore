@@ -17,9 +17,9 @@ class InMemoryTimelineStoreTest {
         val other = line("other", lineId = "event-2")
         val second = line("second", lineId = "event-3")
 
-        assertThat(store.add("alpha-1", first)).isEqualTo(AddLineResult.Stored)
-        assertThat(store.add("beta-1", other)).isEqualTo(AddLineResult.Stored)
-        assertThat(store.add("alpha-1", second)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("alpha-1", first, first)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("beta-1", other, other)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("alpha-1", second, second)).isEqualTo(AddLineResult.Stored)
 
         assertThat(store.lines("alpha-1")).containsExactly(first, second)
         assertThat(store.lines("beta-1")).containsExactly(other)
@@ -31,8 +31,8 @@ class InMemoryTimelineStoreTest {
         val first = line("first", lineId = "event-1")
         val second = first.copy(at = Instant.parse("2026-12-23T12:01:00Z"), text = "second")
 
-        assertThat(store.add("alpha-1", first)).isEqualTo(AddLineResult.Stored)
-        assertThat(store.add("alpha-1", second)).isEqualTo(AddLineResult.Repeated)
+        assertThat(store.add("alpha-1", first, first)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("alpha-1", second, second)).isEqualTo(AddLineResult.Repeated)
 
         assertThat(store.lines("alpha-1")).containsExactly(first)
     }
@@ -51,9 +51,9 @@ class InMemoryTimelineStoreTest {
 
         variations.forEach { (field, other) ->
             val store = InMemoryTimelineStore()
-            store.add("alpha-1", first)
+            store.add("alpha-1", first, first)
 
-            assertThat(store.add("alpha-1", other)).describedAs(field).isEqualTo(AddLineResult.Conflict)
+            assertThat(store.add("alpha-1", other, other)).describedAs(field).isEqualTo(AddLineResult.Conflict)
             assertThat(store.lines("alpha-1")).describedAs(field).containsExactly(first)
         }
     }
@@ -63,11 +63,35 @@ class InMemoryTimelineStoreTest {
         val alpha = line("alpha", lineId = "event-1")
         val beta = line("beta", lineId = "event-1")
 
-        assertThat(store.add("alpha-1", alpha)).isEqualTo(AddLineResult.Stored)
-        assertThat(store.add("beta-1", beta)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("alpha-1", alpha, alpha)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("beta-1", beta, beta)).isEqualTo(AddLineResult.Stored)
 
         assertThat(store.lines("alpha-1")).containsExactly(alpha)
         assertThat(store.lines("beta-1")).containsExactly(beta)
+    }
+
+    @Test
+    fun `answers Conflict when two events differ only after character 160`() {
+        val rawFirst = line("first").copy(event = "x".repeat(160) + "a")
+        val rawSecond = line("first").copy(event = "x".repeat(160) + "b")
+        val stored = rawFirst.copy(event = "x".repeat(159) + "…")
+
+        assertThat(store.add("alpha-1", rawFirst, stored)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("alpha-1", rawSecond, stored)).isEqualTo(AddLineResult.Conflict)
+
+        assertThat(store.lines("alpha-1")).containsExactly(stored)
+    }
+
+    @Test
+    fun `answers Conflict when two lines carry different secret values in event`() {
+        val rawFirst = line("first").copy(event = "token ghp_aaaaaaaaaaaaaaaaaaaa")
+        val rawSecond = line("first").copy(event = "token ghp_bbbbbbbbbbbbbbbbbbbb")
+        val stored = rawFirst.copy(event = "[refused text]")
+
+        assertThat(store.add("alpha-1", rawFirst, stored)).isEqualTo(AddLineResult.Stored)
+        assertThat(store.add("alpha-1", rawSecond, stored)).isEqualTo(AddLineResult.Conflict)
+
+        assertThat(store.lines("alpha-1")).containsExactly(stored)
     }
 
     @Test
@@ -78,7 +102,7 @@ class InMemoryTimelineStoreTest {
             val line = line("same", lineId = "event-1")
             val results =
                 (1..2)
-                    .map { pool.submit(Callable { start.await(); store.add("alpha-1", line) }) }
+                    .map { pool.submit(Callable { start.await(); store.add("alpha-1", line, line) }) }
                     .map { it.get(60, TimeUnit.SECONDS) }
 
             assertThat(results).containsExactlyInAnyOrder(AddLineResult.Stored, AddLineResult.Repeated)
