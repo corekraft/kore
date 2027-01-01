@@ -34,3 +34,6 @@ A backup manifest names the digest and size of each dump, but nothing in the man
 - A complete set that does not verify is never deleted. Prune names it.
 - Prune deletes an incomplete dump older than the oldest kept set.
 - When a group is short because a set does not verify, that group keeps everything. Prune goes on with the other groups by the same rules. The run ends with an error.
+- This refinement replaces the dump rule of the Prune bullet in the Decision section. That bullet counts a set as good when its manifest and its signature are present. Reason: presence does not prove that the signature verifies. Only a verified set can count as kept.
+- A prune of a bucket with a dump group and an empty signing key list deletes nothing and refuses. A snapshot-only bucket needs no key. Reason: without a key, the code cannot check any dump signature, so no dump can count as kept.
+- A prune goes on with the other groups when one group is short. Reason: a short group must not block the pruning of the other groups. The run ends with an error, so an operator sees the short group.
