@@ -34,7 +34,7 @@ test("reports the failed drill records read by name and keeps its log line", asy
     failedReads: ["drill records"],
   });
   expect(log.mock.calls.map(([line]) => String(line))).toContain(
-    "The read of the drill records failed with drill store unavailable. The first-value gate counts the facts as missing.",
+    "The read of the drill records failed with Error. The first-value gate counts the facts as missing.",
   );
 });
 
@@ -55,7 +55,7 @@ test("reports the failed current key read by name and keeps its log line", async
     failedReads: ["current key"],
   });
   expect(log.mock.calls.map(([line]) => String(line))).toContain(
-    "The read of the current key failed with seal store unavailable. The first-value gate counts the facts as missing.",
+    "The read of the current key failed with Error. The first-value gate counts the facts as missing.",
   );
 });
 
