@@ -126,6 +126,8 @@ interface Resources {
   limits: Record<string, string>;
 }
 
-export function resourcesOf(job: Container): Resources {
-  return (job.containers![0] as unknown as { resources: Resources }).resources;
+export function resourcesOfEachContainer(job: Container): Resources[] {
+  return job.containers!.map(
+    (container) => (container as unknown as { resources: Resources }).resources,
+  );
 }

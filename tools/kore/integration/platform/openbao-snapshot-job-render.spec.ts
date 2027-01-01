@@ -9,7 +9,7 @@ import {
   jobName,
   jobNamespace,
   renderTemplate,
-  resourcesOf,
+  resourcesOfEachContainer,
   snapshotJob,
   snapshotTemplate,
 } from "./openbao-snapshot-job-support.js";
@@ -85,7 +85,9 @@ test("the snapshot job's container reads its own Job name through the downward A
   expect(env).toContainEqual({
     name: "KORE_SNAPSHOT_JOB",
     valueFrom: {
-      fieldRef: { fieldPath: "metadata.labels['batch.kubernetes.io/job-name']" },
+      fieldRef: {
+        fieldPath: "metadata.labels['batch.kubernetes.io/job-name']",
+      },
     },
   });
   expect(env).toContainEqual({ name: "KORE_SNAPSHOT_CRONJOB", value: jobName });
@@ -255,20 +257,50 @@ test("the snapshot ServiceAccount is bound to the daily job's freshness Role, in
   });
 });
 
-test("the snapshot job's CPU and memory requests equal its limits", async () => {
-  const { requests, limits } = resourcesOf(await snapshotJob());
-  expect(Object.keys(requests).sort()).toEqual(["cpu", "memory"]);
-  expect(requests).toEqual(limits);
+test("every container of the snapshot job has CPU and memory requests equal to its limits", async () => {
+  const containers = resourcesOfEachContainer(await snapshotJob());
+  expect(containers.length).toBeGreaterThan(0);
+  for (const { requests, limits } of containers) {
+    expect(Object.keys(requests).sort()).toEqual(["cpu", "memory"]);
+    expect(requests).toEqual(limits);
+  }
 });
 
-test("the golden render holds no age identity and no OpenBao static seal key", async () => {
+test("the golden render holds no age identity and no OpenBao static seal key, in block or flow mappings and in base64 Secret data", async () => {
   const golden = renderTemplate(await flagOn(), undefined, egress);
-  expect(golden).not.toMatch(/AGE-SECRET-KEY/);
-  expect(golden).not.toContain("static-seal.key");
-  expect(golden).not.toContain("seal-host");
-  expect(golden).not.toContain("/openbao/seal");
-  const keys = [...golden.matchAll(/^\s*-?\s*"?([A-Za-z0-9_./-]+)"?:/gm)].map(
-    (match) => match[1]!,
-  );
+  const documents = documentsOf(golden);
+  for (const text of [golden, ...base64SecretValuesOf(documents)]) {
+    expect(text).not.toMatch(/AGE-SECRET-KEY/);
+    expect(text).not.toContain("static-seal.key");
+    expect(text).not.toContain("seal-host");
+    expect(text).not.toContain("/openbao/seal");
+  }
+  const blockKeys = [
+    ...golden.matchAll(/^\s*-?\s*"?([A-Za-z0-9_./-]+)"?:/gm),
+  ].map((match) => match[1]!);
+  const parsedKeys = documents.flatMap((document) => keysOf(document));
+  const keys = [...blockKeys, ...parsedKeys];
   expect(keys.filter((key) => /identity|seal/i.test(key))).toEqual([]);
 });
+
+function keysOf(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.flatMap(keysOf);
+  }
+  if (value === null || typeof value !== "object") {
+    return [];
+  }
+  return Object.entries(value).flatMap(([key, child]) => [
+    key,
+    ...keysOf(child),
+  ]);
+}
+
+function base64SecretValuesOf(documents: Document[]): string[] {
+  return documents
+    .filter((document) => document.kind === "Secret")
+    .flatMap((document) =>
+      Object.values((document as { data?: Record<string, string> }).data ?? {}),
+    )
+    .map((value) => Buffer.from(value, "base64").toString("utf8"));
+}
