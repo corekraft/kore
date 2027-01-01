@@ -224,12 +224,7 @@ class SchemaCheckTest :
             it("refuses an unknown field on a lane domain and names that field") {
                 val snapshot = fixture("lane/lane-capabilities")
                 val domain =
-                    snapshot
-                        .get("products")
-                        .get(0)
-                        .get("lane")
-                        .get("domains")
-                        .get(0) as ObjectNode
+                    snapshot.get("products").get(0).get("lane").get("domains").get(0) as ObjectNode
                 domain.put("colour", "red")
 
                 val errors = SchemaCheck.check(snapshot)

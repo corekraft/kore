@@ -120,8 +120,7 @@ private val writerOutcomes = setOf("none", "merged", "sent-back", "failed")
 private val uptimeStates = setOf("up", "down", "unknown", "not-measured")
 private val mainStates = setOf("green", "red", "unknown")
 private val environmentStates = setOf("up", "down", "unknown")
-private val laneAgentStates =
-    setOf("working", "waiting", "blocked", "silent", "done", "failed")
+private val laneAgentStates = setOf("working", "waiting", "blocked", "silent", "done", "failed")
 
 private fun Layout.lane(
     node: JsonNode,

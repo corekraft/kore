@@ -107,7 +107,9 @@ class IngestRouteTest :
                 appender.posts.shouldBeEmpty()
             }
 
-            it("hands a lane with domains, capabilities and unassigned agents to the appender and answers 202") {
+            it(
+                "hands a lane with domains, capabilities and unassigned agents to the appender and answers 202"
+            ) {
                 val appender = RecordingAppender()
 
                 val result = IngestRoute(appender).post(laneFixture("lane-capabilities"))
@@ -126,7 +128,9 @@ class IngestRouteTest :
                 val result = IngestRoute(appender).post(laneFixture("refused-lane-agent-name"))
 
                 result shouldBe
-                    IngestResult.Redacted(listOf("/products/0/lane/domains/0/capabilities/0/agents/0/name"))
+                    IngestResult.Redacted(
+                        listOf("/products/0/lane/domains/0/capabilities/0/agents/0/name")
+                    )
                 result.httpStatus shouldBe 422
                 appender.posts.shouldBeEmpty()
             }
