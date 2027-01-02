@@ -38,7 +38,9 @@ class NextSliceTest {
         val response = controller(flagOn = true, log = changes).next(GOAL, null)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).isEqualTo(NextSliceAnswer(slice = "1", version = 2L))
+        assertThat(response.body).isEqualTo(
+            NextSliceAnswer(slice = "1", reason = "No open slice blocks it, and it has the lowest number.", version = 2L),
+        )
     }
 
     @Test

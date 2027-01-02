@@ -18,7 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 
-data class NextSliceAnswer(val slice: String, val version: Long)
+data class NextSliceAnswer(val slice: String, val reason: String, val version: Long)
 
 class UnreadableChange(val version: Long, val kind: String, val field: String) : RuntimeException("The field `$field` of change version $version of kind `$kind` cannot be read.")
 
@@ -28,7 +28,7 @@ class NextSlice(private val changes: ChangeLog, private val rules: List<OrderRul
         val version = changes.lastVersion()
         val open = SliceBoard.of(changes.read(version)).openSlicesOf(goal)
         val first = rules.fold(open) { ordered, rule -> rule.order(ordered) }.firstOrNull() ?: return null
-        return NextSliceAnswer(first, version)
+        return NextSliceAnswer(first, Reason.of(first, open), version)
     }
 }
 
