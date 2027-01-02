@@ -18,7 +18,7 @@ Refines: [Only the owner holds the scope open-lane](0517-only-the-owner-holds-th
 ## Decision
 
 - The realm role `lanes-owner` is mapped to the client scope `lanes-scope-open-lane`. A user who holds the role gets the scope in the token. A user who does not hold it does not.
-- The chart assigns the role to one user, the owner. The user id comes from the chart value `lanesPersonClient.ownerUserId`. That value is empty in every committed values file, so no real person is named in the repository.
+- The chart assigns the role to one user, the owner. The user id comes from the chart value `lanesPersonClient.ownerUserId`. The value is empty in every committed file, so no real person is named in the repository. When the flag goes on in an environment, the owner's Keycloak user id is set in that environment's values file, `infra/environments/<env>/values/platform-keycloak.yaml`. The render error names that file.
 - With the flag `lanes-person-sign-in` on and the value empty or not a UUID, the render fails. The message names the value to set.
 - The flag stays off in every environment. This part creates no client. The client that asks for the scope comes in a later part, and its decision is recorded there.
 - Assigning the role uses the role's user mapping with `exhaustive` set to false. Other roles held by the owner are kept.
