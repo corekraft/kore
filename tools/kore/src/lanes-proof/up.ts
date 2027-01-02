@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
-import { open, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Runner } from "../runtime/index.js";
+import {
+  hostRoot,
+  withEnvironmentLock,
+  type Runner,
+} from "../runtime/index.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -16,27 +18,10 @@ export interface LanesProofScope {
   root: string;
   runner: Runner;
   pause?: (ms: number) => Promise<void>;
-  lock?: (path: string) => Promise<() => Promise<void>>;
+  withLock?: <T>(operation: () => Promise<T>) => Promise<T>;
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
-
-export const lanesProofLockPath = join(tmpdir(), "kore-lanes-proof.lock");
-
-export async function takeHostLock(path: string): Promise<() => Promise<void>> {
-  try {
-    const handle = await open(path, "wx");
-    await handle.close();
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
-      throw new Error(
-        `lanes-proof up is already running, or a run stopped without releasing its lock: ${path} exists. Wait for the running up to finish; if none is running, remove ${path} and run \`kore lanes-proof up\` again.`,
-      );
-    }
-    throw error;
-  }
-  return () => rm(path, { force: true });
-}
 
 const checkoutPath = "tools/kore/src/lanes-proof";
 const workingDirLabel = "com.docker.compose.project.working_dir";
@@ -81,12 +66,11 @@ async function refuseOtherRuns(runner: Runner, root: string, commit: string) {
 }
 
 export async function lanesProofUp(scope: LanesProofScope) {
-  const release = await (scope.lock ?? takeHostLock)(lanesProofLockPath);
-  try {
-    return await startLanes(scope);
-  } finally {
-    await release();
-  }
+  const withLock =
+    scope.withLock ??
+    (<T>(operation: () => Promise<T>) =>
+      withEnvironmentLock(hostRoot(), project, operation));
+  return await withLock(() => startLanes(scope));
 }
 
 async function startLanes(scope: LanesProofScope) {

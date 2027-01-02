@@ -1,32 +1,32 @@
 import { readFileSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import {
-  lanesProofCommand,
-  lanesProofDown,
-  lanesProofUp,
-  takeHostLock,
-} from "./up.js";
+import { withEnvironmentLock } from "../runtime/index.js";
+import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
 import { lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
 const pause = async () => {};
-const noLock = async () => async () => {};
+const noLock = <T>(operation: () => Promise<T>) => operation();
 const start = (runner: Runner) =>
-  lanesProofUp({ root, runner, pause, lock: noLock });
-const recordingLock = (calls: string[]) => async () => {
-  calls.push("host-lock:take");
-  return async () => {
-    calls.push("host-lock:release");
+  lanesProofUp({ root, runner, pause, withLock: noLock });
+const recordingLock =
+  (calls: string[]) =>
+  async <T>(operation: () => Promise<T>): Promise<T> => {
+    calls.push("host-lock:take");
+    try {
+      return await operation();
+    } finally {
+      calls.push("host-lock:release");
+    }
   };
-};
-const refusingLock = async (): Promise<() => Promise<void>> => {
+async function refusingLock<T>(_operation: () => Promise<T>): Promise<T> {
   throw new Error("lanes-proof up is already running");
-};
+}
 
 const composeDir = `${root}/tools/kore/src/lanes-proof`;
 const older = "8a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
@@ -161,7 +161,7 @@ test("down refuses when the project has containers of another commit, and remove
 
 test("up takes the host lock before its first step, and releases it after the health check", async () => {
   const { runner, calls } = fakeRunner();
-  await lanesProofUp({ root, runner, pause, lock: recordingLock(calls) });
+  await lanesProofUp({ root, runner, pause, withLock: recordingLock(calls) });
   expect(calls[0]).toBe("host-lock:take");
   expect(calls.at(-1)).toBe("host-lock:release");
   expect(at(calls, "down --volumes")).toBeGreaterThan(0);
@@ -170,7 +170,7 @@ test("up takes the host lock before its first step, and releases it after the he
 test("up releases the host lock when it refuses a checkout with changes", async () => {
   const { runner, calls } = fakeRunner(undefined, " M src/a.ts");
   await expect(
-    lanesProofUp({ root, runner, pause, lock: recordingLock(calls) }),
+    lanesProofUp({ root, runner, pause, withLock: recordingLock(calls) }),
   ).rejects.toThrow("differ from HEAD");
   expect(calls.at(-1)).toBe("host-lock:release");
 });
@@ -178,24 +178,66 @@ test("up releases the host lock when it refuses a checkout with changes", async 
 test("up is refused while another up holds the host lock, and runs no command", async () => {
   const { runner, calls } = fakeRunner();
   await expect(
-    lanesProofUp({ root, runner, pause, lock: refusingLock }),
+    lanesProofUp({ root, runner, pause, withLock: refusingLock }),
   ).rejects.toThrow("lanes-proof up is already running");
   expect(calls).toEqual([]);
 });
 
-test("the host lock is taken by one up at a time: a second take names the lock file and is refused, and a release frees it", async () => {
-  const dir = await mkdtemp(join(tmpdir(), "lanes-proof-lock-"));
-  const path = join(dir, "kore-lanes-proof.lock");
+test("an up after a dead holder's lock proceeds, because the lock recovers a lock whose process is dead", async () => {
+  const host = await mkdtemp(join(tmpdir(), "lanes-proof-host-"));
   try {
-    const release = await takeHostLock(path);
-    await expect(takeHostLock(path)).rejects.toThrow(
-      `lanes-proof up is already running, or a run stopped without releasing its lock: ${path} exists. Wait for the running up to finish; if none is running, remove ${path} and run \`kore lanes-proof up\` again.`,
+    await mkdir(join(host, ".kore", "locks"), { recursive: true });
+    await writeFile(
+      join(host, ".kore", "locks", "lanes-proof.lock"),
+      JSON.stringify({
+        pid: 424242,
+        host: hostname(),
+        token: "00000000-0000-4000-8000-000000000002",
+        acquiredAt: new Date().toISOString(),
+        cwd: host,
+      }),
     );
-    await release();
-    const again = await takeHostLock(path);
-    await again();
+    const { runner, calls } = fakeRunner();
+    const withLock = <T>(operation: () => Promise<T>) =>
+      withEnvironmentLock(host, "lanes-proof", operation, {
+        isProcessAlive: () => false,
+        onRecover: () => {},
+      });
+    await expect(
+      lanesProofUp({ root, runner, pause, withLock }),
+    ).resolves.toMatchObject({ commit });
+    expect(at(calls, "jibDockerBuild")).toBeGreaterThan(-1);
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await rm(host, { recursive: true, force: true });
+  }
+});
+
+test("up is refused while a live holder keeps the host lock, and builds nothing", async () => {
+  const host = await mkdtemp(join(tmpdir(), "lanes-proof-host-"));
+  try {
+    await mkdir(join(host, ".kore", "locks"), { recursive: true });
+    await writeFile(
+      join(host, ".kore", "locks", "lanes-proof.lock"),
+      JSON.stringify({
+        pid: 424243,
+        host: hostname(),
+        token: "00000000-0000-4000-8000-000000000003",
+        acquiredAt: new Date().toISOString(),
+        cwd: host,
+      }),
+    );
+    const { runner, calls } = fakeRunner();
+    const withLock = <T>(operation: () => Promise<T>) =>
+      withEnvironmentLock(host, "lanes-proof", operation, {
+        isProcessAlive: () => true,
+        onRecover: () => {},
+      });
+    await expect(
+      lanesProofUp({ root, runner, pause, withLock }),
+    ).rejects.toThrow(/lanes-proof/);
+    expect(at(calls, "jibDockerBuild")).toBe(-1);
+  } finally {
+    await rm(host, { recursive: true, force: true });
   }
 });
 
