@@ -22,16 +22,28 @@ import {
   renderWithTestClients,
 } from "./platform-keycloak-agent-clients-support.js";
 
-test("with lanes-token-scopes on, the local render holds the two test clients of the Lanes audience, by clientId as their SPIFFE ids", async () => {
+test("with lanes-token-scopes on, the local render holds the three test clients of the Lanes audience, by clientId as their SPIFFE ids", async () => {
   assert.deepEqual(
     clientDocuments(await render(flagOn))
       .map((document) => fieldOf(document, "clientId"))
       .sort((a, b) => String(a).localeCompare(String(b))),
     [
       "spiffe://cluster.local/ns/keycloak/sa/test-lanes-envoy",
+      "spiffe://cluster.local/ns/keycloak/sa/test-lanes-reviewer",
       "spiffe://cluster.local/ns/keycloak/sa/test-lanes-session",
     ],
   );
+});
+
+test("with lanes-token-scopes on, the local overlay gives the envoy accept-work, and the reviewer recommend and not accept-work", async () => {
+  const scopesByClient = Object.fromEntries(
+    documentsOf(await render(flagOn), "ClientOptionalScopes").map((document) => [
+      /^  name: (.+)-lanes-scopes$/m.exec(document)![1],
+      [...document.matchAll(/^      - "([^"]+)"$/gm)].map((match) => match[1]),
+    ]),
+  );
+  assert.ok(scopesByClient["test-lanes-envoy"]!.includes("accept-work"));
+  assert.deepEqual(scopesByClient["test-lanes-reviewer"], ["recommend"]);
 });
 
 test("with lanes-token-scopes on, the local render holds one Kubernetes identity provider for the test clients", async () => {
