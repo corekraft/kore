@@ -21,6 +21,7 @@ jobs:
       contents: read
     env:
       MISE_TASK_RUN_AUTO_INSTALL: "false"
+      KORE_TEST_WORKERS: "4"
     steps:
       - name: Refuse a dispatch on a branch that check does not run on
         env:

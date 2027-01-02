@@ -448,6 +448,14 @@ test("the test-kore-shard task leaves KORE_TEST_WORKERS to its CI job, so the te
   );
 });
 
+test("the fast job runs its full unit run with four workers", () => {
+  assert.match(
+    checkJob("fast"),
+    /^ {6}KORE_TEST_WORKERS: "4"$/m,
+    "the fast job has no KORE_TEST_WORKERS line of four workers. Add the line to its env, beside the other worker settings",
+  );
+});
+
 const mergeStep = "      - name: Merge origin/main into the branch\n";
 
 const fullJob = (name) =>
