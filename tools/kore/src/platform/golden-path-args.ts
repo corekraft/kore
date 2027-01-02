@@ -6,6 +6,7 @@ import {
   type Repository,
 } from "../config/index.js";
 import type { GoldenPathDeliveryValuesWithMigrations } from "./golden-path-delivery-app-migrations.js";
+import { sharedVersionArgs } from "./shared-version-args.js";
 
 const goldenPathSessionClaimPruneGuardFlag =
   "golden-path-session-claim-prune-guard";
@@ -22,6 +23,7 @@ export function goldenPathArgs(
     "--set-string",
     `repoURL=${golden.repoURL}`,
     ...revisionArgs(golden),
+    ...sharedVersionArgs(golden.environment, { ...repository.environment }),
     "--set-string",
     `environment=${golden.environment}`,
     "--set-json",

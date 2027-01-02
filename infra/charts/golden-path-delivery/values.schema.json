@@ -26,6 +26,11 @@
       "type": "string",
       "pattern": "^([0-9a-f]{40}|main|proof/[a-z0-9-]+)$"
     },
+    "sharedVersion": {
+      "description": "A full commit sha that the sync renders at in place of revision, so the shared folders and this environment's release files stay at that commit. kore passes it only when the environment's environment.yaml names sharedVersion; an absent value keeps revision.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}$"
+    },
     "environment": {
       "type": "string",
       "pattern": "^[a-z0-9]([-a-z0-9]{0,59}[a-z0-9])?$"
