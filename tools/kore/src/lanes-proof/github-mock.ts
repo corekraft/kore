@@ -24,14 +24,42 @@ export interface Answer {
 
 const issuePath = /^\/repos\/([^/]+)\/([^/]+)\/issues\/(\d+)(\/dependencies\/blocked_by)?$/;
 
+const missingField = (issue: TestIssue, field: string) =>
+  new Error(
+    `Issue ${issue.number} in github-issues.json has no ${field}. Add ${field} to it, then start the mock again.`,
+  );
+
 export function parseTestIssues(text: string): TestIssues {
-  const parsed = JSON.parse(text) as TestIssues;
+  let parsed: TestIssues;
+  try {
+    parsed = JSON.parse(text) as TestIssues;
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `github-issues.json is not valid JSON: ${cause}. Fix its syntax, then start the mock again.`,
+    );
+  }
+  if (!Array.isArray(parsed.issues)) {
+    throw new Error(
+      "github-issues.json has no issues list. Add an issues list, then start the mock again.",
+    );
+  }
   const numbers = new Set(parsed.issues.map((issue) => issue.number));
   for (const issue of parsed.issues) {
     if (typeof issue.title !== "string" || issue.title.trim() === "") {
       throw new Error(
         `Issue ${issue.number} in github-issues.json has no title. Give it a title, then start the mock again.`,
       );
+    }
+    for (const field of ["body", "author"] as const) {
+      if (typeof issue[field] !== "string") {
+        throw missingField(issue, field);
+      }
+    }
+    for (const field of ["labels", "blockedBy"] as const) {
+      if (!Array.isArray(issue[field])) {
+        throw missingField(issue, field);
+      }
     }
     for (const blocker of issue.blockedBy) {
       if (!numbers.has(blocker)) {

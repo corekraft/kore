@@ -76,6 +76,29 @@ test("the file refuses a blocker that the file does not have, and names both iss
   );
 });
 
+test("the file refuses text that is not JSON, and names the file and the fix", () => {
+  expect(() => parseTestIssues("{")).toThrow(
+    "github-issues.json is not valid JSON: ",
+  );
+  expect(() => parseTestIssues("{")).toThrow("Fix its syntax, then start the mock again.");
+});
+
+test("the file refuses a file with no issues list, and names the fix", () => {
+  expect(() => parseTestIssues(JSON.stringify({ repository: "corekraft/kore" }))).toThrow(
+    "github-issues.json has no issues list. Add an issues list, then start the mock again.",
+  );
+});
+
+test("the file refuses an issue with no labels, and names the issue", () => {
+  const text = JSON.stringify({
+    repository: "corekraft/kore",
+    issues: [{ number: 3, title: "Unlabelled", body: "Test issue 3.", author: "junners", blockedBy: [] }],
+  });
+  expect(() => parseTestIssues(text)).toThrow(
+    "Issue 3 in github-issues.json has no labels. Add labels to it, then start the mock again.",
+  );
+});
+
 test("the lanes service reads the GitHub mock as its base address, and the github service runs the mock with its issues", () => {
   const compose = parse(readFileSync(new URL("./compose.yaml", import.meta.url), "utf8"));
   expect(compose.services.lanes.environment).toMatchObject({
