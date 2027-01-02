@@ -945,6 +945,13 @@ run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harn
 description = "Run the node:test spec of the prod answer decision that the prod-answer-check workflow runs every 30 minutes: no dependency, no network, no cluster"
 run = "node --test .github/scripts/prod-answer.test.mjs"
 
+[tasks.test-docs-readers]
+description = "Run the unit specs that read a real document under docs/ or the root README: the check of a docs-only change, in place of the whole unit tier"
+run = [
+  "npm --prefix tools/kore exec -- vitest run --root tools/kore src/cli/readme-commands.spec.ts src/config/agent-substrate-actor-directories-notice.spec.ts src/config/agent-substrate-actor-directories.spec.ts src/config/migration-ddl-credential-method.spec.ts src/config/own-target-refusal.spec.ts src/config/platform-changes-draft.spec.ts src/config/seaweedfs-runbook.spec.ts src/config/test-task.spec.ts",
+  "npm --prefix tools/harness exec -- vitest run --root tools/harness src/adr/argo-route-decision.spec.ts src/adr/delivery-source-decision.spec.ts src/decision/brief-form.spec.ts src/judge/none-rule-text.spec.ts src/products/render.spec.ts src/session/agent-tiers.spec.ts src/session/writer-rules.spec.ts src/skill/guidance-text.spec.ts src/skill/session-terms.spec.ts",
+]
+
 [tasks.test-barrel-rule]
 description = "Run the barrel-rule tests of tools/kore and tools/harness: oxlint over scratch fixtures, the domain list against src/, and the testing ban (integration tests, so they are outside the unit run and the commit hook)"
 run = ["npm --prefix tools/kore run test:barrel-rule", "npm --prefix tools/harness run test:barrel-rule"]

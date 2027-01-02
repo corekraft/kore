@@ -615,6 +615,7 @@ test("check.yml runs the fast set, the scans and the release image build only", 
     ...installSteps,
     "mise run test-kore-merge",
     ...installSteps,
+    "mise run test-docs-readers",
   ]);
 });
 
@@ -1081,15 +1082,47 @@ test("the base image Node version job runs when a base image Dockerfile, the ver
   );
 });
 
-test("a docs-only pull request skips flag-service, undercurrent and validate-catalogs, and still runs the unit tier", () => {
+test("a docs-only pull request starts no job behind a path filter", () => {
   assert.deepEqual(
     checkChanges([
       "docs/an-example.md",
       "docs/images/diagram.png",
       "README.md",
     ]),
-    checkOutputs(["barrel_rule", "tools_static", "kore_unit"]),
+    checkOutputs(),
   );
+});
+
+test("the knowledge-base job runs the specs that read the documents, on every change", () => {
+  const job = checkJob("knowledge-base");
+  assert.match(
+    job,
+    /^ {6}- name: Specs that read the documents\n {8}run: mise run test-docs-readers$/m,
+  );
+  assert.doesNotMatch(job, /^ {4}if:/m);
+});
+
+test("each spec that test-docs-readers names is a file of its package", () => {
+  const task = readFileSync(join(root, ".mise.toml"), "utf8")
+    .split("[tasks.test-docs-readers]")[1]
+    .split("\n[tasks.")[0];
+  for (const [name, count] of [
+    ["kore", 8],
+    ["harness", 9],
+  ]) {
+    const line = task
+      .split("\n")
+      .find((text) => text.includes(`npm --prefix tools/${name} `));
+    const specs = line.match(/src\/[^ "]+\.spec\.ts/g);
+    assert.equal(specs.length, count, name);
+    for (const spec of specs) {
+      assert.equal(
+        existsSync(join(root, "tools", name, spec)),
+        true,
+        `tools/${name}/${spec}`,
+      );
+    }
+  }
 });
 
 test("a docs-only pull request starts neither integration tier, even for a file named like a tier path", () => {
@@ -1183,7 +1216,7 @@ test("the knowledge-base job runs kb-check on every pull request with its own re
     checkJob("barrel-rule").match(/^ {6}- uses: .+$/gm),
   );
   const runs = [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]);
-  assert.deepEqual(runs, installSteps);
+  assert.deepEqual(runs, [...installSteps, "mise run test-docs-readers"]);
   assert.match(job, /output="\$\(mise run kb-check -- --strict 2>&1\)"/);
   assert.equal(check().match(/GH_TOKEN/g)?.length, 1);
   const step =
