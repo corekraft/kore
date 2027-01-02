@@ -39,6 +39,14 @@ class WidePathRuleTest {
     }
 
     @Test
+    fun `refuses a second-level file with no extension, and its refusal says it is a file of the first or second level`() {
+        val refusal = rule.refusalOf(slice("scripts/run"))
+
+        assertThat(refusal?.code).isEqualTo("wide-path")
+        assertThat(refusal?.next).contains("A file of the first or second level with no file extension")
+    }
+
+    @Test
     fun `refuses the repository root, which is named by a single dot`() {
         assertThat(rule.refusalOf(slice("."))?.code).isEqualTo("wide-path")
     }
