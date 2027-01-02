@@ -1,0 +1,115 @@
+import { readFileSync } from "node:fs";
+import { expect, test, vi } from "vitest";
+import type { Runner, RunResult } from "../runtime/index.js";
+import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
+import { lanesProofJdbcUrl } from "./up.js";
+
+const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
+const root = "/work/kore";
+const pause = async () => {};
+const start = (runner: Runner) => lanesProofUp({ root, runner, pause });
+
+function fakeRunner(failing?: string, dirty = "", code = 7) {
+  const calls: string[] = [];
+  const run = async (
+    command: string,
+    args: readonly string[],
+  ): Promise<RunResult> => {
+    const line = [command, ...args].join(" ");
+    calls.push(line);
+    if (failing !== undefined && line.includes(failing)) {
+      throw Object.assign(new Error(`${line} failed (${code})`), {
+        result: { code },
+      });
+    }
+    const answers: [boolean, string][] = [
+      [args.includes("--porcelain"), dirty],
+      [command === "git", `${commit}\n`],
+      [args.includes("images"), "kore-lanes-proof:old\n"],
+    ];
+    const stdout = answers.find(([match]) => match)?.[1] ?? "";
+    return { stdout, stderr: "", code: 0 };
+  };
+  return { runner: { run: vi.fn(run) } as Runner, calls };
+}
+
+const at = (calls: string[], text: string) =>
+  calls.findIndex((line) => line.includes(text));
+const curls = (calls: string[]) =>
+  calls.filter((line) => line.includes("curl")).length;
+
+test("up starts clean, builds, starts the database, migrates, starts Lanes, checks its health, and returns the commit", async () => {
+  const { runner, calls } = fakeRunner();
+  expect(await start(runner)).toEqual({
+    commit,
+    image: `kore-lanes-proof:${commit}`,
+    url: "http://127.0.0.1:18080/health",
+  });
+  const order = [
+    "down --volumes",
+    "jibDockerBuild",
+    "up -d --wait db",
+    "run --rm migrate",
+    "up -d --wait lanes",
+    "curl",
+  ];
+  const positions = order.map((text) => at(calls, text));
+  expect(positions.every((position) => position >= 0)).toBe(true);
+  expect(positions).toEqual([...positions].sort((a, b) => a - b));
+});
+
+test("up stops before Lanes starts when the migration fails, and names the step", async () => {
+  const { runner, calls } = fakeRunner("run --rm migrate");
+  await expect(start(runner)).rejects.toThrow(
+    "lanes-proof up stopped at the migration: docker-cli-plugin-docker-compose",
+  );
+  expect(at(calls, "up -d --wait lanes")).toBe(-1);
+});
+
+test("up refuses a checkout with changes, names the files and builds nothing", async () => {
+  const { runner, calls } = fakeRunner(undefined, " M src/a.ts\n?? b.txt");
+  await expect(start(runner)).rejects.toThrow(
+    "M src/a.ts, ?? b.txt differ from HEAD. Commit them, then run `kore lanes-proof up` again.",
+  );
+  expect(at(calls, "jibDockerBuild")).toBe(-1);
+});
+
+test("up retries a health check that Lanes is not ready for, then stops at once on any other curl error", async () => {
+  const waiting = fakeRunner("curl");
+  await expect(start(waiting.runner)).rejects.toThrow(
+    "lanes-proof up stopped at the health check: http://127.0.0.1:18080/health did not answer after 60 tries. Run `docker-cli-plugin-docker-compose -p lanes-proof -f",
+  );
+  expect(curls(waiting.calls)).toBe(60);
+  const refused = fakeRunner("curl", "", 6);
+  await expect(start(refused.runner)).rejects.toThrow(
+    "lanes-proof up stopped at the health check",
+  );
+  expect(curls(refused.calls)).toBe(1);
+});
+
+test("the Lanes datasource is the database that the migration fills", () => {
+  const file = new URL("./compose.yaml", import.meta.url);
+  const compose = readFileSync(file, "utf8");
+  const host = /PGHOST: (\S+)/.exec(compose)?.[1];
+  const database = /PGDATABASE: (\S+)/.exec(compose)?.[1];
+  const expected = `jdbc:${"postgresql"}://${host}:5432/${database}`;
+  expect(lanesProofJdbcUrl).toBe(expected);
+});
+
+test("down removes the containers, network and volumes, then the images of the run", async () => {
+  const { runner, calls } = fakeRunner();
+  await lanesProofDown({ root, runner });
+  expect(at(calls, "image rm kore-lanes-proof:old")).toBeGreaterThan(
+    at(calls, "down --volumes --remove-orphans"),
+  );
+});
+
+test("the command refuses an action it does not know, and names the two it has", async () => {
+  const { runner, calls } = fakeRunner();
+  await expect(
+    lanesProofCommand({ action: "start", repository: { root }, runner }),
+  ).rejects.toThrow(
+    'No action named "start". Run `kore lanes-proof up` or `kore lanes-proof down`.',
+  );
+  expect(calls).toEqual([]);
+});
