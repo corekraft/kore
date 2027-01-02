@@ -74,9 +74,9 @@ describe("reading the merge times of GitHub", () => {
       pullWith(7, "2027-01-02T08:30:00Z", {
         totalCount: 3,
         nodes: [
+          { __typename: "StatusContext", createdAt: "2027-01-02T08:05:00Z" },
           { __typename: "CheckRun", startedAt: "2027-01-02T08:02:10Z" },
           { __typename: "CheckRun", startedAt: null },
-          { __typename: "StatusContext", createdAt: "2027-01-02T08:05:00Z" },
         ],
       }),
     ]);
@@ -147,7 +147,16 @@ describe("skipping merged pull requests and asking GitHub", () => {
       }),
     };
     await expect(readMergeTimes(runner, ROOT, REPO, 50)).rejects.toThrow(
-      "gh could not read the merged pull requests: HTTP 401: Bad credentials. Check `gh auth status`, then rerun `harness merge-time report`.",
+      "gh could not read the merged pull requests: HTTP 401: Bad credentials. Check `gh auth status`, then retry the read.",
+    );
+  });
+
+  it("names the fix when gh prints no JSON", async () => {
+    const runner: Runner = {
+      run: async () => ({ code: 0, stdout: "not json", stderr: "" }),
+    };
+    await expect(readMergeTimes(runner, ROOT, REPO, 50)).rejects.toThrow(
+      "gh could not read the merged pull requests: it printed no JSON. Check `gh auth status`, then retry the read.",
     );
   });
 });

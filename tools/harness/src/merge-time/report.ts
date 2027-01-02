@@ -68,7 +68,7 @@ function pullsOf(stdout: string): Row[] {
     parsed = JSON.parse(stdout) as unknown;
   } catch {
     throw new ReadError(
-      "gh could not read the merged pull requests: it printed no JSON. Rerun `harness merge-time report`.",
+      "gh could not read the merged pull requests: it printed no JSON. Check `gh auth status`, then retry the read.",
     );
   }
   const pulls = field(
@@ -77,7 +77,7 @@ function pullsOf(stdout: string): Row[] {
   );
   if (!Array.isArray(field(pulls, "nodes"))) {
     throw new ReadError(
-      "gh could not read the merged pull requests: its answer holds no pullRequests list. Rerun `harness merge-time report`.",
+      "gh could not read the merged pull requests: its answer holds no pullRequests list. Check `gh auth status`, then retry the read.",
     );
   }
   return rowsOf(field(pulls, "nodes"));
@@ -131,7 +131,7 @@ export async function readMergeTimes(
   );
   if (done.code !== 0) {
     throw new ReadError(
-      `gh could not read the merged pull requests: ${done.stderr.trim()}. Check \`gh auth status\`, then rerun \`harness merge-time report\`.`,
+      `gh could not read the merged pull requests: ${done.stderr.trim()}. Check \`gh auth status\`, then retry the read.`,
     );
   }
   const merges: PushedMerge[] = [];
