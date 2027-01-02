@@ -8,11 +8,19 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ObjectNode
 
 private val EXAMPLE = File("../schema/wayfinder-graph.example.json").readText()
+private val MAPPER = JsonMapper.builder().build()
 
 private fun check(text: String): List<GraphRefusal> =
-    WayfinderGraphCheck.check(JsonMapper.builder().build().readTree(text))
+    WayfinderGraphCheck.check(MAPPER.readTree(text))
+
+private fun withSchemaVersion(version: String): List<GraphRefusal> {
+    val graph = MAPPER.readTree(EXAMPLE) as ObjectNode
+    graph.replace("schemaVersion", MAPPER.readTree(version))
+    return WayfinderGraphCheck.check(graph)
+}
 
 private fun changed(
     from: String,
@@ -36,9 +44,7 @@ class WayfinderGraphCheckTest :
             }
 
             it("refuses a schema version other than 1 and names the field") {
-                changed(""""schemaVersion": 1,""", """"schemaVersion": 2,""").map {
-                    it.pointer
-                } shouldBe listOf("\$.schemaVersion")
+                withSchemaVersion("2").map { it.pointer } shouldBe listOf("\$.schemaVersion")
             }
 
             it("refuses a lane name that is not a slug and names its pointer") {
@@ -132,10 +138,9 @@ class WayfinderGraphCheckTest :
             it(
                 "refuses a schema version beyond the whole numbers of the long range without throwing"
             ) {
-                changed(""""schemaVersion": 1,""", """"schemaVersion": 99999999999999999999999,""")
-                    .map {
-                        it.pointer to it.rule
-                    } shouldBe listOf("\$.schemaVersion" to "schema-version")
+                withSchemaVersion("99999999999999999999999").map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.schemaVersion" to "schema-version")
             }
         }
     })
