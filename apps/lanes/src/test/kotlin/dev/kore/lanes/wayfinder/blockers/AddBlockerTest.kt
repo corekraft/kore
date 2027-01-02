@@ -51,6 +51,16 @@ class AddBlockerTest {
     }
 
     @Test
+    fun `refuses a blocker that no accepted change names, and sends nothing to the keyed writer`() {
+        acceptSlice("write-example")
+
+        val added = blockers.add("write-example", "key-1", "typo", 1L, "caller") as AddOutcome.Refused
+
+        assertThat(added.error.message).contains("typo")
+        verifyNoInteractions(keyed)
+    }
+
+    @Test
     fun `gives the version of the first link again when its key comes back`() {
         acceptSlice("define-kinds")
         acceptSlice("write-example")

@@ -49,7 +49,9 @@ sealed interface LinksOutcome {
 
 class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeWriter) {
     fun add(slice: String, key: String, blocker: Any, version: Long, caller: String): AddOutcome {
-        if (!isAccepted(slice, changes.read(changes.lastVersion()))) return AddOutcome.Refused(unknownSlice(slice))
+        val log = changes.read(changes.lastVersion())
+        if (!isAccepted(slice, log)) return AddOutcome.Refused(unknownSlice(slice))
+        if (!isAccepted(blocker.toString(), log)) return AddOutcome.Refused(unknownSlice(blocker.toString()))
         val body = linkedMapOf<String, Any?>("slice" to slice, "blocker" to blocker)
         return when (val answer = keyed.append(key, BLOCKER_ADDED, body, caller, version)) {
             is KeyedAppend.Stored -> AddOutcome.Added(slice, blocker, answer.change.version)
