@@ -19,14 +19,16 @@ import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
-private val SUBJECTS = mapOf("lanes-token" to "lanes", "agent-token" to "agent-runtime")
+private const val LANES_ACCOUNT = "system:serviceaccount:undercurrent:lanes"
+private const val AGENT_ACCOUNT = "system:serviceaccount:undercurrent:agent-runtime"
+private val SUBJECTS = mapOf("lanes-token" to LANES_ACCOUNT, "agent-token" to AGENT_ACCOUNT)
 private val CREDENTIAL =
     RegistrationCredentialCheck(
         JwtDecoder { token ->
             val subject = SUBJECTS[token] ?: throw JwtException("The token is not known.")
             Jwt.withTokenValue(token).header("alg", "RS256").claim("sub", subject).build()
         },
-        RegistrationSenders.parse("lanes,agent-runtime"),
+        RegistrationSenders.parse("$LANES_ACCOUNT,$AGENT_ACCOUNT"),
     )
 private val GRAPH: String =
     (JsonMapper.builder()
@@ -41,7 +43,7 @@ class WayfinderGraphRouteTest :
             it("answers 404 and stores nothing while the flag is off") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -54,7 +56,7 @@ class WayfinderGraphRouteTest :
             it("refuses a request with no token with 401 and stores nothing") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -66,7 +68,7 @@ class WayfinderGraphRouteTest :
             it("refuses a body over 64 KiB with 413 and stores nothing") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -80,7 +82,7 @@ class WayfinderGraphRouteTest :
             it("refuses a body that is not JSON with 400 and stores nothing") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -94,7 +96,7 @@ class WayfinderGraphRouteTest :
             it("refuses a token of another subject with 403 and stores nothing") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -106,7 +108,7 @@ class WayfinderGraphRouteTest :
             it("stores the graph of Lanes and answers 202 with its version") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -121,7 +123,7 @@ class WayfinderGraphRouteTest :
             it("names the pointer of each refused field with 422 and stores nothing") {
                 val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { version, _ ->
                         stored += version
                         PutResult.Stored(version)
                     }
@@ -136,7 +138,9 @@ class WayfinderGraphRouteTest :
 
             it("answers 503 with the cause when the store is down") {
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { _, _ -> PutResult.Unavailable("Down.") }
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { _, _ ->
+                        PutResult.Unavailable("Down.")
+                    }
 
                 val answer = route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }
 
@@ -148,13 +152,35 @@ class WayfinderGraphRouteTest :
             it(
                 "answers 202 with stored false and the kept version when the store keeps the newer version"
             ) {
-                val route = WayfinderGraphRoute(CREDENTIAL) { _, _ -> PutResult.Kept(5) }
+                val route =
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { _, _ -> PutResult.Kept(5) }
 
                 val answer = route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }
 
                 answer.status shouldBe 202
                 answer.json shouldContain "\"stored\":false"
                 answer.json shouldContain "\"version\":5"
+            }
+
+            it(
+                "refuses the Lanes token with 403 and names the setting when no Lanes subject is set"
+            ) {
+                val route = WayfinderGraphRoute(CREDENTIAL, null) { _, _ -> PutResult.Stored(5) }
+
+                val answer = route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }
+
+                answer.status shouldBe 403
+                answer.json shouldContain "UNDERCURRENT_WAYFINDER_LANES_SUBJECT"
+            }
+
+            it("names the setting in the 403 fix for a token of another subject") {
+                val route =
+                    WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT) { _, _ -> PutResult.Stored(5) }
+
+                val answer = route.answer(true, "Bearer agent-token") { GRAPH.toByteArray() }
+
+                answer.status shouldBe 403
+                answer.json shouldContain "UNDERCURRENT_WAYFINDER_LANES_SUBJECT"
             }
         }
 
@@ -228,7 +254,7 @@ private fun mvcFor(
 ): MockMvc {
     val flags = FlagStates(readStateFile = { """{"$WAYFINDER_FLAG":$flagOn}""" })
     return MockMvcBuilders.standaloneSetup(
-            WayfinderGraphController(flags, WayfinderGraphRoute(CREDENTIAL, store))
+            WayfinderGraphController(flags, WayfinderGraphRoute(CREDENTIAL, LANES_ACCOUNT, store))
         )
         .build()
 }

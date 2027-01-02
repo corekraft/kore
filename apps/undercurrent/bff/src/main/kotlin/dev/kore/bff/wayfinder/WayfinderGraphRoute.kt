@@ -23,7 +23,8 @@ import tools.jackson.databind.json.JsonMapper
 
 internal const val WAYFINDER_FLAG = "undercurrent.wayfinder-graph"
 internal const val WAYFINDER_PATH = "/api/wayfinder/graph"
-internal const val LANES_SUBJECT = "lanes"
+internal const val WAYFINDER_LANES_SUBJECT_SETTING = "undercurrent.wayfinder.lanes-subject"
+private const val LANES_SUBJECT_ENV = "UNDERCURRENT_WAYFINDER_LANES_SUBJECT"
 internal const val WAYFINDER_MAX_BYTES = 64 * 1024
 
 private const val STATUS_ACCEPTED = 202
@@ -46,6 +47,7 @@ data class GraphAnswer(
 
 class WayfinderGraphRoute(
     private val credential: RegistrationCredentialCheck,
+    private val laneSubject: String?,
     private val put: (Long, String) -> PutResult,
 ) {
     fun answer(
@@ -69,17 +71,27 @@ class WayfinderGraphRoute(
                 refused(
                     STATUS_UNAUTHORIZED,
                     "The request has no bearer token that Undercurrent accepts.",
-                    "Send the service account token of the subject lanes as a bearer token, " +
-                        "with the audience undercurrent-registration.",
+                    "Send the service account token of the subject that $LANES_SUBJECT_ENV " +
+                        "names for Lanes, as a bearer token, with the audience undercurrent-registration.",
                 )
             }
 
-            sender.subject != LANES_SUBJECT -> {
+            laneSubject == null -> {
+                refused(
+                    STATUS_FORBIDDEN,
+                    "No Lanes subject is set, so no lane graph is accepted.",
+                    "Set $LANES_SUBJECT_ENV to the subject of the Lanes service account, such as " +
+                        "system:serviceaccount:<namespace>:<name>, and list the same subject in " +
+                        "UNDERCURRENT_REGISTRATION_SUBJECTS. Every graph is refused until then.",
+                )
+            }
+
+            sender.subject != laneSubject -> {
                 refused(
                     STATUS_FORBIDDEN,
                     "The subject of the token may not write the lane graph.",
-                    "Send the graph with the token of the subject $LANES_SUBJECT, the one that " +
-                        "UNDERCURRENT_REGISTRATION_SUBJECTS names for Lanes.",
+                    "Send the graph with the token of the subject that $LANES_SUBJECT_ENV names " +
+                        "for Lanes, which must also be listed in UNDERCURRENT_REGISTRATION_SUBJECTS.",
                 )
             }
 
@@ -183,7 +195,11 @@ class WayfinderGraphConfiguration {
                 password = settings.password()
                 initializationFailTimeout = -1
             }
-        return WayfinderGraphRoute(credential, WayfinderGraphStore(pool)::put)
+        return WayfinderGraphRoute(
+            credential,
+            environment.getProperty(WAYFINDER_LANES_SUBJECT_SETTING)?.takeIf { it.isNotBlank() },
+            WayfinderGraphStore(pool)::put,
+        )
     }
 }
 
