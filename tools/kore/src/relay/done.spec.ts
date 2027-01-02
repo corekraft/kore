@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import type { Runner } from "../runtime/index.js";
+import { CommandError, type Runner } from "../runtime/index.js";
 import { finishSlice } from "./done.js";
 import { readHandoff } from "./handoff.js";
 
@@ -11,6 +11,7 @@ const OLDER = "0123456789abcdef0123456789abcdef01234567";
 const HANDOFF = "The finish works. The next slice starts on its own.";
 const WRITER = { author: { login: "kore-writer" }, authorAssociation: "NONE" };
 const PROOF_URL = "https://github.com/corekraft/kore/pull/10310#issuecomment-1";
+const ISSUE_LINK = `https://github.com/corekraft/kore/issues/${SLICE}`;
 const proof = (commit: string) => ({
   ...WRITER,
   url: PROOF_URL,
@@ -24,6 +25,20 @@ const pull = (comments = [proof(HEAD)]) => ({
   body: `Summary.\n\nRefs #${SLICE}\n`,
   comments,
 });
+const finishComment = (commit = HEAD) => ({
+  ...WRITER,
+  url: "https://github.com/corekraft/kore/issues/10135#issuecomment-2",
+  body: [
+    "Finished by its agent with kore relay done. The merge, the runtime proof and the handoff were checked.",
+    "",
+    'Merged pull request "Part of the relay": https://github.com/corekraft/kore/pull/10310',
+    `Runtime proof: ${PROOF_URL}`,
+    `Head commit: ${commit}`,
+    "",
+    "Handoff:",
+    HANDOFF,
+  ].join("\n"),
+});
 
 function answer(args: readonly string[], pulls: object[], issue: object) {
   if (args[0] === "pr") {
@@ -33,6 +48,8 @@ function answer(args: readonly string[], pulls: object[], issue: object) {
     return JSON.stringify({
       title: "Wayfinder Relay: finish a slice",
       state: "OPEN",
+      stateReason: null,
+      comments: [],
       ...issue,
     });
   }
@@ -48,6 +65,21 @@ function runnerWith(pulls: object[], issue: object = {}) {
     },
   };
   return { runner, calls };
+}
+
+function failingOn(kind: string, runner: Runner): Runner {
+  return {
+    async run(command, args, options) {
+      if (args[1] === kind) {
+        throw new CommandError(command, args, {
+          stdout: "",
+          stderr: "HTTP 502",
+          code: 1,
+        });
+      }
+      return runner.run(command, args, options);
+    },
+  };
 }
 
 const writes = (calls: string[][]) =>
@@ -154,6 +186,62 @@ it("refuses a proof from an author with no right, and posts nothing", async () =
     reason: expect.stringContaining("no runtime proof"),
   });
   expect(writes(calls)).toEqual([]);
+});
+
+it("posts no second finish comment when one already exists, and closes the issue", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner, calls } = runnerWith([pull()], {
+    comments: [finishComment()],
+  });
+
+  expect(await finish(runner)).toEqual({
+    finished: true,
+    pr: 10310,
+    head: HEAD,
+  });
+  expect(writes(calls).map((args) => args[1])).toEqual(["close"]);
+});
+
+it("returns the result of a slice already finished and closed as completed, and writes nothing", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner, calls } = runnerWith([pull()], {
+    state: "CLOSED",
+    stateReason: "COMPLETED",
+    comments: [finishComment()],
+  });
+
+  expect(await finish(runner)).toEqual({
+    finished: true,
+    pr: 10310,
+    head: HEAD,
+  });
+  expect(writes(calls)).toEqual([]);
+});
+
+it("refuses a late finish of an issue reopened after its finish, and posts nothing", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner, calls } = runnerWith([pull()], {
+    stateReason: "REOPENED",
+    comments: [finishComment()],
+  });
+
+  await expect(finish(runner)).rejects.toThrow("reopened after its finish");
+  expect(writes(calls)).toEqual([]);
+});
+
+it("names the issue by its link when gh cannot read it", async () => {
+  const { runner } = runnerWith([pull()]);
+
+  await expect(finish(failingOn("view", runner))).rejects.toThrow(ISSUE_LINK);
+});
+
+it("names the issue by its title and link when a write fails", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner } = runnerWith([pull()]);
+
+  await expect(finish(failingOn("comment", runner))).rejects.toThrow(
+    `"Wayfinder Relay: finish a slice" (${ISSUE_LINK})`,
+  );
 });
 
 it("refuses a slice number that is not a whole issue number, before any call to GitHub", async () => {
