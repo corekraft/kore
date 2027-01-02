@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
   fixOf,
+  groupRedCommitsOf,
   redRunsOf,
   refusalOf,
   repairsOf,
+  type GroupRun,
   type PushRun,
 } from "./main-red.js";
 
@@ -108,6 +110,60 @@ describe("refusalOf", () => {
     const refusal = refusalOf(running, 42, REPO, "harness judge merge 42");
     expect(refusal).toContain("wait for run 7 to finish");
     expect(refusal).not.toContain("gh workflow run full.yml");
+  });
+});
+
+describe("groupRedCommitsOf", () => {
+  const COMMITS = ["a1a1a1a", "b2b2b2b", "c3c3c3c"];
+
+  function group(overrides: Partial<PushRun> = {}): GroupRun {
+    return {
+      run: pushRun({ headSha: "c3c3c3c", ...overrides }),
+      commits: COMMITS,
+    };
+  }
+
+  it("makes each commit of a failed group run red, each named with the group run", () => {
+    const failed = group({ conclusion: "failure" });
+    expect(groupRedCommitsOf([failed], true)).toEqual(
+      COMMITS.map((commit) => ({
+        commit,
+        run: failed.run,
+        reason: "failed",
+      })),
+    );
+  });
+
+  it("makes no commit red when the group run passed", () => {
+    expect(groupRedCommitsOf([group()], true)).toEqual([]);
+  });
+
+  it("makes no commit red when the flag is off, even for a failed group run", () => {
+    expect(
+      groupRedCommitsOf([group({ conclusion: "failure" })], false),
+    ).toEqual([]);
+  });
+
+  it("keeps the head of a failed group run red when it lists no other commit", () => {
+    const failed = { ...group({ conclusion: "failure" }), commits: [] };
+    expect(groupRedCommitsOf([failed], true)).toEqual([
+      { commit: "c3c3c3c", run: failed.run, reason: "failed" },
+    ]);
+  });
+
+  it("makes each commit red while a rerun of the group run still runs", () => {
+    const rerun = group({
+      status: "in_progress",
+      conclusion: null,
+      attempt: 2,
+    });
+    expect(groupRedCommitsOf([rerun], true)).toEqual(
+      COMMITS.map((commit) => ({
+        commit,
+        run: rerun.run,
+        reason: "running",
+      })),
+    );
   });
 });
 
