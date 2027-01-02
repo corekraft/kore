@@ -1,0 +1,192 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Runner, RunResult } from "../runtime/index.js";
+import { runRelatedTests, type RelatedTestPorts } from "./run.js";
+
+const HEAD = "a".repeat(40);
+const ROOT = "/repo";
+const CHANGED = "tools/harness/src/attached-results/record.ts";
+const ESCAPE = String.fromCharCode(27);
+const NO_OUTPUT: RunResult = { code: 0, stdout: "", stderr: "" };
+const DIFF = "git diff --name-only --diff-filter=d origin/main...HEAD";
+
+interface Answers {
+  diff?: RunResult;
+  head?: string;
+  status?: RunResult;
+  test?: RunResult;
+}
+
+function portsWith(answers: Answers) {
+  const run = vi.fn(
+    async (command: string, args: readonly string[]): Promise<RunResult> => {
+      const key = [command, ...args].join(" ");
+      if (key === DIFF) {
+        return answers.diff ?? NO_OUTPUT;
+      }
+      if (key === "git status --porcelain") {
+        return answers.status ?? NO_OUTPUT;
+      }
+      if (key === "git rev-parse HEAD") {
+        return { code: 0, stdout: `${answers.head ?? HEAD}\n`, stderr: "" };
+      }
+      if (command === "mise") {
+        return answers.test ?? NO_OUTPUT;
+      }
+      throw new Error(`The test did not expect the command: ${key}`);
+    },
+  );
+  const writeFile = vi.fn(async (_path: string, _content: string) => {});
+  const ports: RelatedTestPorts = {
+    runner: { run } as Runner,
+    fs: { writeFile },
+    root: ROOT,
+  };
+  return { ports, run, writeFile };
+}
+
+function changed(...paths: string[]): RunResult {
+  return { code: 0, stdout: `${paths.join("\n")}\n`, stderr: "" };
+}
+
+function testRun(code: number, stdout: string): RunResult {
+  return { code, stdout, stderr: "" };
+}
+
+describe("running the related tests of a branch", () => {
+  it("runs the related tests of one changed file and writes one passed record", async () => {
+    const { ports, run, writeFile } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(0, "      Tests  4 passed (4)\n"),
+    });
+
+    const outcome = await runRelatedTests(ports, "main");
+
+    expect(outcome.result).toBe("passed");
+    expect(outcome.commit).toBe(HEAD);
+    expect(outcome.commands).toEqual([`mise run test-related ${CHANGED}`]);
+    expect(run).toHaveBeenCalledWith("mise", ["run", "test-related", CHANGED], {
+      cwd: ROOT,
+    });
+    expect(writeFile).toHaveBeenCalledTimes(1);
+    const [path, content] = writeFile.mock.calls[0] ?? [];
+    expect(path).toBe(`${ROOT}/.kore/report/attached-result-${HEAD}.json`);
+    expect(JSON.parse(content ?? "{}")).toMatchObject({
+      commit: HEAD,
+      result: "passed",
+    });
+  });
+
+  it("writes a failed record and reports failed when a test fails", async () => {
+    const { ports, writeFile } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(1, "      Tests  1 failed | 3 passed (4)\n"),
+    });
+
+    const outcome = await runRelatedTests(ports, "main");
+
+    expect(outcome.result).toBe("failed");
+    expect(outcome.counts).toEqual({ passed: 3, failed: 1, skipped: 0 });
+    const [, content] = writeFile.mock.calls[0] ?? [];
+    expect(JSON.parse(content ?? "{}")).toMatchObject({ result: "failed" });
+  });
+
+  it("reports failed when the run ends before any test summary", async () => {
+    const { ports } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(2, "error TS2322: Type 'string' is not assignable\n"),
+    });
+
+    const outcome = await runRelatedTests(ports, "main");
+
+    expect(outcome.result).toBe("failed");
+    expect(outcome.counts).toEqual({ passed: 0, failed: 0, skipped: 0 });
+  });
+});
+
+describe("what the run names and counts", () => {
+  it("adds up the summary line of each package and skips the color codes", async () => {
+    const colored = `${ESCAPE}[1m      Tests${ESCAPE}[22m  2 passed (2)\n      Tests  1 passed (1)\n`;
+    const { ports } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(0, colored),
+    });
+
+    const outcome = await runRelatedTests(ports, "main");
+
+    expect(outcome.counts).toEqual({ passed: 3, failed: 0, skipped: 0 });
+    expect(outcome.result).toBe("passed");
+  });
+
+  it("names only the unit spec and source files, not the integration or live specs", async () => {
+    const { ports, run } = portsWith({
+      diff: changed(
+        CHANGED,
+        "tools/kore/integration/config/a.spec.ts",
+        "tools/harness/src/attached-results/room.live.spec.ts",
+        "docs/index.md",
+      ),
+      test: testRun(0, "      Tests  2 passed (2)\n"),
+    });
+
+    await runRelatedTests(ports, "main");
+
+    expect(run).toHaveBeenCalledWith("mise", ["run", "test-related", CHANGED], {
+      cwd: ROOT,
+    });
+  });
+});
+
+describe("refusals", () => {
+  it("refuses a change with no unit file and runs no test", async () => {
+    const { ports, run, writeFile } = portsWith({
+      diff: changed("docs/index.md"),
+    });
+
+    await expect(runRelatedTests(ports, "main")).rejects.toThrow(
+      "No changed unit file",
+    );
+    expect(run.mock.calls.map(([command]) => command)).not.toContain("mise");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses when git cannot list the changed files and names the fetch", async () => {
+    const { ports, run } = portsWith({
+      diff: { code: 128, stdout: "", stderr: "unknown revision" },
+    });
+
+    await expect(runRelatedTests(ports, "main")).rejects.toThrow(
+      "git fetch origin",
+    );
+    expect(run.mock.calls.map(([command]) => command)).not.toContain("mise");
+  });
+
+  it("refuses a tree with uncommitted changes and runs no test", async () => {
+    const { ports, run, writeFile } = portsWith({
+      diff: changed(CHANGED),
+      status: {
+        code: 0,
+        stdout: " M tools/harness/src/attached-results/run.ts\n",
+        stderr: "",
+      },
+    });
+
+    await expect(runRelatedTests(ports, "main")).rejects.toThrow(
+      "uncommitted changes",
+    );
+    expect(run.mock.calls.map(([command]) => command)).not.toContain("mise");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a head that is not a full commit hash", async () => {
+    const { ports, writeFile } = portsWith({
+      diff: changed(CHANGED),
+      head: "main",
+      test: testRun(0, "      Tests  1 passed (1)\n"),
+    });
+
+    await expect(runRelatedTests(ports, "main")).rejects.toThrow(
+      "not a full commit hash",
+    );
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});
