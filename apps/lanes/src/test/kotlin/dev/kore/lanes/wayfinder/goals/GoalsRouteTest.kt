@@ -59,25 +59,16 @@ class GoalsRouteTest {
         assertThat(response.body()).contains("\"code\":\"not-enabled\"")
     }
 
-    private fun post(token: String): HttpResponse<String> =
-        HttpClient.newHttpClient().send(
-            HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/goals"))
-                .header("Authorization", "Bearer $token")
-                .header("Idempotency-Key", "key-route")
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(BODY))
-                .build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
+    private fun post(token: String): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/goals")).header("Authorization", "Bearer $token")
+            .header("Idempotency-Key", "key-route").POST(HttpRequest.BodyPublishers.ofString(BODY)).build()
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+    }
 
-    private fun get(token: String): HttpResponse<String> =
-        HttpClient.newHttpClient().send(
-            HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/goals?product=kore"))
-                .header("Authorization", "Bearer $token")
-                .GET()
-                .build(),
-            HttpResponse.BodyHandlers.ofString(),
-        )
+    private fun get(token: String): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/goals?product=kore")).header("Authorization", "Bearer $token").build()
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+    }
 
     private companion object {
         const val BODY = """{"product":"kore","title":"Ship it","capability":"lanes/wayfinder","version":0}"""

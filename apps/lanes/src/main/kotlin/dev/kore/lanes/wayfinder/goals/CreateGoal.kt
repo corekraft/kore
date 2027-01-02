@@ -250,10 +250,8 @@ class GoalsConfiguration {
 
 object GoalTitles {
     fun takenBy(changes: List<StoredChange>, body: Map<String, Any?>): ErrorBody? {
-        val other =
-            changes.firstOrNull {
-                it.kind == GOAL_CREATED && it.body["product"] == body["product"] && it.body["title"] == body["title"] && it.body["goal"] != body["goal"]
-            } ?: return null
+        val other = changes.firstOrNull { it.kind == GOAL_CREATED && it.body["product"] == body["product"] && it.body["title"] == body["title"] && it.body["goal"] != body["goal"] }
+            ?: return null
         return ErrorBody(
             code = "goal-title-taken",
             message = "The product `${body["product"]}` already has a goal named `${other.body["title"]}`. Two goals of one product need different titles, so nothing was stored.",
