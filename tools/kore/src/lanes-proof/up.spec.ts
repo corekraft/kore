@@ -259,7 +259,7 @@ test("down removes the containers, network and volumes, then the images of the r
   );
 });
 
-test("the command refuses an action it does not know, and names the two it has", async () => {
+test("the command refuses an action it does not know, and names the actions it has", async () => {
   const { runner, calls } = fakeRunner();
   await expect(
     lanesProofCommand({ action: "start", repository: { root }, runner }),
