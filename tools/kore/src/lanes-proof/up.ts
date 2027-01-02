@@ -233,6 +233,6 @@ export async function lanesProofCommand(input: {
     return 0;
   }
   throw new Error(
-    `No action named "${input.action ?? ""}". Run \`kore lanes-proof up\`, \`kore lanes-proof down\` or \`kore lanes-proof token\`.`,
+    `No action named "${input.action ?? ""}". Run \`kore lanes-proof up\`, \`kore lanes-proof down\`, \`kore lanes-proof token\` or \`kore lanes-proof record --calls <json list>\`.`,
   );
 }

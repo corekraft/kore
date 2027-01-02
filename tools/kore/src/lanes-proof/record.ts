@@ -94,7 +94,9 @@ async function answerOf(runner: Runner, call: RecordedCall, token: string) {
         `curl refused the call ${call.method} ${url}: ${cause}. Check the method and the path of this call in --calls, then run this command again.`,
       );
     }
-    throw new Error(`The call ${call.method} ${url} failed: ${cause}.`);
+    throw new Error(
+      `The call ${call.method} ${url} failed: ${cause}. Correct the cause above, then run \`kore lanes-proof record\` again.`,
+    );
   }
 }
 
@@ -110,6 +112,18 @@ export async function lanesProofRecord({
   const commit = (
     await runner.run("git", ["rev-parse", "HEAD"], { cwd: root })
   ).stdout.trim();
+  const running = await runner.run("docker", [
+    "ps",
+    "--filter",
+    "label=com.docker.compose.project=lanes-proof",
+    "--format",
+    "{{.Image}}",
+  ]);
+  if (!running.stdout.split("\n").includes(`kore-lanes-proof:${commit}`)) {
+    throw new Error(
+      `No Lanes image of commit ${commit} runs in the lanes-proof project. Run \`kore lanes-proof up\` at this checkout, then run this command again.`,
+    );
+  }
   const tokens: string[] = [];
   const sections: string[] = [];
   for (const [index, call] of calls.entries()) {
