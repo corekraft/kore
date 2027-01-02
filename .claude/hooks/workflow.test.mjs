@@ -754,6 +754,12 @@ test("the PR check runs the barrel-rule test in the static-checks job, with no j
     ),
     "static-checks has no barrel-rule step that runs after a failed static step",
   );
+  assert.ok(
+    job.includes(
+      "      - name: Install harness dependencies\n        id: install-harness\n        run: npm ci --prefix tools/harness\n",
+    ),
+    "static-checks has no install-harness step with the id that the barrel-rule step reads",
+  );
   assert.match(check(), checkNeeds);
 });
 
