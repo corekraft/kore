@@ -74,7 +74,7 @@ const input: RelayRunInput = { goal: 100, owner, limit: 8, repoRoot: "/repo" };
 describe("relayTick", () => {
   it("starts each free slice once, even when the finish shows twice", async () => {
     const fake = fakeRunner();
-    const { deps } = relayDeps(fake.runner);
+    const { deps, stored } = relayDeps(fake.runner);
 
     const first = await relayTick(input, deps);
     const second = await relayTick(input, deps);
@@ -82,6 +82,7 @@ describe("relayTick", () => {
     expect(first.started.map((start) => start.slice)).toEqual([10201, 10203]);
     expect(second.started).toEqual([]);
     expect(fake.spawns).toEqual(["wayfinder-10201", "wayfinder-10203"]);
+    expect(JSON.parse(stored() ?? "{}").finishes).toEqual([10200]);
   });
 
   it("starts no turn above the limit, and names the slices it holds", async () => {
