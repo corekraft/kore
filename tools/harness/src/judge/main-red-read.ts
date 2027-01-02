@@ -163,6 +163,47 @@ async function atOrAfter(
   return done.code === 0 && ["ahead", "identical"].includes(done.stdout.trim());
 }
 
+type Ancestor = (base: string, head: string) => Promise<boolean>;
+
+async function ancestorAsker(
+  runner: Runner,
+  root: string,
+  repo: string,
+): Promise<Ancestor> {
+  await runner.run("git", ["fetch", "--quiet", "origin", "main"], {
+    cwd: root,
+  });
+  const shallow = await runner.run(
+    "git",
+    ["rev-parse", "--is-shallow-repository"],
+    { cwd: root },
+  );
+  const localIsFull = shallow.code === 0 && shallow.stdout.trim() === "false";
+  const isAncestor = async (base: string, head: string): Promise<boolean> => {
+    if (localIsFull) {
+      const local = await runner.run(
+        "git",
+        ["merge-base", "--is-ancestor", base, head],
+        { cwd: root },
+      );
+      if (local.code === 0) {
+        return true;
+      }
+      if (local.code === 1) {
+        return false;
+      }
+    }
+    return atOrAfter(runner, root, repo, base, head);
+  };
+  const asked = new Map<string, Promise<boolean>>();
+  return (base, head) => {
+    const pair = `${base} ${head}`;
+    const answer = asked.get(pair) ?? isAncestor(base, head);
+    asked.set(pair, answer);
+    return answer;
+  };
+}
+
 async function dispatchClears(
   runner: Runner,
   root: string,
@@ -180,11 +221,10 @@ async function dispatchClears(
   ).filter(
     (row) => row["status"] === "completed" && row["conclusion"] === "success",
   );
+  const ancestor = await ancestorAsker(runner, root, repo);
   for (const run of failed) {
     for (const row of passed) {
-      if (
-        await atOrAfter(runner, root, repo, run.headSha, String(row["headSha"]))
-      ) {
+      if (await ancestor(run.headSha, String(row["headSha"]))) {
         cleared.add(run.id);
         break;
       }
