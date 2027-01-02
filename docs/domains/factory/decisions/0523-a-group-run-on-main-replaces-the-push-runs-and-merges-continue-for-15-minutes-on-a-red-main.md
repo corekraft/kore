@@ -28,5 +28,5 @@ A group run tests the whole suite once, on the newest commit of main. It covers 
 ## Consequences
 
 - A fault can stay on main for up to 15 minutes. The group run shows the fault. A repair or a revert removes it.
-- A release needs a green group run on its exact commit. See [A release needs a green group run on its exact commit](../../platform-releases/decisions/0524-a-release-needs-a-green-group-run-on-its-exact-commit.md).
+- A release needs a green group run on its exact commit. See [A release needs a green group run on its exact commit](../../platform-releases/decisions/0525-a-release-needs-a-green-group-run-on-its-exact-commit.md).
 - The principle [Merging is safe](../../../../docs/principles/changes/merging-is-safe.md) changes with this record.

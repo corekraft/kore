@@ -627,6 +627,7 @@ jobs:
           fi
           scratch="$(mktemp -d)"
           git clone -q --depth=1 --branch "$branch" "file://$PWD" "$scratch/shallow"
+          git -C "$scratch/shallow" fetch -q --depth=1 origin +refs/remotes/origin/main:refs/remotes/origin/main
           url="$(git config --get remote.origin.url)"
           rm -rf .git
           mv "$scratch/shallow/.git" .git

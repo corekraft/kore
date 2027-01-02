@@ -1902,7 +1902,7 @@
       "home": "factory",
       "why": "The factory's merge flow runs the group run on main and sets the 15-minute rule for a red main.",
     },
-  "0524":
+  "0525":
     {
       "home": "platform-releases",
       "why": "The release gate reads the group run on the release commit, which is the release rule of platform releases.",

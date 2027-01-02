@@ -5,7 +5,7 @@ date: 2027-01-02
 last-verified: 2027-01-02
 ---
 
-# ADR 0524: A release needs a green group run on its exact commit
+# ADR 0525: A release needs a green group run on its exact commit
 
 Source: [`infra/plans/30-agent-factory.md` § Records](../../../../infra/plans/30-agent-factory.md#records-decisions)
 
