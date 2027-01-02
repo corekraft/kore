@@ -38,7 +38,7 @@ Evidence: the [research note](../../docs/research/five-minute-merges.md) and one
 
 - The principle [Merging is safe](../../docs/principles/changes/merging-is-safe.md): main can fail for a short time while merges continue. A release still needs a green run.
 - The principle [Fail closed](../../docs/principles/platform/fail-closed.md): a test job can rest on a result that an agent attached. The record names this exception, and a group run must pass before a release.
-- The principle [Agents have full autonomy, except for money](../../docs/principles/safety/agents-have-autonomy-except-for-money.md): some steps without cost wait for the user. They are a weaker rule, a new right, a new secret, and the stop or the start of the merges. A record names them and gives the reason.
+- The principle [Agents have full autonomy, except for money](../../docs/principles/safety/agents-have-autonomy-except-for-money.md): some steps without cost wait for the user. They are a weaker rule, a new right, a new secret, the stop or the start of the merges, and the skip of one gate. A record names them and gives the reason.
 
 New records also hold the Haiku review, the findings that block, the automatic reverts and the product Agent Factory.
 
@@ -64,7 +64,7 @@ One decision stays as it is. The [merge tool](../../docs/domains/factory/decisio
    - Size: about 350 lines.
    - Proof: the document checks pass.
    - Needs: nothing.
-2. **Record the rules for a merge.** The records hold the Haiku review with its measured misses, the findings that block, and the automatic reverts. One record names attached results as an exception to Fail closed, with its reason and its limit. One record names two steps that wait for the user, with their reason. They are a weaker rule, right or secret, and the stop of the merges.
+2. **Record the rules for a merge.** The records hold the Haiku review with its measured misses, the findings that block, and the automatic reverts. One record names attached results as an exception to Fail closed, with its reason and its limit. One record names the steps that wait for the user, with their reason. Only the user accepts a weaker rule, a new right or a new secret. Only the user stops the merges, starts them, or skips one gate.
    - Files: `docs/domains/factory/decisions`, `docs/decisions`.
    - Size: about 350 lines.
    - Proof: the document checks pass.
