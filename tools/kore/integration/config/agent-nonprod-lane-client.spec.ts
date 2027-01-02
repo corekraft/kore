@@ -145,6 +145,41 @@ test("with the flag on the platform realm keeps the client login and client logi
   );
 });
 
+test("with the lane client off and the realm events switch false, the realm events object holds eventsEnabled false", async () => {
+  const objects = await render([
+    ...flagOn,
+    "--set",
+    "agentNonprodLaneClient.disabled=true",
+    "--set",
+    "agentNonprodLaneClient.realmEventsEnabled=false",
+  ]);
+  assert.equal(
+    objectOf(objects, "RealmEvents").spec.forProvider.eventsEnabled,
+    false,
+  );
+});
+
+test("refuses a false realm events switch while the lane client is on, and the message names the order of the two switches", async () => {
+  await assert.rejects(
+    render([
+      ...flagOn,
+      "--set",
+      "agentNonprodLaneClient.disabled=false",
+      "--set",
+      "agentNonprodLaneClient.realmEventsEnabled=false",
+    ]),
+    /agentNonprodLaneClient\.realmEventsEnabled cannot be false while the lane client is on\. First set agentNonprodLaneClient\.disabled to true, then set realmEventsEnabled to false\./,
+  );
+});
+
+test("with the flag on and no realm events switch set, the realm events object holds eventsEnabled true", async () => {
+  const objects = await render(flagOn);
+  assert.equal(
+    objectOf(objects, "RealmEvents").spec.forProvider.eventsEnabled,
+    true,
+  );
+});
+
 test("with the flag on each object of the lane keeps the orphan rule and is never pruned by a sync", async () => {
   const objects = laneObjects(await render(flagOn));
   assert.equal(objects.length, 6, "the lane renders six objects");

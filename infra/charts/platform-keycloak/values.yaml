@@ -36,6 +36,7 @@ agentRuntimeOperatorClient:
   clientId: ""
 agentNonprodLaneClient:
   disabled: false
+  realmEventsEnabled: true
 lanesServiceClient:
   disabled: false
   clientId: ""
