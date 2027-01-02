@@ -182,6 +182,19 @@ test("adds a second run after a stopped run when the worktree cleanup failed and
   expect(second.files).toBe(1);
 });
 
+test("keeps the error that stopped the run as the cause of the error that names the stayed worktree", async () => {
+  const git = new FakeGit();
+  git.worktreeRemoveFails = true;
+  git.scan = '{"DetectorName":"AWS"}\n';
+  const error = await unpackFiles([{ path: "docs/x.md", text: "x" }], git).then(
+    () => null,
+    (e) => e,
+  );
+  expect(error.message).toContain("The worktree stays");
+  expect(error.cause).toBeInstanceOf(Error);
+  expect(error.cause.message).toMatch(/secret scan found 1 secret/);
+});
+
 test("names the exit code when the secret scan fails with a code that is not ENOENT", async () => {
   const git = new FakeGit();
   git.scanFailsWithCode = "13";
