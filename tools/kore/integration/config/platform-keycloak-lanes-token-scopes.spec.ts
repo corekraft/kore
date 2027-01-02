@@ -196,6 +196,13 @@ test("fails the render for a scope outside the Lanes list, and names the scope",
   );
 });
 
+test("fails the render for an agent client that names open-lane, and says only the owner holds it", async () => {
+  await assert.rejects(
+    withClients([{ ...laneClient, scopes: ["read", "open-lane"] }], laneFlagOn),
+    /The agent client "agent-lanes-undercurrent" names the scope "open-lane", which only the owner holds. Remove open-lane from scopes. An agent uses it only through token exchange, with a token that the owner gave it./,
+  );
+});
+
 test("fails the render for a lanes client that names no scope, and names the audience", async () => {
   await assert.rejects(
     withClients([{ ...laneClient, scopes: [] }]),
