@@ -22,7 +22,7 @@ Where this file and `/to-tickets` disagree, this file wins. Three points differ:
 A merge changes nothing that users see ([A change activates in stages, each on proof](../../docs/principles/platform/change-activates-in-stages.md)).
 
 - Each ticket names its safety pattern. A ticket that changes behavior also names its flag, which starts off.
-- A goal maps to one capability. Its chain is decision, contract, build behind the flag, live proof and activation ([the decision that defines the chain](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
+- A goal maps to one capability. Its chain is decision, contract, build behind the flag, live proof and activation ([Work is shaped as decision, contract, flagged implementation, live proof and activation](../../docs/decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md)).
 - Each merge closes its ticket. A live proof or an activation with no merge closes its ticket when its result is on record. The capability is complete only after its activation.
 - A change with no runtime effect skips the chain.
 

@@ -290,6 +290,56 @@ test("a read-only case loads each included file and gets only the tools that rea
   assert.ok(role.at(-1).includes("can only read"));
 });
 
+const roleDeps = (calls) => ({
+  claude: async (args) => {
+    calls.push(args);
+    return args.includes("--agent")
+      ? { status: 0, stdout: roleStream("Waits.") }
+      : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
+  },
+  worktree: async () => ({ path: "/tmp/kore-eval-wt", remove: async () => {} }),
+  readFactory: () => DEFINITION,
+  readJson: () => [CASE, { ...CASE, role: "reader", name: "reader: reads" }],
+  readDiff: () => "",
+  repoSkills: [],
+  version: () => "2.1.319 (Claude Code)",
+  now: () => new Date("2027-01-02T00:00:00.000Z"),
+  historyFile: "/nonexistent/kore-eval/history.jsonl",
+  write: () => {},
+});
+
+test("--role runs the cases of one role, and --samples 1 runs each once and keeps no history", async () => {
+  const calls = [];
+  const status = await main(
+    ["--kind", "factory", "--role", "reader", "--samples", "1"],
+    roleDeps(calls),
+  );
+  assert.equal(status, 0);
+  const roleRuns = calls.filter((args) => args.includes("--agent"));
+  assert.deepEqual(
+    roleRuns.map((args) => args[args.indexOf("--agent") + 1]),
+    ["reader"],
+  );
+});
+
+test("--role and --samples refuse a value they cannot use before any run", async () => {
+  const calls = [];
+  for (const [argv, message] of [
+    [
+      ["--kind", "factory", "--role", "nobody"],
+      /No factory case for role "nobody"\. The roles are: answerer, reader\./,
+    ],
+    [["--role", "reader"], /--role needs --kind factory/],
+    [
+      ["--kind", "factory", "--samples", "4"],
+      /--samples needs a whole number from 1 to 3/,
+    ],
+    [["--samples", "1"], /--samples needs --kind factory/],
+  ])
+    await assert.rejects(main(argv, roleDeps(calls)), message);
+  assert.equal(calls.length, 0);
+});
+
 test("the product-intake cases are the ones its expectations name, and none can write", () => {
   const cases = JSON.parse(
     readFileSync(new URL("./factory.json", import.meta.url), "utf8"),

@@ -64,6 +64,43 @@ export function selectedCase(argv) {
     );
   return name;
 }
+
+function factorySelection(argv, kinds) {
+  const valueOf = (flag) => {
+    const index = argv.indexOf(flag);
+    return index === -1 ? undefined : (argv[index + 1] ?? "");
+  };
+  const role = valueOf("--role");
+  const samples = valueOf("--samples");
+  for (const [flag, value] of [
+    ["--role", role],
+    ["--samples", samples],
+  ])
+    if (value !== undefined && (kinds.length !== 1 || kinds[0] !== "factory"))
+      throw new Error(
+        `${flag} needs --kind factory, and no other kind: node .claude/evals/eval.mjs --kind factory ${flag} <value>`,
+      );
+  if (samples !== undefined && !/^[1-3]$/.test(samples))
+    throw new Error(
+      `--samples needs a whole number from 1 to ${SKILL_SAMPLES}, such as --samples 1`,
+    );
+  return {
+    role,
+    samples: samples === undefined ? SKILL_SAMPLES : Number(samples),
+  };
+}
+
+function selectedFactoryCases(cases, role) {
+  const factory = cases.filter((testCase) => testCase.light !== true);
+  if (role === undefined) return factory;
+  const found = factory.filter((testCase) => testCase.role === role);
+  if (found.length === 0)
+    throw new Error(
+      `No factory case for role "${role}". The roles are: ${[...new Set(factory.map((testCase) => testCase.role))].join(", ")}. Pass one of them to --role.`,
+    );
+  return found;
+}
+
 const CONCURRENCY = 4;
 const SKILL_BUDGET_USD = "0.50";
 const REVIEW_BUDGET_USD = "1.00";
@@ -735,7 +772,9 @@ export async function runEvals(deps) {
         : { model: testCase.model, effort: testCase.effort }),
     };
     const grades = await Promise.all(
-      Array.from({ length: SKILL_SAMPLES }, () => factoryRun(testCase, agent)),
+      Array.from({ length: deps.factorySamples ?? SKILL_SAMPLES }, () =>
+        factoryRun(testCase, agent),
+      ),
     );
     return majority("factory", testCase.name, grades);
   });
@@ -1011,6 +1050,7 @@ export async function main(argv, deps) {
     throw new Error(
       `--case runs one light case, so it needs --kind light: node .claude/evals/eval.mjs --kind light --case "${caseName}"`,
     );
+  const { role, samples } = factorySelection(argv, kinds);
   const cases = (kind, file) =>
     kinds.includes(kind) ? deps.readJson(file) : [];
   const lightCases = kinds.includes("light")
@@ -1023,9 +1063,8 @@ export async function main(argv, deps) {
     reviewCases: cases("review", "principles-review.json"),
     denyCases: cases("deny", "deny.json"),
     boundaryCases: cases("boundary", "boundary.json"),
-    factoryCases: cases("factory", "factory.json").filter(
-      (testCase) => testCase.light !== true,
-    ),
+    factoryCases: selectedFactoryCases(cases("factory", "factory.json"), role),
+    factorySamples: samples,
     lightCases,
     readTier: deps.readTier,
     readFactory: deps.readFactory,
@@ -1035,7 +1074,7 @@ export async function main(argv, deps) {
     readDiff: deps.readDiff,
     repoSkills: deps.repoSkills,
   });
-  const diagnostic = caseName !== undefined;
+  const diagnostic = caseName !== undefined || samples < SKILL_SAMPLES;
   const meta = {
     version: deps.version(),
     model: modelsOf(kinds),
