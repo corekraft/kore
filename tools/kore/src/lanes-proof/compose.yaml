@@ -9,6 +9,20 @@ services:
       test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lanes -d lanes"]
       interval: 2s
       retries: 30
+  identity:
+    image: node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
+    command: ["node", "/app/identity-mock.ts"]
+    volumes:
+      - ./identity-mock.ts:/app/identity-mock.ts:ro
+    environment:
+      ISSUER: "http://identity:8081"
+      PORT: "8081"
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:8081/health').then((answer) => answer.ok || process.exit(1), () => process.exit(1))"
+      interval: 2s
+      retries: 30
+    ports:
+      - "127.0.0.1:18081:8081"
   migrate:
     image: ${LANES_IMAGE:-kore-lanes-proof:none}
     entrypoint:
@@ -30,6 +44,17 @@ services:
       SPRING_DATASOURCE_URL: ${LANES_PROOF_JDBC_URL:-}
       SPRING_DATASOURCE_USERNAME: lanes
       SPRING_DATASOURCE_PASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
-    depends_on: { db: { condition: service_healthy } }
+      LANES_PLATFORM_ISSUER: "http://identity:8081"
+      LANES_PLATFORM_JWK_SET_URI: "http://identity:8081/jwks"
+    configs:
+      - source: lanes-flags
+        target: /etc/kore/flags/flags.json
+    depends_on:
+      db: { condition: service_healthy }
+      identity: { condition: service_healthy }
     ports:
       - "127.0.0.1:18080:8080"
+
+configs:
+  lanes-flags:
+    content: '{"lanes-wayfinder": true}'
