@@ -62,9 +62,92 @@ val licenceSha256 = extra["kubectlAteLicencesSha256"] as String
 val programGoVersion = extra["kubectlAteGoVersion"] as String
 tasks.named("checkKubectlAteLicences") { mustRunAfter("fetchKubectlAte") }
 
+val testParts = mapOf<String, List<String>>(
+    "first" to listOf(
+        "dev.kore.agentruntime.substrate.*",
+        "dev.kore.agentruntime.transcript.Command*",
+        "dev.kore.agentruntime.ApplicationContextTest",
+        "dev.kore.agentruntime.ImageProgramTest",
+        "dev.kore.agentruntime.ArchiveAdapterWiringTest",
+        "dev.kore.agentruntime.ImageBuildTest",
+        "dev.kore.agentruntime.RefusalTest",
+        "dev.kore.agentruntime.RuntimeLibraryVersionsTest",
+        "dev.kore.agentruntime.WorkloadChartConsentTest",
+        "dev.kore.agentruntime.WorkloadChartConsentTestKt",
+        "dev.kore.agentruntime.WorkloadChartGrantsTest",
+        "dev.kore.agentruntime.WorkloadChartGrantsTestKt",
+        "dev.kore.agentruntime.WorkloadChartIdentityTest",
+    ),
+    "second" to listOf(
+        "dev.kore.agentruntime.api.*",
+        "dev.kore.agentruntime.transcript.Transcript*",
+        "dev.kore.agentruntime.transcript.CapturedStore",
+        "dev.kore.agentruntime.transcript.FakeTranscriptStore",
+        "dev.kore.agentruntime.transcript.FormEntry",
+        "dev.kore.agentruntime.transcript.StoppingStore",
+        "dev.kore.agentruntime.transcript.StoredTranscript",
+        "dev.kore.agentruntime.access.*",
+        "dev.kore.agentruntime.admission.*",
+        "dev.kore.agentruntime.archive.*",
+        "dev.kore.agentruntime.cluster.*",
+        "dev.kore.agentruntime.config.*",
+        "dev.kore.agentruntime.consent.*",
+        "dev.kore.agentruntime.credentials.*",
+        "dev.kore.agentruntime.flags.*",
+        "dev.kore.agentruntime.grants.*",
+        "dev.kore.agentruntime.guestexec.*",
+        "dev.kore.agentruntime.guestscan.*",
+        "dev.kore.agentruntime.identity.*",
+        "dev.kore.agentruntime.result.*",
+        "dev.kore.agentruntime.sandbox.*",
+        "dev.kore.agentruntime.services.*",
+        "dev.kore.agentruntime.settings.*",
+        "dev.kore.agentruntime.shape.*",
+        "dev.kore.agentruntime.undercurrent.*",
+        "dev.kore.agentruntime.work.*",
+    ),
+)
+
+val requestedPart: String? = providers.gradleProperty("testPart").orNull
+requestedPart?.let { part ->
+    check(part in testParts) {
+        "No test part named `$part`. Run with -PtestPart set to one of ${testParts.keys.joinToString(", ")}, or leave it out to run every test."
+    }
+}
+
+fun testPartGlob(pattern: String): Regex =
+    Regex(pattern.split("*").joinToString(".*") { Regex.escape(it) })
+
+val checkTestParts by tasks.registering {
+    val classes = sourceSets["test"].output.classesDirs
+    inputs.files(classes)
+    dependsOn("compileTestKotlin")
+    doLast {
+        val names = classes.files.flatMap { dir ->
+            dir.walkTopDown()
+                .filter { it.isFile && it.extension == "class" }
+                .map { it.relativeTo(dir).path.removeSuffix(".class").replace(File.separatorChar, '.') }
+                .toList()
+        }.filter { '$' !in it }.toSet()
+        val problems = names.sorted().mapNotNull { name ->
+            val parts = testParts.filterValues { patterns -> patterns.any { testPartGlob(it).matches(name) } }.keys
+            when (parts.size) {
+                1 -> null
+                0 -> "$name is in no test part. Add a pattern that matches it to testParts in apps/agent-runtime/build.gradle.kts."
+                else -> "$name is in ${parts.sorted().joinToString(" and ")}. Keep it in one test part only, in testParts in apps/agent-runtime/build.gradle.kts."
+            }
+        }
+        check(problems.isEmpty()) { problems.joinToString("\n") }
+    }
+}
+
 tasks.test {
     useJUnitPlatform()
     inputs.dir("charts/workload")
+    dependsOn("checkTestParts")
+    filter {
+        requestedPart?.let { testParts.getValue(it) }?.forEach { includeTestsMatching(it) }
+    }
 }
 
 val graalvmBase =
