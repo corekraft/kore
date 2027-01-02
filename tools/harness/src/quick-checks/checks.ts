@@ -18,8 +18,6 @@ const HOOKS_STATIC_PATH =
 const POLICY_STATIC_PATH =
   /^(infra\/policies\/|infra\/charts\/image-policy\/|infra\/charts\/service-observability\/|infra\/observability\/config\/|\.mise\.toml$|\.github\/workflows\/check\.yml$)/;
 const TOFU_STATIC_PATH = /^(infra\/tofu\/|\.github\/workflows\/check\.yml$)/;
-const DOCS_ONLY_EXCLUDED =
-  /^(\.claude|\.github|skills|tools|apps|infra|\.codex)\//;
 const KB_FINDING = /^kb-check: ([0-9]+) findings?$/gm;
 const KB_SKILL_AUDIT_FAILED = /^kb-check: skill audit failed/m;
 const KB_GITHUB_RATE_LIMIT =
@@ -27,7 +25,6 @@ const KB_GITHUB_RATE_LIMIT =
 
 interface CheckStep {
   when: RegExp;
-  onDocsOnly: boolean;
   command: string;
   args: string[];
 }
@@ -35,86 +32,60 @@ interface CheckStep {
 const STATIC_CHECKS: readonly CheckStep[] = [
   {
     when: TOOLS_STATIC_PATH,
-    onDocsOnly: true,
     command: "npm",
     args: ["--prefix", "tools/kore", "run", "check"],
   },
   {
     when: TOOLS_STATIC_PATH,
-    onDocsOnly: true,
     command: "mise",
     args: ["run", "harness-check"],
   },
   {
     when: TOOLS_STATIC_PATH,
-    onDocsOnly: true,
     command: ".claude/hooks/harness.sh",
     args: ["hook", "unit-specs", "--package", "tools/kore"],
   },
   {
     when: TOOLS_STATIC_PATH,
-    onDocsOnly: true,
     command: ".claude/hooks/harness.sh",
     args: ["hook", "unit-specs", "--package", "tools/harness"],
   },
   {
     when: HOOKS_STATIC_PATH,
-    onDocsOnly: false,
     command: ".claude/hooks/harness.sh",
     args: ["hook", "skill-links", "--strict"],
   },
   {
     when: HOOKS_STATIC_PATH,
-    onDocsOnly: false,
     command: ".claude/hooks/harness.sh",
     args: ["hook", "workflow-permissions", "--strict"],
   },
   {
     when: HOOKS_STATIC_PATH,
-    onDocsOnly: false,
     command: ".claude/hooks/harness.sh",
     args: ["guardrail", "deny", "--check"],
   },
   {
     when: POLICY_STATIC_PATH,
-    onDocsOnly: false,
     command: "mise",
     args: ["run", "test-opa"],
   },
   {
     when: POLICY_STATIC_PATH,
-    onDocsOnly: false,
     command: "mise",
     args: ["run", "test-gatekeeper"],
   },
   {
     when: POLICY_STATIC_PATH,
-    onDocsOnly: false,
     command: "mise",
     args: ["run", "test-promtool"],
   },
   {
     when: TOFU_STATIC_PATH,
-    onDocsOnly: false,
     command: "mise",
     args: ["run", "validate-tofu"],
   },
 ];
-
-function docsOnly(files: readonly string[]): boolean {
-  if (files.length === 0) {
-    return false;
-  }
-  return files.every((name) => {
-    if (name.startsWith("docs/")) {
-      return true;
-    }
-    if (name === "AGENTS.md" || DOCS_ONLY_EXCLUDED.test(name)) {
-      return false;
-    }
-    return name.endsWith(".md");
-  });
-}
 
 function onlyGithubSkipped(output: string): boolean {
   const totals = [...output.matchAll(KB_FINDING)];
@@ -185,12 +156,8 @@ export async function staticRefusals(
   at: Checkout,
   files: readonly string[],
 ): Promise<void> {
-  const runsOnDocsOnly = docsOnly(files);
   for (const step of STATIC_CHECKS) {
-    if (
-      (runsOnDocsOnly && step.onDocsOnly) ||
-      files.some((name) => step.when.test(name))
-    ) {
+    if (files.some((name) => step.when.test(name))) {
       await checkStepRefusal(context, at, step);
     }
   }
