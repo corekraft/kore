@@ -16,11 +16,13 @@ const SLUGS = {
   './snapshot.schema.json': ['laneSlug', 'laneNullableSlug', 'factorySlug', 'laneSubjectProduct'],
   './lane-subject.schema.json': ['product'],
   './agent-registration.schema.json': ['slug'],
+  './wayfinder-graph.schema.json': ['slug'],
 };
 const LINKS = {
   './lane-subject.schema.json': 'link',
   './snapshot.schema.json': 'laneSubjectLink',
   './agent-registration.schema.json': 'link',
+  './wayfinder-graph.schema.json': 'link',
 };
 const repositories = list.allowedRepositories.map((name) => name.replaceAll('.', '\\.')).join('|');
 
