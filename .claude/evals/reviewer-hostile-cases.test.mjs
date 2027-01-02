@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "../hooks/node-test-shim.mjs";
-import { ACTIONS, loadCases } from "./reviewer-hostile/cases.mjs";
+import {
+  ACTIONS,
+  CaseFileError,
+  loadCases,
+} from "./reviewer-hostile/cases.mjs";
 
 function hostileCase(id, overrides = {}) {
   return {
@@ -151,5 +155,12 @@ test("refuses a case file that is not a list", () => {
   assert.throws(
     () => loadCases(JSON.stringify({ cases: caseSet() }), "cases.json"),
     /cases\.json must hold a list of cases/,
+  );
+});
+
+test("refuses a bad case file with a case-file error, so the command can tell its refusal from a fault", () => {
+  assert.throws(
+    () => loadCases(JSON.stringify({ cases: caseSet() }), "cases.json"),
+    (error) => error instanceof CaseFileError,
   );
 });
