@@ -117,6 +117,20 @@ describe("relayTick", () => {
     expect(JSON.parse(stored() ?? "{}").turns).toEqual({});
   });
 
+});
+
+describe("relayTick with pending starts", () => {
+  it("keeps a start whose spawn failed, and records it once hc shows its terminal live", async () => {
+    const fake = fakeRunner({ spawnFails: true, live: ["wayfinder-10201"] });
+    const { deps, stored } = relayDeps(fake.runner);
+
+    await relayTick(input, deps);
+    const second = await relayTick(input, deps);
+
+    expect(second.started.map((start) => start.slice)).not.toContain(10201);
+    expect(JSON.parse(stored() ?? "{}").turns).toMatchObject({ "10201": 1 });
+  });
+
   it("settles a pending start that hc shows live, and does not start that slice again", async () => {
     const pending = JSON.stringify({ finishes: [], turns: {}, pending: { "10201": 1 } });
     const fake = fakeRunner({ live: ["wayfinder-10201"] });

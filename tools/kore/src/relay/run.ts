@@ -189,21 +189,22 @@ async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
     const name = sessionName(slice.number);
     const packet = await packetFor(deps, input.goal, slice, turn);
     if (await leftWorktree(deps, input, name)) {
+      delete record.pending[key];
       refused.push(`Turn ${turn} of slice ${slice.number} did not start: the worktree .claude/worktrees/${name} is left from an earlier start. Run git worktree remove .claude/worktrees/${name}, then git branch -d ${name}. No turn is recorded, so the next tick tries it again.`);
     } else {
       try {
         await spawnTurn(deps, input, slice.number, packet);
         count += 1;
         record.turns[key] = turn;
+        delete record.pending[key];
         started.push({ slice: slice.number, turn, name });
       } catch (error) {
         if (!(error instanceof CommandError)) {
           throw error;
         }
-        refused.push(`Turn ${turn} of slice ${slice.number} did not start: ${error.message}. No turn is recorded, so the next tick tries it again.`);
+        refused.push(`Turn ${turn} of slice ${slice.number} did not start: ${error.message}. Its intent stays recorded, so the next tick checks hc ls and records the turn if its terminal is live.`);
       }
     }
-    delete record.pending[key];
     await deps.state.write(JSON.stringify(record));
   }
   record.finishes.push(...fresh);
