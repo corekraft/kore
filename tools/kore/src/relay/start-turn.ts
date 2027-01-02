@@ -113,13 +113,13 @@ async function launchTurn(
     ({ stdout } = await runner.run("hc", args));
   } catch (error) {
     return {
-      error: `hc did not start ${name}: ${reason(error)}. The worktree ${folder} and branch ${branch} are kept. Check that hc ls works. Then remove them by hand, with git worktree remove ${folder} and git branch --list ${branch}, before starting the slice again.`,
+      error: `hc did not start ${name}: ${reason(error)}. The worktree ${folder} and branch ${branch} are kept. Check hc ls --label kore-slice=${slice} for a live terminal first, since a timed-out hc run may have started one. Then remove the worktree and branch by hand, with git worktree remove ${folder} and git branch --list ${branch}, before starting the slice again.`,
     };
   }
   const address = parseObject(stdout)?.address;
   if (typeof address !== "string") {
     return {
-      error: `hc started ${name} but printed no terminal address. Run hc ls --label kore-slice=${slice} to see whether it is live, and stop it before a second start.`,
+      error: `hc started ${name} but printed no terminal address. Run hc ls --label kore-slice=${slice} to see whether it is live, and stop it before a second start. The worktree ${folder} and branch ${branch} are kept.`,
     };
   }
   return { terminal: address, ...placed };
@@ -141,7 +141,7 @@ export async function startTurn(
   }
   if (live.length > 0) {
     return {
-      error: `Slice ${slice} already has a live terminal ${live.join(", ")}. Run hc ls --label kore-slice=${slice} to see it. Stop it with hc kill ${live[0]}, or wait for it to finish, then start the slice again.`,
+      error: `Slice ${slice} already has a live terminal ${live.join(", ")}. Run hc ls --label kore-slice=${slice} to see it. Stop it with hc kill ${live[0]}, or wait for it to finish. A start after that needs the slice's worktree and branch removed by hand first.`,
     };
   }
   const placed = await makeWorktree(runner, repoRoot, slice);
