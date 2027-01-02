@@ -6,7 +6,7 @@ repositories {
     mavenCentral()
 }
 
-val keycloakVersion = "26.8.2"
+val keycloakVersion = "26.8.4"
 
 dependencies {
     compileOnly("org.keycloak:keycloak-core:$keycloakVersion")
