@@ -40,6 +40,14 @@ const rangeSteps = steps.filter(
 );
 const jobsThatStartFirst = jobs.filter(([, job]) => job.needs === undefined);
 
+function expectEveryJobNamedForTheCommit(): void {
+  for (const [key, job] of jobs) {
+    expect(job.name, `job ${key}`).toBe(
+      `\${{ inputs.sha && format('${key} {0}', inputs.sha) || '${key}' }}`,
+    );
+  }
+}
+
 function expectRefusalInEachStartingJob(): void {
   expect(jobsThatStartFirst.map(([name]) => name)).toEqual(
     expect.arrayContaining(["scan", "changes", "knowledge-base"]),
@@ -94,10 +102,8 @@ describe("check.yml runs the check set on one commit that a dispatch names", () 
     );
   });
 
-  it("names the check job for the named commit, so its result never posts under the plain check name", () => {
-    expect(workflow.jobs.check?.name).toBe(
-      "${{ inputs.sha && format('check {0}', inputs.sha) || 'check' }}",
-    );
+  it("names every job for the named commit, so no run posts a plain job name on the head of main", () => {
+    expectEveryJobNamedForTheCommit();
   });
 
   it("puts the named-commit refusal in each job that starts without needs", () => {
