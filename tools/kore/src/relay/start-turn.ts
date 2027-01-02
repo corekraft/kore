@@ -20,7 +20,7 @@ export type StartTurnResult = TurnStarted | { readonly error: string };
 
 type Placed = Omit<TurnStarted, "terminal">;
 
-const SLICE_KEY = /^(?:judge-)?[1-9][0-9]{0,9}$/;
+const ISSUE_NUMBER = /^[1-9][0-9]{0,9}$/;
 const BRANCH_LINE = "branch refs/heads/";
 
 function commandReason(error: unknown): string {
@@ -163,9 +163,9 @@ export async function startTurn(
   runner: Runner,
 ): Promise<StartTurnResult> {
   const { slice, repoRoot } = input;
-  if (!SLICE_KEY.test(slice)) {
+  if (!ISSUE_NUMBER.test(slice)) {
     return {
-      error: `No slice named ${JSON.stringify(slice)}. Pass the issue number of the slice, digits only, such as 10045, or judge-10045 for the judge of that pull request.`,
+      error: `No slice named ${JSON.stringify(slice)}. Pass the issue number of the slice, digits only, such as 10045.`,
     };
   }
   const live = await liveTerminals(runner, slice);

@@ -1,13 +1,13 @@
 import { CommandError, type Runner } from "../runtime/index.js";
-import { startTurn, type TurnStarted } from "./start-turn.js";
 
 export const JUDGE_MODEL = "claude-haiku-5-5";
-export const JUDGE_PROGRAM = ["claude", "--agent", "judge"] as const;
+
 const PROOF_APP_LOGINS = ["kore-writer"];
 const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
-const PULL_REQUEST = /^[1-9][0-9]{0,9}$/;
+const PULL_REQUEST_NUMBER = /^[1-9][0-9]{0,9}$/;
 const HEAD_COMMIT = /^[0-9a-f]{40}$/;
 const PROOF_LINE = /^Runtime proof of head ([0-9a-f]{40})$/;
+const NO_IDEA = "Wayfinder judge turn: the pull request names its own slice";
 
 export interface StartJudgeInput {
   readonly pr: string;
@@ -15,7 +15,7 @@ export interface StartJudgeInput {
 }
 
 export type StartJudgeResult =
-  | { readonly started: true; readonly turn: TurnStarted }
+  | { readonly started: true; readonly name: string }
   | { readonly started: false; readonly reason: string }
   | { readonly error: string };
 
@@ -26,6 +26,7 @@ interface Comment {
 }
 
 interface PullRequestView {
+  readonly state: string;
   readonly head: string;
   readonly comments: readonly Comment[];
 }
@@ -41,15 +42,20 @@ function provesHead(comment: Comment, head: string): boolean {
 function parseView(text: string): PullRequestView | undefined {
   try {
     const parsed = JSON.parse(text) as {
+      state?: unknown;
       headRefOid?: unknown;
       comments?: unknown;
     };
-    const head = parsed.headRefOid;
-    if (typeof head !== "string" || !HEAD_COMMIT.test(head)) {
+    const { state, headRefOid: head } = parsed;
+    if (
+      typeof state !== "string" ||
+      typeof head !== "string" ||
+      !HEAD_COMMIT.test(head)
+    ) {
       return undefined;
     }
     const comments = Array.isArray(parsed.comments) ? parsed.comments : [];
-    return { head, comments: comments as Comment[] };
+    return { state, head, comments: comments as Comment[] };
   } catch {
     return undefined;
   }
@@ -64,7 +70,7 @@ async function readView(
   try {
     ({ stdout } = await runner.run(
       "gh",
-      ["pr", "view", pr, "--json", "comments,headRefOid"],
+      ["pr", "view", pr, "--json", "state,headRefOid,comments"],
       { cwd: repoRoot },
     ));
   } catch (error) {
@@ -77,12 +83,12 @@ async function readView(
   }
   return (
     parseView(stdout) ?? {
-      error: `gh printed no head commit for pull request ${pr}. Run gh pr view ${pr} --json headRefOid to see its output. No judge started.`,
+      error: `gh printed no state or head commit for pull request ${pr}. Run gh pr view ${pr} --json state,headRefOid to see its output. No judge started.`,
     }
   );
 }
 
-function judgePacket(pr: string, head: string): string {
+function judgeBrief(pr: string, head: string): string {
   return `Judge https://github.com/corekraft/kore/pull/${pr} at head ${head}. Read its runtime proof, then merge it or send it back. Do not merge a draft pull request.`;
 }
 
@@ -91,7 +97,7 @@ export async function startJudge(
   runner: Runner,
 ): Promise<StartJudgeResult> {
   const { pr, repoRoot } = input;
-  if (!PULL_REQUEST.test(pr)) {
+  if (!PULL_REQUEST_NUMBER.test(pr)) {
     return {
       error: `No pull request named ${JSON.stringify(pr)}. Pass its number, digits only, such as 10153: kore relay judge --pr 10153.`,
     };
@@ -100,21 +106,48 @@ export async function startJudge(
   if ("error" in view) {
     return view;
   }
+  if (view.state !== "OPEN") {
+    return {
+      started: false,
+      reason: `Pull request ${pr} is ${view.state}, not open. No judge started. A judge starts only on an open pull request.`,
+    };
+  }
   if (!view.comments.some((comment) => provesHead(comment, view.head))) {
     return {
       started: false,
       reason: `Pull request ${pr} has no runtime proof of head ${view.head}. Post a comment whose first line is Runtime proof of head ${view.head}, from an owner, a member, a collaborator or the kore writer app. No judge started.`,
     };
   }
-  const turn = await startTurn(
-    {
-      slice: `judge-${pr}`,
-      model: JUDGE_MODEL,
-      packet: judgePacket(pr, view.head),
-      program: JUDGE_PROGRAM,
-      repoRoot,
-    },
-    runner,
-  );
-  return "error" in turn ? turn : { started: true, turn };
+  const name = `judge-${pr}`;
+  try {
+    await runner.run(
+      "node",
+      [
+        "skills/bin/harness.mjs",
+        "session",
+        "spawn",
+        "--role",
+        "judge",
+        "--model",
+        JUDGE_MODEL,
+        "--pr",
+        pr,
+        "--name",
+        name,
+        "--no-idea",
+        NO_IDEA,
+        "--brief",
+        judgeBrief(pr, view.head),
+      ],
+      { cwd: repoRoot },
+    );
+  } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    return {
+      error: `harness session spawn did not start ${name}: ${error.message}. No judge started. If a judge of this pull request is live, stop it or wait for it to finish, then run kore relay judge --pr ${pr} again.`,
+    };
+  }
+  return { started: true, name };
 }
