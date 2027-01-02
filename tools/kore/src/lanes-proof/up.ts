@@ -7,6 +7,7 @@ const project = "lanes-proof";
 const image = "kore-lanes-proof";
 const url = "http://127.0.0.1:18080/health";
 const healthTries = 60;
+const notReady = [7, 22, 28, 52, 56];
 
 export interface LanesProofScope {
   root: string;
@@ -42,7 +43,10 @@ export async function lanesProofUp(scope: LanesProofScope) {
         .run("curl", ["--fail", "--silent", "--max-time", "2", url])
         .then(
           () => true,
-          () => false,
+          (error: { result?: { code: number } }) =>
+            notReady.includes(error.result?.code ?? 0)
+              ? false
+              : Promise.reject(error),
         );
       if (answered) {
         return;
@@ -75,7 +79,7 @@ export async function lanesProofUp(scope: LanesProofScope) {
     await step().catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `lanes-proof up stopped at ${label}: ${cause}. Run \`kore lanes-proof down\`, correct the cause above, then run \`kore lanes-proof up\` again.`,
+        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${project} -f ${file} logs\`, correct the cause above, then run \`kore lanes-proof up\` again; up starts clean.`,
       );
     });
   }
@@ -85,22 +89,9 @@ export async function lanesProofUp(scope: LanesProofScope) {
 export async function lanesProofDown(scope: LanesProofScope) {
   const { runner } = scope;
   const file = join(scope.root, "tools/kore/src/lanes-proof/compose.yaml");
-  await runner.run(compose, [
-    "-p",
-    project,
-    "-f",
-    file,
-    "down",
-    "--volumes",
-    "--remove-orphans",
-  ]);
-  const listed = await runner.run("docker", [
-    "image",
-    "ls",
-    "-q",
-    "--filter",
-    `reference=${image}`,
-  ]);
+  const args = ["-p", project, "-f", file];
+  await runner.run(compose, [...args, "down", "--volumes", "--remove-orphans"]);
+  const listed = await runner.run("docker", ["images", "-q", image]);
   const ids = listed.stdout.split("\n").filter((id) => id.trim() !== "");
   if (ids.length > 0) {
     await runner.run("docker", ["image", "rm", "--force", ...ids]);

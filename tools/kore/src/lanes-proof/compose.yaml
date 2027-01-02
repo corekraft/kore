@@ -8,7 +8,6 @@ services:
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lanes -d lanes"]
       interval: 2s
-      timeout: 3s
       retries: 30
   migrate:
     image: ${LANES_IMAGE:-kore-lanes-proof:none}

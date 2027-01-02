@@ -6,8 +6,9 @@ import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
 const pause = async () => {};
+const start = (runner: Runner) => lanesProofUp({ root, runner, pause });
 
-function fakeRunner(failing?: string, dirty = "") {
+function fakeRunner(failing?: string, dirty = "", code = 7) {
   const calls: string[] = [];
   const run = async (
     command: string,
@@ -16,12 +17,14 @@ function fakeRunner(failing?: string, dirty = "") {
     const line = [command, ...args].join(" ");
     calls.push(line);
     if (failing !== undefined && line.includes(failing)) {
-      throw new Error(`${line} failed (1): stopped by the test`);
+      throw Object.assign(new Error(`${line} failed (${code})`), {
+        result: { code },
+      });
     }
     const answers: [boolean, string][] = [
       [args.includes("--porcelain"), dirty],
       [command === "git", `${commit}\n`],
-      [args.includes("ls"), "image-of-the-run\n"],
+      [args.includes("images"), "image-of-the-run\n"],
     ];
     const stdout = answers.find(([match]) => match)?.[1] ?? "";
     return { stdout, stderr: "", code: 0 };
@@ -31,10 +34,12 @@ function fakeRunner(failing?: string, dirty = "") {
 
 const at = (calls: string[], text: string) =>
   calls.findIndex((line) => line.includes(text));
+const curls = (calls: string[]) =>
+  calls.filter((line) => line.includes("curl")).length;
 
 test("up starts clean, builds, starts the database, migrates, starts Lanes, checks its health, and returns the commit", async () => {
   const { runner, calls } = fakeRunner();
-  const started = await lanesProofUp({ root, runner, pause });
+  const started = await start(runner);
   const order = [
     "down --volumes",
     "jibDockerBuild",
@@ -55,7 +60,7 @@ test("up starts clean, builds, starts the database, migrates, starts Lanes, chec
 
 test("up stops before Lanes starts when the migration fails, and names the step", async () => {
   const { runner, calls } = fakeRunner("run --rm migrate");
-  await expect(lanesProofUp({ root, runner, pause })).rejects.toThrow(
+  await expect(start(runner)).rejects.toThrow(
     "lanes-proof up stopped at the migration: docker-cli-plugin-docker-compose",
   );
   expect(at(calls, "up -d --wait lanes")).toBe(-1);
@@ -63,27 +68,32 @@ test("up stops before Lanes starts when the migration fails, and names the step"
 
 test("up refuses a checkout with changes, names the files and builds nothing", async () => {
   const { runner, calls } = fakeRunner(undefined, " M src/a.ts\n?? b.txt");
-  await expect(lanesProofUp({ root, runner, pause })).rejects.toThrow(
+  await expect(start(runner)).rejects.toThrow(
     "M src/a.ts, ?? b.txt differ from HEAD. Commit them, then run `kore lanes-proof up` again.",
   );
   expect(at(calls, "jibDockerBuild")).toBe(-1);
 });
 
-test("up fails the health check after 60 tries, and names the logs command", async () => {
-  const { runner, calls } = fakeRunner("curl");
-  await expect(lanesProofUp({ root, runner, pause })).rejects.toThrow(
+test("up retries a health check that Lanes is not ready for, then stops at once on any other curl error", async () => {
+  const waiting = fakeRunner("curl");
+  await expect(start(waiting.runner)).rejects.toThrow(
     "lanes-proof up stopped at the health check: http://127.0.0.1:18080/health did not answer after 60 tries. Run `docker-cli-plugin-docker-compose -p lanes-proof -f",
   );
-  expect(calls.filter((line) => line.includes("curl"))).toHaveLength(60);
+  expect(curls(waiting.calls)).toBe(60);
+  const refused = fakeRunner("curl", "", 6);
+  await expect(start(refused.runner)).rejects.toThrow(
+    "lanes-proof up stopped at the health check",
+  );
+  expect(curls(refused.calls)).toBe(1);
 });
 
-test("the Lanes service reads the database that the migration filled", () => {
-  const compose = readFileSync(
-    new URL("./compose.yaml", import.meta.url),
-    "utf8",
-  );
+test("the Lanes datasource is the database that the migration fills", () => {
+  const file = new URL("./compose.yaml", import.meta.url);
+  const compose = readFileSync(file, "utf8");
+  const host = /PGHOST: (\S+)/.exec(compose)?.[1];
+  const database = /PGDATABASE: (\S+)/.exec(compose)?.[1];
   expect(compose).toContain(
-    "SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/lanes",
+    `SPRING_DATASOURCE_URL: jdbc:postgresql://${host}:5432/${database}`,
   );
 });
 
