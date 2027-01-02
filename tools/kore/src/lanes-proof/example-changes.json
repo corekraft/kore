@@ -89,5 +89,57 @@
       "slice": "read-version",
       "blocker": "write-example"
     }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": 10077,
+      "goal": "prove-the-example-goal",
+      "title": "Finish a blocker of the packet",
+      "text": "A finished blocker has a slice-finished change and a handoff-kept change.",
+      "files": ["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/turns/Packet.kt"],
+      "blockers": [],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": 10079,
+      "goal": "prove-the-example-goal",
+      "title": "Build the packet of a slice",
+      "text": "GET /wayfinder/slices/{issue}/packet gives the goal brief, the slice and the handoffs of its finished blockers.",
+      "files": ["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/turns/Packet.kt"],
+      "blockers": [10077],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "blocker-added",
+    "body": {
+      "slice": 10079,
+      "blocker": 10077
+    }
+  },
+  {
+    "kind": "goal-briefed",
+    "body": {
+      "goal": "prove-the-example-goal",
+      "text": "The example goal proves the packet of a slice with one finished blocker."
+    }
+  },
+  {
+    "kind": "slice-finished",
+    "body": {
+      "slice": 10077,
+      "commit": "mock-commit"
+    }
+  },
+  {
+    "kind": "handoff-kept",
+    "body": {
+      "slice": 10077,
+      "text": "Blocker 10077 is finished, so the packet of 10079 holds this handoff."
+    }
   }
 ]

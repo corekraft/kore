@@ -76,7 +76,7 @@ test("each example change is a kind that the code knows, and carries each field 
   expect(problems).toEqual([]);
 });
 
-test("the example is one goal, one lane, five slices with files and two blockers", () => {
+test("the example is one goal, one lane, seven slices with files, three blockers, a finished blocker and its handoff", () => {
   const counts = new Map<string, number>();
   for (const { kind } of exampleChanges()) {
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
@@ -84,12 +84,15 @@ test("the example is one goal, one lane, five slices with files and two blockers
   expect(Object.fromEntries(counts)).toEqual({
     "goal-created": 1,
     "lane-opened": 1,
-    "slice-accepted": 5,
-    "blocker-added": 2,
+    "slice-accepted": 7,
+    "blocker-added": 3,
+    "goal-briefed": 1,
+    "slice-finished": 1,
+    "handoff-kept": 1,
   });
 });
 
-test("the example writes its changes as versions 1 to 9, in the order of the file, in one transaction", async () => {
+test("the example writes its changes as versions 1 to 15, in the order of the file, in one transaction", async () => {
   const sql = exampleSql(await loadExample(repositoryRoot), "2027-01-02T10:00:00Z");
   expect(sql.startsWith("BEGIN;\n")).toBe(true);
   expect(sql.trimEnd().endsWith("COMMIT;")).toBe(true);
