@@ -1,5 +1,6 @@
 package dev.kore.bff.wayfinder
 
+import dev.kore.bff.flags.FlagStates
 import dev.kore.bff.registration.RegistrationCredentialCheck
 import dev.kore.bff.registration.RegistrationSenders
 import io.kotest.core.spec.style.DescribeSpec
@@ -7,9 +8,14 @@ import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import java.io.File
+import org.springframework.http.HttpHeaders
+import org.springframework.http.MediaType
 import org.springframework.security.oauth2.jwt.Jwt
 import org.springframework.security.oauth2.jwt.JwtDecoder
 import org.springframework.security.oauth2.jwt.JwtException
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put
+import org.springframework.test.web.servlet.setup.MockMvcBuilders
 import tools.jackson.databind.json.JsonMapper
 import tools.jackson.databind.node.ObjectNode
 
@@ -102,4 +108,63 @@ class WayfinderGraphRouteTest :
                 route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }.status shouldBe 503
             }
         }
+
+        describe("the HTTP mapping of the lane graph") {
+            it("answers the PUT 404 and stores nothing while the flag is off") {
+                val stored = mutableListOf<Long>()
+                val mvc =
+                    mvcFor(flagOn = false) { version, _ ->
+                        stored += version
+                        PutResult.Stored(version)
+                    }
+
+                mvc.perform(graphPut("Bearer lanes-token")).andReturn().response.status shouldBe 404
+                stored.shouldBeEmpty()
+            }
+
+            it("stores version 5 from the Lanes token when the flag is on") {
+                val stored = mutableListOf<Long>()
+                val mvc =
+                    mvcFor(flagOn = true) { version, _ ->
+                        stored += version
+                        PutResult.Stored(version)
+                    }
+
+                val response = mvc.perform(graphPut("Bearer lanes-token")).andReturn().response
+                response.status shouldBe 202
+                response.contentAsString shouldContain "\"stored\":true"
+                stored shouldBe listOf(5L)
+            }
+
+            it(
+                "refuses the PUT from the agent token with 403 and stores nothing when the flag is on"
+            ) {
+                val stored = mutableListOf<Long>()
+                val mvc =
+                    mvcFor(flagOn = true) { version, _ ->
+                        stored += version
+                        PutResult.Stored(version)
+                    }
+
+                mvc.perform(graphPut("Bearer agent-token")).andReturn().response.status shouldBe 403
+                stored.shouldBeEmpty()
+            }
+        }
     })
+
+private fun mvcFor(
+    flagOn: Boolean,
+    store: (Long, String) -> PutResult,
+): MockMvc {
+    val flags = FlagStates(readStateFile = { """{"$WAYFINDER_FLAG":$flagOn}""" })
+    return MockMvcBuilders.standaloneSetup(
+            WayfinderGraphController(flags, WayfinderGraphRoute(CREDENTIAL, store))
+        )
+        .build()
+}
+
+private fun graphPut(authorization: String) =
+    put(WAYFINDER_PATH)
+        .header(HttpHeaders.AUTHORIZATION, authorization)
+        .contentType(MediaType.APPLICATION_JSON)
+        .content(GRAPH)
