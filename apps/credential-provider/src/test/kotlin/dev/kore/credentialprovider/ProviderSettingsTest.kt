@@ -6,12 +6,21 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
 
 class ProviderSettingsTest {
+    @TempDir
+    lateinit var dir: Path
+
     private val defaultServiceAccountToken = "/var/run/secrets/kubernetes.io/serviceaccount/token"
     private val projectedToken = "/var/run/secrets/openbao/token"
+    private val exchangeSettings = mapOf(
+        GrantsSettings.TOKEN_ENDPOINT to "https://keycloak.example:8443/realms/platform/protocol/openid-connect/token",
+        GrantsSettings.CLIENT_ID to "credential-provider",
+    )
 
     private fun env(openBaoToken: String?): Map<String, String> = buildMap {
         put(ProviderSettings.ENABLED, "true")
@@ -249,5 +258,45 @@ class ProviderSettingsTest {
 
         assertTrue(failure.message!!.contains(GrantsSettings.TOKEN_FILE), failure.message)
         assertTrue(failure.message!!.contains("KORE_CREDENTIAL_PROVIDER_GRANTS_TOKEN_ENDPOINT"), failure.message)
+    }
+
+    @Test
+    fun `refuses an OpenBao token file that is a symbolic link to the default ServiceAccount directory`() {
+        val root = dir.toRealPath()
+        val defaultDir = Files.createDirectories(root.resolve("serviceaccount"))
+        Files.writeString(defaultDir.resolve("token"), "token")
+        val link = Files.createSymbolicLink(root.resolve("openbao-token"), defaultDir.resolve("token"))
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env(link.toString()), serviceAccountDirs = listOf(defaultDir))
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.OPENBAO_TOKEN_FILE), failure.message)
+    }
+
+    @Test
+    fun `refuses an OpenBao token file written with a parent step that reaches the default ServiceAccount directory`() {
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(env("/var/run/secrets/openbao/../kubernetes.io/serviceaccount/token"))
+        }
+
+        assertTrue(failure.message!!.contains(ProviderSettings.OPENBAO_TOKEN_FILE), failure.message)
+    }
+
+    @Test
+    fun `refuses a Grants assertion file that is a symbolic link to the default ServiceAccount directory, and names the Grants setting`() {
+        val root = dir.toRealPath()
+        val defaultDir = Files.createDirectories(root.resolve("serviceaccount"))
+        Files.writeString(defaultDir.resolve("token"), "token")
+        val link = Files.createSymbolicLink(root.resolve("assertion-token"), defaultDir.resolve("token"))
+
+        val failure = assertThrows(IllegalArgumentException::class.java) {
+            ProviderSettings.from(
+                env(projectedToken) + exchangeSettings + (GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE to link.toString()),
+                serviceAccountDirs = listOf(defaultDir),
+            )
+        }
+
+        assertTrue(failure.message!!.contains(GrantsSettings.SERVICE_ACCOUNT_TOKEN_FILE), failure.message)
     }
 }

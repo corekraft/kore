@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded-by: docs/domains/identity/decisions/0507-the-grants-client-and-the-token-exchange-of-the-credential-provider-trust-only-the-ca-file-that-each-setting-names.md
 summary: The Grants client of the credential provider trusts only the CA file that the setting KORE_CREDENTIAL_PROVIDER_GRANTS_CA_FILE names, keeps the JDK host check for Grants, and behaves as on main when the setting is not set; the flag credential-provider is off in every environment.
 date: 2026-12-31
 last-verified: 2026-12-31

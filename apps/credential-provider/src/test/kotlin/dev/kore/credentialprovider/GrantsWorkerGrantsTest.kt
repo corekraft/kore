@@ -408,14 +408,14 @@ class GrantsWorkerGrantsTest {
             }
 
             assertTrue(failure.fix.orEmpty().contains(GrantsSettings.CA_FILE), failure.fix)
-            assertTrue(failure.fix.orEmpty().contains("CA that signs the certificates of Grants and of the realm"), failure.fix)
+            assertTrue(failure.fix.orEmpty().contains("CA that signs the certificates of Grants"), failure.fix)
         } finally {
             https.close()
         }
     }
 
     @Test
-    fun `keeps the message of main for a TLS failure when the CA file setting is not set`() {
+    fun `names the TLS failure class and does not read it as unreachable when the CA file setting is not set`() {
         val pki = TestPki(Files.createDirectories(dir.resolve("no-ca-setting")))
         val https = grantsHttps(pki)
         try {
@@ -427,11 +427,13 @@ class GrantsWorkerGrantsTest {
                 settings.workerGrants().findBySandbox("alpha")
             }
 
-            assertEquals("Grants could not be reached", failure.message)
+            assertEquals(tlsFailureText("SSLHandshakeException"), failure.message)
             assertEquals(
-                "Check that Grants is up at the address in ${GrantsSettings.URL}, then retry the fetch.",
+                "Check that the certificate names the host of ${GrantsSettings.URL} and has not expired. " +
+                    "For a private CA, set ${GrantsSettings.CA_FILE} to a PEM file of the CA that signs the certificates of Grants, start the provider again, then retry the fetch.",
                 failure.fix,
             )
+            assertFalse(failure.retryable)
         } finally {
             https.close()
         }
@@ -493,7 +495,7 @@ class GrantsWorkerGrantsTest {
         "The TLS connection to Grants was refused: $reason."
 
     private fun tlsFailureFix(): String =
-        "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificates of Grants and of the realm, " +
+        "Check that the file in ${GrantsSettings.CA_FILE} holds the CA that signs the certificates of Grants, " +
             "that the certificate names the host of ${GrantsSettings.URL}, and that it has not expired."
 
     private fun grantsHttps(pki: TestPki): GrantsHttps = GrantsHttps(pki)
