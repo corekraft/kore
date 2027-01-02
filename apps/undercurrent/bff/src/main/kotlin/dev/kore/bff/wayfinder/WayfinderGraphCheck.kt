@@ -1,5 +1,6 @@
 package dev.kore.bff.wayfinder
 
+import dev.kore.bff.cockpit.TextRules
 import tools.jackson.databind.JsonNode
 
 data class GraphRefusal(
@@ -15,7 +16,6 @@ private val SLICE_FIELDS = setOf("title", "link")
 private val NOTE_FIELDS = setOf("title", "link", "reason")
 private val SLUG = Regex("^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$")
 private val LINK = Regex("^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$")
-private val MARKS = listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/")
 private const val TITLE_MAX = 120
 private const val REASON_MAX = 240
 
@@ -23,7 +23,7 @@ object WayfinderGraphCheck {
     fun check(json: JsonNode): List<GraphRefusal> {
         val found = mutableListOf<GraphRefusal>()
         if (!shape(json, TOP_FIELDS, "\$", found)) return found
-        if (json.get("schemaVersion")?.takeIf { it.isIntegralNumber }?.asLong() != 1L) {
+        if (json.get("schemaVersion")?.takeIf { it.isWholeInLong() }?.asLong() != 1L) {
             found += GraphRefusal("\$.schemaVersion", "schema-version", SCHEMA_FIX)
         }
         whole(json.get("version"), "\$.version", found)
@@ -119,7 +119,7 @@ object WayfinderGraphCheck {
         pointer: String,
         found: MutableList<GraphRefusal>,
     ) {
-        if (node == null || !node.isIntegralNumber || node.asLong() < 0) {
+        if (node == null || !node.isWholeInLong() || node.asLong() < 0) {
             found += GraphRefusal(pointer, "not-whole-number", "Send a whole number of 0 or more.")
         }
     }
@@ -136,8 +136,11 @@ object WayfinderGraphCheck {
                 found += GraphRefusal(pointer, "not-text", "Send text of 1 to $max characters.")
             }
 
-            MARKS.any { value.contains(it) } -> {
-                found += GraphRefusal(pointer, "token-or-path", TOKEN_FIX)
+            else -> {
+                val broken = TextRules.brokenRulesOf(value, RECORD)
+                if (broken.isNotEmpty()) {
+                    found += GraphRefusal(pointer, "text-rule", textFix(broken))
+                }
             }
         }
     }
@@ -159,4 +162,9 @@ private const val SCHEMA_FIX = "Set schemaVersion to the integer 1."
 private const val SLUG_FIX = "Use a lowercase name of 1 to 40 letters, digits and hyphens."
 private const val LINK_FIX =
     "Use an issue or pull request link of https://github.com/corekraft/kore/."
-private const val TOKEN_FIX = "Remove the token, path or key. Send the text again."
+private const val RECORD = "wayfinder-graph"
+
+private fun JsonNode.isWholeInLong(): Boolean = isIntegralNumber && canConvertToLong()
+
+private fun textFix(rules: List<String>): String =
+    "Remove what these text rules refuse: ${rules.joinToString(", ")}. Send the text again."

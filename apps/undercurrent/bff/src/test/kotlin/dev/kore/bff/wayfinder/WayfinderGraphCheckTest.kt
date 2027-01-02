@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldNotContain
 import tools.jackson.databind.json.JsonMapper
 
 private const val VALID =
@@ -47,6 +48,40 @@ class WayfinderGraphCheckTest :
                 check(VALID.replace("corekraft/kore/issues/10064", "other/repo/issues/10064")).map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.lanes[0].nextSlice.link" to "not-link")
+            }
+
+            it("refuses a title that holds a token and names its pointer without the token") {
+                val refusals = check(VALID.replace("Store the graph", "sk-abcdefgh1234"))
+
+                refusals.map { it.pointer to it.rule } shouldBe
+                    listOf("\$.lanes[0].workNow[0].title" to "text-rule")
+                refusals.joinToString { it.pointer + it.fix } shouldNotContain "sk-abcdefgh1234"
+            }
+
+            it("refuses a reason that holds a home path and names its pointer") {
+                check(VALID.replace("It unblocks the screen", "/home/agent/notes")).map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.lanes[0].nextSlice.reason" to "text-rule")
+            }
+
+            it("refuses a version beyond the whole numbers of the long range without throwing") {
+                check(VALID.replace("\"version\":5", "\"version\":99999999999999999999999")).map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.version" to "not-whole-number")
+            }
+
+            it(
+                "refuses a schema version beyond the whole numbers of the long range without throwing"
+            ) {
+                check(
+                        VALID.replace(
+                            "\"schemaVersion\":1",
+                            "\"schemaVersion\":99999999999999999999999",
+                        )
+                    )
+                    .map {
+                        it.pointer to it.rule
+                    } shouldBe listOf("\$.schemaVersion" to "schema-version")
             }
         }
     })
