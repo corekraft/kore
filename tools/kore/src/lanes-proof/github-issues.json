@@ -1,0 +1,21 @@
+{
+  "repository": "corekraft/kore",
+  "issues": [
+    {
+      "number": 1,
+      "title": "Read one issue from the GitHub mock",
+      "body": "Test issue 1. Lanes reads its title.",
+      "author": "junners",
+      "labels": ["capability:wayfinder"],
+      "blockedBy": []
+    },
+    {
+      "number": 2,
+      "title": "Read a blocked issue from the GitHub mock",
+      "body": "Test issue 2. It is blocked by issue 1.",
+      "author": "outside-user",
+      "labels": ["needs-triage"],
+      "blockedBy": [1]
+    }
+  ]
+}
