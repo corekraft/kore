@@ -1,7 +1,33 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Runner } from "../runtime/index.js";
 import { exampleSql, exampleStep, loadExample } from "./example.js";
+import { lanesProofCommand } from "./up.js";
+
+vi.mock("../runtime/index.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../runtime/index.js")>()),
+  withEnvironmentLock: async <T>(_root: string, _name: string, operation: () => Promise<T>) => operation(),
+}));
+
+beforeEach(() => vi.spyOn(process.stdout, "write").mockImplementation(() => true));
+afterEach(() => vi.restoreAllMocks());
+
+const gitCommit = (command: string) => (command === "git" ? "3f9a1c2d\n" : "");
+
+function runnerOf(failing?: string, dirty = "") {
+  const calls: string[] = [];
+  const run = vi.fn(async (command: string, args: readonly string[]) => {
+    const line = [command, ...args].join(" ");
+    calls.push(line);
+    if (failing !== undefined && line.includes(failing)) {
+      throw new Error(`${line} failed`);
+    }
+    const stdout = args.includes("--porcelain") ? dirty : gitCommit(command);
+    return { stdout, stderr: "", code: 0 };
+  });
+  return { runner: { run } as unknown as Runner, calls };
+}
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const changeKindsFile = fileURLToPath(
@@ -85,6 +111,33 @@ test("the example step writes the changes through psql, and adds no step without
   expect(run).toHaveBeenCalledWith(expect.arrayContaining(["exec", "-T", "db", "psql"]), {
     input: expect.stringContaining("INSERT INTO wayfinder_changes"),
   });
+});
+
+const withExample = new Map([["example", true]]);
+const command = (runner: Runner, flags = new Map<string, string | boolean>()) =>
+  lanesProofCommand({ action: "up", repository: { root: repositoryRoot }, runner, parsed: { flags } });
+
+test("kore lanes-proof up --example writes the example after the migration and before Lanes starts", async () => {
+  const { runner, calls } = runnerOf();
+  await command(runner, withExample);
+  const at = (text: string) => calls.findIndex((line) => line.includes(text));
+  expect(at("exec -T db psql")).toBeGreaterThan(at("run --rm migrate"));
+  expect(at("exec -T db psql")).toBeLessThan(at("up -d --wait lanes"));
+});
+
+test("kore lanes-proof up without --example writes no example", async () => {
+  const { runner, calls } = runnerOf();
+  await command(runner);
+  expect(calls.some((line) => line.includes("psql"))).toBe(false);
+});
+
+test("kore lanes-proof up --example names the flag in each rerun command it prints", async () => {
+  await expect(command(runnerOf("psql").runner, withExample)).rejects.toThrow(
+    "then run `kore lanes-proof up --example` again",
+  );
+  await expect(command(runnerOf(undefined, " M a.ts").runner, withExample)).rejects.toThrow(
+    "Commit them, then run `kore lanes-proof up --example` again.",
+  );
 });
 
 test("loadExample names the file that is missing, and the command that runs again", async () => {

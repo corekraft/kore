@@ -80,13 +80,16 @@ export async function lanesProofUp(scope: LanesProofScope) {
 
 const gitOutput = async (runner: Runner, root: string, args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
 
+const rerunCommand = (example: ExampleChange[] | undefined) =>
+  example === undefined ? "kore lanes-proof up" : "kore lanes-proof up --example";
+
 async function startLanes(scope: LanesProofScope) {
   const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
   const dirty = await gitOutput(runner, root, ["status", "--porcelain"]);
   if (dirty !== "") {
     throw new Error(
-      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`kore lanes-proof up\` again.`,
+      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`${rerunCommand(scope.example)}\` again.`,
     );
   }
   const commit = await gitOutput(runner, root, ["rev-parse", "HEAD"]);
@@ -144,7 +147,7 @@ async function startLanes(scope: LanesProofScope) {
     await step().catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${project} -f ${file} logs\`, correct the cause above, then run \`kore lanes-proof up\` again; up starts clean.`,
+        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${project} -f ${file} logs\`, correct the cause above, then run \`${rerunCommand(scope.example)}\` again; up starts clean.`,
       );
     });
   }
