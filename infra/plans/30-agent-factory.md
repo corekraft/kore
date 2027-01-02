@@ -47,7 +47,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 - **Size.** One behavior, and one new source file with its test. The aim is 450 changed lines or fewer, and the limit is 600. Tests and saved lists count.
 - **End.** The pull request is on main with its runtime proof. The same agent then closes the ticket.
 - **Start.** The lane lead starts a new agent for each slice that has no open blocker. The lane lead does not choose, change or explain the work. The relay replaces this step when the flag of Wayfinder is on.
-- **Files.** A slice changes only its named files and their tests. If it needs another file, the agent gives the slice back with the reason.
+- **Files.** A slice changes only its named files and their tests. A slice that adds a document also adds its line in `docs/index.md`. If it needs another file, the agent gives the slice back with the reason.
 - **Main always has tests.** The runs for each push stay until the group runs are on.
 - **Too large.** If a change goes over 600 lines, the agent stops and gives the slice back with a proposed cut.
 
@@ -58,7 +58,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 ### Records: decisions
 
 1. **Record the rules for main and for releases.** The records hold the group run, the 15-minute rule and the release rule. The principle about a green main changes with them.
-   - Files: `docs/domains/factory/decisions`, `docs/domains/platform-releases/decisions`, `docs/principles/changes/merging-is-safe.md`.
+   - Files: `docs/domains/factory/decisions`, `docs/domains/platform-releases/decisions`, `docs/principles/changes/merging-is-safe.md`, `docs/principles/changes/README.md`.
    - Size: about 350 lines.
    - Proof: the document checks pass.
    - Needs: nothing.
