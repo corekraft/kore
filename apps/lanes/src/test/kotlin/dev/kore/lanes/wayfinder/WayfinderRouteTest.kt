@@ -39,11 +39,12 @@ class WayfinderRouteTest {
     }
 
     @Test
-    fun `answers version 0 on the wayfinder route while lanes-wayfinder is on`() {
+    fun `answers 503 with the code not-enabled while no Lanes database is set`() {
         val response = get(authorization = "Bearer $readToken")
 
-        assertThat(response.statusCode()).isEqualTo(200)
-        assertThat(response.body()).isEqualTo("""{"version":0}""")
+        assertThat(response.statusCode()).isEqualTo(503)
+        assertThat(response.body()).contains("\"code\":\"not-enabled\"")
+        assertThat(response.body()).contains("spring.datasource.url")
     }
 
     @Test

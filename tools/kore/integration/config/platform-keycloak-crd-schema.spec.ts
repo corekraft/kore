@@ -83,6 +83,10 @@ const everyClientOn = [
   "--set",
   "features.lanes-token-scopes=true",
   "--set",
+  "features.lanes-person-sign-in=true",
+  "--set-string",
+  "lanesPersonClient.ownerUserId=3f9c1d2e-5b7a-4c8d-9e0f-1a2b3c4d5e6f",
+  "--set",
   "features.lanes-service-client=true",
   "--set-string",
   "lanesServiceClient.clientId=spiffe://cluster.local/ns/lanes--local/sa/lanes",
@@ -252,8 +256,8 @@ test("each provider object of the render with every client on has no unknown fie
   );
   assert.equal(
     objects.length,
-    48,
-    "the render holds 48 provider objects: 47 managed objects and the ClusterProviderConfig",
+    51,
+    "the render holds 51 provider objects: 50 managed objects and the ClusterProviderConfig",
   );
   assert.deepEqual(
     objects.flatMap((object) => objectProblems(object, fixture)),

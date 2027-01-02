@@ -928,6 +928,12 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "lanes-person-sign-in",
+        "kind": "feature",
+        "applies": ["local", "nonprod"],
+        "requires": ["lanes-token-scopes"]
+      },
+      {
         "name": "egress-credential-provider",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],
@@ -1274,6 +1280,12 @@
       { "name": "ledger-archive", "kind": "harness", "applies": ["local"] },
       { "name": "gh-reader-wrapper", "kind": "harness", "applies": ["local"] },
       { "name": "github-read-cache", "kind": "harness", "applies": ["local"] },
+      {
+        "name": "gh-call-guard",
+        "kind": "harness",
+        "applies": ["local"],
+        "requires": ["gh-reader-wrapper"]
+      },
       {
         "name": "secret-output-check",
         "kind": "harness",
