@@ -9,10 +9,10 @@ Status: the user agreed to these cases on 2027-01-02. The first runs were on the
 - **At `27c6678e9`, 2 samples for each case:** 14 of the 18 cases passed in both samples. Cases 1 and 3 passed once. Cases 9 and 11 did not pass.
 - **At `682dfa4b9`, after a change of the skill, 3 samples for each of these four cases:** cases 1, 9 and 11 passed in all samples. Case 3 passed once. Its other two samples stopped at the limit of 0.50 USD before they gave an answer, so nobody graded them.
 - **At `265948cdf`, with a limit of 1.00 USD for case 3:** case 3 passed in all 3 samples.
-
 - **At `6e09022aa`, with the same skill text, 3 samples for each of the other 14 cases:** 10 cases passed in all samples. Cases 2, 12 and 15 passed in two of three. The miss of case 15 is a sample that stopped at the limit of 0.50 USD. Case 14 did not pass. Its answers recommend that the lane lead starts each turn until Wayfinder works. The two answers that passed at `27c6678e9` recommend the same.
+- **At `6f496e9d8`, after a second change of the skill, 3 samples for each of these four cases:** cases 2, 12, 14 and 15 passed in all samples. Case 15 now has a limit of 1.00 USD.
 
-Thus 14 of the 18 cases passed in all 3 samples on the current skill text. Cases 2, 12, 14 and 15 are open.
+Thus each of the 18 cases has a run in which all 3 samples passed. Cases 2, 12, 14 and 15 have it on the current skill text. The other 14 cases have it on the text before the second change.
 
 ## Problem
 
