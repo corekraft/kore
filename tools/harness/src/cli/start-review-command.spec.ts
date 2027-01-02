@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { CliDeps, CommandContext, RunResult } from "../runtime/index.js";
+import { endOnHc } from "../session/index.js";
 import { localFlagOn } from "./pr-open-review.js";
 import { startReviewCommand } from "./start-review-command.js";
 
@@ -7,10 +8,23 @@ vi.mock("./pr-open-review.js", () => ({
   localFlagOn: vi.fn<(context: unknown, flag: string) => Promise<boolean>>(),
 }));
 
+vi.mock("../session/index.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  endOnHc: vi.fn(),
+  SessionRegistry: { open: vi.fn(() => Promise.resolve({})) },
+  terminalsFor: vi.fn(() => ({})),
+}));
+
 const HEAD_A = "a".repeat(40);
 const HEAD_B = "b".repeat(40);
 const STATE = "/repo/.kore/state/start-review-42.txt";
+const BUNDLE = "/repo/skills/bin/harness.mjs";
+const REVIEW_LINE = "node skills/bin/harness.mjs review run 42";
 const OK: RunResult = { stdout: "", stderr: "", code: 0 };
+const REFUSE_HINT =
+  "rerun `harness harness start-review 42 --head <40 hex>` once that is done.";
+
+type EndOutcome = Awaited<ReturnType<typeof endOnHc>>;
 
 interface Setup {
   flag?: boolean;
@@ -18,11 +32,18 @@ interface Setup {
   head?: string | undefined;
   json?: boolean;
   kill?: RunResult;
+  psArgs?: string;
+  bundle?: boolean;
+  ended?: EndOutcome;
 }
 
 function setup(options: Setup = {}) {
   vi.mocked(localFlagOn).mockResolvedValue(options.flag ?? true);
+  vi.mocked(endOnHc).mockResolvedValue(options.ended ?? "ended");
   const files = new Map<string, string>();
+  if (options.bundle !== false) {
+    files.set(BUNDLE, "");
+  }
   if (options.state !== undefined) {
     files.set(STATE, options.state);
   }
@@ -33,8 +54,16 @@ function setup(options: Setup = {}) {
       command: string,
       _args: readonly string[],
       _runOptions?: unknown,
-    ): Promise<RunResult> =>
-      Promise.resolve(command === "kill" && options.kill ? options.kill : OK),
+    ): Promise<RunResult> => {
+      if (command === "kill" && options.kill !== undefined) {
+        return Promise.resolve(options.kill);
+      }
+      if (command === "ps") {
+        const args = options.psArgs ?? REVIEW_LINE;
+        return Promise.resolve({ stdout: `${args}\n`, stderr: "", code: 0 });
+      }
+      return Promise.resolve(OK);
+    },
   );
   const writeFile = vi.fn((): Promise<void> => Promise.resolve());
   const deps = {
@@ -67,6 +96,7 @@ function setup(options: Setup = {}) {
 
 beforeEach(() => {
   vi.mocked(localFlagOn).mockReset();
+  vi.mocked(endOnHc).mockReset();
 });
 
 describe("harness harness start-review: refusals and the flag", () => {
@@ -100,9 +130,19 @@ describe("harness harness start-review: refusals and the flag", () => {
     expect(run).not.toHaveBeenCalled();
     expect(writeFile).not.toHaveBeenCalled();
   });
+
+  it("refuses to start when the harness bundle is not built, and starts nothing", async () => {
+    const { context, run, err } = setup({ bundle: false });
+
+    expect(await startReviewCommand.run(context)).toBe(1);
+    expect(err()).toBe(
+      `skills/bin/harness.mjs is not built, so no review run can start for PR #42. Run \`mise run harness-build\`, then ${REFUSE_HINT}\n`,
+    );
+    expect(run).not.toHaveBeenCalled();
+  });
 });
 
-describe("harness harness start-review: starting and stopping a review", () => {
+describe("harness harness start-review: starting a review", () => {
   it("starts a detached review run that records its head and pid before the review runs", async () => {
     const { context, run, out } = setup();
 
@@ -115,30 +155,61 @@ describe("harness harness start-review: starting and stopping a review", () => {
       ],
       { cwd: "/repo", detached: true },
     );
-    expect(out()).toBe(`Started the review of PR #42 at head ${HEAD_B}.\n`);
+    expect(out()).toBe(
+      `Started the review of PR #42 at head ${HEAD_B}. Its log is .kore/state/start-review-42.log.\n`,
+    );
   });
 });
 
 describe("harness harness start-review: stopping the old review", () => {
-  it("stops the old review at the pid it recorded, then starts the new one", async () => {
+  it("stops the old review at the pid it recorded, ends its reviewer session, then starts the new one", async () => {
     const { context, run, out } = setup({ state: `${HEAD_A} 4321\n` });
 
     expect(await startReviewCommand.run(context)).toBe(0);
-    expect(run.mock.calls.map((call) => call[0])).toEqual(["kill", "sh"]);
-    expect(run).toHaveBeenNthCalledWith(1, "kill", ["-TERM", "4321"], {
+    expect(run.mock.calls.map((call) => call[0])).toEqual(["ps", "kill", "sh"]);
+    expect(run).toHaveBeenNthCalledWith(2, "kill", ["-TERM", "4321"], {
       cwd: "/repo",
     });
+    expect(endOnHc).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything(),
+      "pr42-reviewer",
+      expect.any(Function),
+    );
+    const killed = run.mock.invocationCallOrder[1] ?? 0;
+    const ended = vi.mocked(endOnHc).mock.invocationCallOrder[0] ?? 0;
+    const started = run.mock.invocationCallOrder[2] ?? 0;
+    expect(killed).toBeLessThan(ended);
+    expect(ended).toBeLessThan(started);
     expect(out()).toBe(
-      `Stopped the review of head ${HEAD_A} first. Started the review of PR #42 at head ${HEAD_B}.\n`,
+      `Stopped the review of head ${HEAD_A} first. Started the review of PR #42 at head ${HEAD_B}. Its log is .kore/state/start-review-42.log.\n`,
     );
   });
 
+  it("does not signal a pid that is no longer a review run, and still ends its reviewer", async () => {
+    const { context, run } = setup({
+      state: `${HEAD_A} 4321\n`,
+      psArgs: "vim notes.txt",
+    });
+
+    expect(await startReviewCommand.run(context)).toBe(0);
+    expect(run.mock.calls.map((call) => call[0])).toEqual(["ps", "sh"]);
+    expect(endOnHc).toHaveBeenCalledExactlyOnceWith(
+      expect.anything(),
+      expect.anything(),
+      "pr42-reviewer",
+      expect.any(Function),
+    );
+  });
+});
+
+describe("harness harness start-review: refusing to stop the old review", () => {
   it("refuses to stop an old review with no recorded pid, and starts nothing", async () => {
     const { context, run, err } = setup({ state: `${HEAD_A}\n` });
 
     expect(await startReviewCommand.run(context)).toBe(1);
     expect(err()).toBe(
-      `The review of PR #42 at head ${HEAD_A} has no recorded pid in .kore/state/start-review-42.txt, so it cannot be stopped by its id. Ask the owner to stop that review, then rerun \`harness harness start-review 42 --head <40 hex>\` once that is done.\n`,
+      `The review of PR #42 at head ${HEAD_A} has no recorded pid in .kore/state/start-review-42.txt, so it cannot be stopped by its id. Ask the owner to stop that review, then ${REFUSE_HINT}\n`,
     );
     expect(run).not.toHaveBeenCalledWith(
       "sh",
@@ -169,8 +240,44 @@ describe("harness harness start-review: stopping the old review", () => {
 
     expect(await startReviewCommand.run(context)).toBe(1);
     expect(err()).toBe(
-      "Could not stop the review of PR #42 at head " +
-        `${HEAD_A} (pid 4321): Operation not permitted. Fix that, then rerun \`harness harness start-review 42 --head <40 hex>\` once that is done.\n`,
+      `Could not stop the review of PR #42 at head ${HEAD_A} (pid 4321): Operation not permitted. Fix that, then ${REFUSE_HINT}\n`,
+    );
+    expect(endOnHc).not.toHaveBeenCalled();
+    expect(run).not.toHaveBeenCalledWith(
+      "sh",
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+});
+
+describe("harness harness start-review: the old reviewer session and the result", () => {
+  it("refuses to start when the old reviewer session cannot be ended, and names the refusal", async () => {
+    const { context, run, err } = setup({
+      state: `${HEAD_A} 4321\n`,
+      ended: { error: "hc refused to end pr42-reviewer" },
+    });
+
+    expect(await startReviewCommand.run(context)).toBe(1);
+    expect(err()).toBe(
+      `hc refused to end pr42-reviewer. Fix that, then ${REFUSE_HINT}\n`,
+    );
+    expect(run).not.toHaveBeenCalledWith(
+      "sh",
+      expect.anything(),
+      expect.anything(),
+    );
+  });
+
+  it("refuses to start when the old reviewer session is not one this harness started", async () => {
+    const { context, run, err } = setup({
+      state: `${HEAD_A} 4321\n`,
+      ended: "left",
+    });
+
+    expect(await startReviewCommand.run(context)).toBe(1);
+    expect(err()).toBe(
+      `The reviewer session pr42-reviewer of the review at head ${HEAD_A} is not one this harness started, so it was left running. Ask the owner to end it, then ${REFUSE_HINT}\n`,
     );
     expect(run).not.toHaveBeenCalledWith(
       "sh",

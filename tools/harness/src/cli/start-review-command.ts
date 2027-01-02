@@ -6,7 +6,13 @@ import {
   type StartReviewPorts,
   type StartReviewResult,
 } from "../merge-check/index.js";
-import type { Command, CommandContext, CommandHelp } from "../runtime/index.js";
+import type {
+  CliDeps,
+  Command,
+  CommandContext,
+  CommandHelp,
+} from "../runtime/index.js";
+import { endOnHc, SessionRegistry, terminalsFor } from "../session/index.js";
 import { failed, prNumber } from "./judge-shared.js";
 import { localFlagOn } from "./pr-open-review.js";
 
@@ -40,6 +46,53 @@ function headFromFlag(value: string | boolean | undefined, pr: number): string {
   return head;
 }
 
+async function requireBundle(
+  deps: CliDeps,
+  root: string,
+  pr: number,
+): Promise<void> {
+  if (!(await deps.fs.exists(join(root, HARNESS)))) {
+    throw new JudgeError(
+      `${HARNESS} is not built, so no review run can start for PR #${pr}. Run \`mise run harness-build\`, then ${fix(pr)}`,
+    );
+  }
+}
+
+async function runsReview(
+  deps: CliDeps,
+  root: string,
+  pid: string,
+  pr: number,
+): Promise<boolean> {
+  const listed = await deps.runner.run("ps", ["-o", "args=", "-p", pid], {
+    cwd: root,
+  });
+  return listed.code === 0 && listed.stdout.trim().endsWith(`review run ${pr}`);
+}
+
+async function endReviewer(
+  deps: CliDeps,
+  pr: number,
+  head: string,
+): Promise<void> {
+  const name = `pr${pr}-reviewer`;
+  const outcome = await endOnHc(
+    terminalsFor(deps),
+    await SessionRegistry.open(deps),
+    name,
+    (text) => deps.stderr(text),
+  );
+  if (outcome === "ended") {
+    return;
+  }
+  if (outcome === "left") {
+    throw new JudgeError(
+      `The reviewer session ${name} of the review at head ${head} is not one this harness started, so it was left running. Ask the owner to end it, then ${fix(pr)}`,
+    );
+  }
+  throw new JudgeError(`${outcome.error}. Fix that, then ${fix(pr)}`);
+}
+
 function portsFor(
   context: CommandContext,
   root: string,
@@ -63,6 +116,7 @@ function portsFor(
       return { head };
     },
     async stop(_pr, review) {
+      await requireBundle(deps, root, pr);
       const line = (await deps.fs.readFile(statePath)).trim();
       const pid = STATE_LINE.exec(line)?.[2];
       if (pid === undefined) {
@@ -70,15 +124,20 @@ function portsFor(
           `The review of PR #${pr} at head ${review.head} has no recorded pid in ${stateOf(pr)}, so it cannot be stopped by its id. Ask the owner to stop that review, then ${fix(pr)}`,
         );
       }
-      const done = await deps.runner.run("kill", ["-TERM", pid], { cwd: root });
-      if (done.code === 0 || /No such process/.test(done.stderr)) {
-        return;
+      if (await runsReview(deps, root, pid, pr)) {
+        const done = await deps.runner.run("kill", ["-TERM", pid], {
+          cwd: root,
+        });
+        if (!(done.code === 0 || /No such process/.test(done.stderr))) {
+          throw new JudgeError(
+            `Could not stop the review of PR #${pr} at head ${review.head} (pid ${pid}): ${done.stderr.trim() || "no output"}. Fix that, then ${fix(pr)}`,
+          );
+        }
       }
-      throw new JudgeError(
-        `Could not stop the review of PR #${pr} at head ${review.head} (pid ${pid}): ${done.stderr.trim() || "no output"}. Fix that, then ${fix(pr)}`,
-      );
+      await endReviewer(deps, pr, review.head);
     },
     async start(_pr, head) {
+      await requireBundle(deps, root, pr);
       await deps.runner.run(
         "sh",
         [
@@ -102,7 +161,7 @@ function summaryOf(result: StartReviewResult): string {
     result.stopped === undefined
       ? ""
       : `Stopped the review of head ${result.stopped} first. `;
-  return `${stopped}Started the review of PR #${result.pr} at head ${result.head}.\n`;
+  return `${stopped}Started the review of PR #${result.pr} at head ${result.head}. Its log is ${logOf(result.pr)}.\n`;
 }
 
 const help: CommandHelp = {

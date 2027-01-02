@@ -91,6 +91,7 @@
       "lanes-delivery": false,
       "owner-writer": true,
       "light-path": false,
+      "factory-merge": false,
       "merge-stage-split": false,
       "local-image-reuse": true,
       "registry-tag-pruning": false,
