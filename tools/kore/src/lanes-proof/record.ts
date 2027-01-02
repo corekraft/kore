@@ -89,9 +89,12 @@ async function answerOf(runner: Runner, call: RecordedCall, token: string) {
         `Lanes did not answer at ${url}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
       );
     }
-    throw new Error(
-      `curl could not make the call ${call.method} ${url}: ${cause}. Check the method and the path of this call in --calls, then run this command again.`,
-    );
+    if (code === 3) {
+      throw new Error(
+        `curl refused the call ${call.method} ${url}: ${cause}. Check the method and the path of this call in --calls, then run this command again.`,
+      );
+    }
+    throw new Error(`The call ${call.method} ${url} failed: ${cause}.`);
   }
 }
 

@@ -94,11 +94,8 @@ const refusal = (text: string | undefined) => {
   }
 };
 
-test("parseCalls refuses a run with no calls, and shows the form it needs", () => {
+test("parseCalls refuses a missing list, and a list that is not JSON", () => {
   expect(refusal(undefined)).toContain("No calls were given");
-});
-
-test("parseCalls refuses a list that is not JSON", () => {
   expect(refusal("[inside")).toContain("--calls is not JSON");
 });
 
