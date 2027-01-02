@@ -100,7 +100,7 @@ export function answerOf(data: TestIssues, path: string): Answer {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
-  const file = process.env.ISSUES_FILE ?? "/app/github-issues.json";
+  const file = "/app/github-issues.json";
   let text: string;
   try {
     text = readFileSync(file, "utf8");
