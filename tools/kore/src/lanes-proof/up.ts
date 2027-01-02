@@ -18,6 +18,48 @@ export interface LanesProofScope {
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
+const checkoutPath = "tools/kore/src/lanes-proof";
+const workingDirLabel = "com.docker.compose.project.working_dir";
+
+async function refuseOtherRuns(runner: Runner, root: string, commit: string) {
+  const listed = await runner.run("docker", [
+    "ps",
+    "--all",
+    "--filter",
+    `label=com.docker.compose.project=${project}`,
+    "--format",
+    `{{.Label "${workingDirLabel}"}}\t{{.Image}}`,
+  ]);
+  const runs = listed.stdout
+    .split("\n")
+    .filter((line) => line !== "")
+    .map((line) => {
+      const [dir = "", tagged = ""] = line.split("\t");
+      return { dir, tagged };
+    });
+  const foreign = runs.find(({ dir }) => dir !== join(root, checkoutPath));
+  if (foreign !== undefined) {
+    const suffix = `/${checkoutPath}`;
+    const checkout = foreign.dir.endsWith(suffix)
+      ? foreign.dir.slice(0, -suffix.length)
+      : foreign.dir;
+    throw new Error(
+      `lanes-proof has containers from another checkout at ${checkout}. Run \`kore lanes-proof down\` in that checkout, then run this command again.`,
+    );
+  }
+  const prefix = `${image}:`;
+  const otherTag = runs.find(
+    ({ tagged }) =>
+      tagged.startsWith(prefix) && tagged !== `${prefix}${commit}`,
+  )?.tagged;
+  if (otherTag !== undefined) {
+    const other = otherTag.slice(prefix.length);
+    throw new Error(
+      `lanes-proof has containers of commit ${other}, not ${commit}. Check out ${other} in this checkout, run \`kore lanes-proof down\`, then run this command again.`,
+    );
+  }
+}
+
 export async function lanesProofUp(scope: LanesProofScope) {
   const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
@@ -30,6 +72,7 @@ export async function lanesProofUp(scope: LanesProofScope) {
     );
   }
   const commit = await git(["rev-parse", "HEAD"]);
+  await refuseOtherRuns(runner, root, commit);
   const tag = `${image}:${commit}`;
   const env = {
     ...process.env,
@@ -90,6 +133,10 @@ export async function lanesProofUp(scope: LanesProofScope) {
 
 export async function lanesProofDown({ root, runner }: LanesProofScope) {
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
+  const commit = (
+    await runner.run("git", ["rev-parse", "HEAD"], { cwd: root })
+  ).stdout.trim();
+  await refuseOtherRuns(runner, root, commit);
   const args = ["-p", project, "-f", file];
   await runner.run(compose, [...args, "down", "--volumes", "--remove-orphans"]);
   const listing = ["images", "--format", "{{.Repository}}:{{.Tag}}", image];

@@ -9,7 +9,10 @@ const root = "/work/kore";
 const pause = async () => {};
 const start = (runner: Runner) => lanesProofUp({ root, runner, pause });
 
-function fakeRunner(failing?: string, dirty = "", code = 7) {
+const composeDir = `${root}/tools/kore/src/lanes-proof`;
+const older = "8a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
+
+function fakeRunner(failing?: string, dirty = "", code = 7, containers = "") {
   const calls: string[] = [];
   const run = async (
     command: string,
@@ -26,6 +29,7 @@ function fakeRunner(failing?: string, dirty = "", code = 7) {
       [args.includes("--porcelain"), dirty],
       [command === "git", `${commit}\n`],
       [args.includes("images"), "kore-lanes-proof:old\n"],
+      [args.includes("ps"), containers],
     ];
     const stdout = answers.find(([match]) => match)?.[1] ?? "";
     return { stdout, stderr: "", code: 0 };
@@ -85,6 +89,55 @@ test("up retries a health check that Lanes is not ready for, then stops at once 
     "lanes-proof up stopped at the health check",
   );
   expect(curls(refused.calls)).toBe(1);
+});
+
+test("up goes on when the project's containers are of this checkout and this commit", async () => {
+  const own = `${composeDir}\tkore-lanes-proof:${commit}\n${composeDir}\tpostgres:18-alpine\n`;
+  const { runner, calls } = fakeRunner(undefined, "", 7, own);
+  await expect(start(runner)).resolves.toMatchObject({ commit });
+  expect(at(calls, "jibDockerBuild")).toBeGreaterThan(-1);
+});
+
+test("up refuses when the project has containers from another checkout, names that checkout, and builds nothing", async () => {
+  const other = "/work/other";
+  const { runner, calls } = fakeRunner(
+    undefined,
+    "",
+    7,
+    `${other}/tools/kore/src/lanes-proof\tkore-lanes-proof:${commit}\n`,
+  );
+  await expect(start(runner)).rejects.toThrow(
+    `lanes-proof has containers from another checkout at ${other}. Run \`kore lanes-proof down\` in that checkout, then run this command again.`,
+  );
+  expect(at(calls, "jibDockerBuild")).toBe(-1);
+  expect(at(calls, "down --volumes")).toBe(-1);
+});
+
+test("up refuses when the project has containers of another commit, names that commit, and builds nothing", async () => {
+  const { runner, calls } = fakeRunner(
+    undefined,
+    "",
+    7,
+    `${composeDir}\tkore-lanes-proof:${older}\n`,
+  );
+  await expect(start(runner)).rejects.toThrow(
+    `lanes-proof has containers of commit ${older}, not ${commit}. Check out ${older} in this checkout, run \`kore lanes-proof down\`, then run this command again.`,
+  );
+  expect(at(calls, "jibDockerBuild")).toBe(-1);
+});
+
+test("down refuses when the project has containers of another commit, and removes nothing", async () => {
+  const { runner, calls } = fakeRunner(
+    undefined,
+    "",
+    7,
+    `${composeDir}\tkore-lanes-proof:${older}\n`,
+  );
+  await expect(lanesProofDown({ root, runner })).rejects.toThrow(
+    `lanes-proof has containers of commit ${older}, not ${commit}. Check out ${older} in this checkout, run \`kore lanes-proof down\`, then run this command again.`,
+  );
+  expect(at(calls, "down --volumes")).toBe(-1);
+  expect(at(calls, "image rm")).toBe(-1);
 });
 
 test("the Lanes datasource is the database that the migration fills", () => {

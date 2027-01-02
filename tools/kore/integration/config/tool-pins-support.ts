@@ -18,6 +18,8 @@ const MISE_ONLY_TOOLS: Readonly<Record<string, string>> = {
     "the ansible-lint that checks the VPS host playbook (ADR 0141); it is a developer tool pinned in .mise.toml, not a platform tool, so the platform tool catalog does not mirror it",
   "npm:squawk-cli":
     "the squawk that lints the kotlin-bff template's migrations (mise run lint-kotlin-bff-migrations); it is a developer lint tool pinned in .mise.toml, not a platform tool, so the platform tool catalog does not mirror it",
+  "aqua:docker/compose":
+    "the Docker Compose that runs the Lanes proof (kore lanes-proof); it is a developer tool pinned in .mise.toml, not a platform tool, so the platform tool catalog does not mirror it",
 };
 
 const has = (table: Readonly<Record<string, string>>, name: string): boolean =>
