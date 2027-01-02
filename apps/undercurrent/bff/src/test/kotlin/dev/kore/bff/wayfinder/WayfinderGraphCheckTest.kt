@@ -8,6 +8,7 @@ import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
 import tools.jackson.databind.json.JsonMapper
+import tools.jackson.databind.node.ArrayNode
 import tools.jackson.databind.node.ObjectNode
 
 private val EXAMPLE = File("../schema/wayfinder-graph.example.json").readText()
@@ -16,10 +17,16 @@ private val MAPPER = JsonMapper.builder().build()
 private fun check(text: String): List<GraphRefusal> =
     WayfinderGraphCheck.check(MAPPER.readTree(text))
 
-private fun withSchemaVersion(version: String): List<GraphRefusal> {
+private fun edited(mutate: (ObjectNode) -> Unit): List<GraphRefusal> {
     val graph = MAPPER.readTree(EXAMPLE) as ObjectNode
-    graph.replace("schemaVersion", MAPPER.readTree(version))
+    mutate(graph)
     return WayfinderGraphCheck.check(graph)
+}
+
+private fun ObjectNode.firstLane(): ObjectNode = (get("lanes") as ArrayNode).get(0) as ObjectNode
+
+private fun withSchemaVersion(version: String): List<GraphRefusal> = edited {
+    it.replace("schemaVersion", MAPPER.readTree(version))
 }
 
 private fun changed(
@@ -141,6 +148,55 @@ class WayfinderGraphCheckTest :
                 withSchemaVersion("99999999999999999999999").map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.schemaVersion" to "schema-version")
+            }
+
+            it("refuses a lane that has no goal and names the missing field") {
+                edited { it.firstLane().remove("goal") }.map { it.pointer to it.rule } shouldContain
+                    ("\$.lanes[0].goal" to "missing-field")
+            }
+
+            it("refuses a lanes field that is not a list and names its pointer") {
+                edited { it.replace("lanes", MAPPER.readTree(""""wayfinder"""")) }
+                    .map {
+                        it.pointer to it.rule
+                    } shouldBe listOf("\$.lanes" to "not-list")
+            }
+
+            it("refuses a lane that is not an object and names its pointer") {
+                edited { it.replace("lanes", MAPPER.readTree("""["wayfinder"]""")) }
+                    .map {
+                        it.pointer to it.rule
+                    } shouldBe listOf("\$.lanes[0]" to "not-object")
+            }
+
+            it("refuses a goal longer than 120 characters and names its pointer") {
+                edited { it.firstLane().put("goal", "a".repeat(121)) }
+                    .map {
+                        it.pointer to it.rule
+                    } shouldBe listOf("\$.lanes[0].goal" to "not-text")
+            }
+
+            it("refuses a title longer than 120 characters and names its pointer") {
+                changed(
+                        """"title": "Define the message of the lane graph"""",
+                        """"title": "${"a".repeat(121)}"""",
+                    )
+                    .map {
+                        it.pointer to it.rule
+                    } shouldBe listOf("\$.lanes[0].workNow[0].title" to "not-text")
+            }
+
+            it("refuses a reason longer than 240 characters and names its pointer") {
+                changed(
+                        """"reason": "It has no open blocker, and the packet and the turn need it."""",
+                        """"reason": "${"a".repeat(241)}"""",
+                    )
+                    .map { it.pointer to it.rule } shouldBe
+                    listOf("\$.lanes[0].nextSlice.reason" to "not-text")
+            }
+
+            it("accepts a lane whose next slice is null") {
+                edited { it.firstLane().putNull("nextSlice") }.shouldBeEmpty()
             }
         }
     })
