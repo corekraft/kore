@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { harness, overlay, OVERLAY, ROOT } from "../testing/index.js";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { environments, readOverlay } from "../flag/index.js";
 import type { FileSystem } from "../runtime/index.js";
 import {
   type CheckChange,
@@ -9,13 +9,30 @@ import {
   pullRequestEvents,
 } from "./events.js";
 
+vi.mock("../flag/index.js", () => ({
+  environments: vi.fn(),
+  readOverlay: vi.fn(),
+}));
+
 const PULL_REQUEST = 10180;
 const URL = "https://github.com/corekraft/kore/actions/runs/1001";
+const BASE = "/repo";
+const fs = {} as FileSystem;
 
-function flagFixture(on: boolean): { fs: FileSystem; root: string } {
-  const fixture = harness({ [OVERLAY]: overlay({ "factory-merge": on }) });
-  return { fs: fixture.fs, root: ROOT };
+function localOverlayWith(features: Record<string, boolean>): void {
+  vi.mocked(environments).mockResolvedValue(["local"]);
+  vi.mocked(readOverlay).mockResolvedValue({
+    environment: "local",
+    path: "infra/environments/local/environment.yaml",
+    text: "",
+    features,
+  });
 }
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  localOverlayWith({ "factory-merge": true });
+});
 
 const finishedUnit: CheckChange = {
   pullRequests: [PULL_REQUEST],
@@ -38,7 +55,8 @@ async function collect(
   const events: CheckEvent[] = [];
   const options: EventsOptions = {
     pullRequest: PULL_REQUEST,
-    ...flagFixture(true),
+    fs,
+    root: BASE,
     changes: feedOf([]),
     ...overrides,
   };
@@ -147,7 +165,8 @@ describe("pullRequestEvents reads the feed as it arrives, and only when the flag
     }
     const stream = pullRequestEvents({
       pullRequest: PULL_REQUEST,
-      ...flagFixture(true),
+      fs,
+      root: BASE,
       changes: liveFeed(),
     });
     const first = await stream.next();
@@ -157,28 +176,25 @@ describe("pullRequestEvents reads the feed as it arrives, and only when the flag
   });
 
   it("reads no change while the flag is off", async () => {
+    localOverlayWith({ "factory-merge": false });
     const reads: string[] = [];
     async function* feed(): AsyncGenerator<CheckChange> {
       reads.push("read");
       yield finishedUnit;
     }
-    const events = await collect({ ...flagFixture(false), changes: feed() });
+    const events = await collect({ changes: feed() });
     expect(events).toEqual([]);
     expect(reads).toEqual([]);
   });
 
   it("reads no change when the local overlay does not declare factory-merge", async () => {
+    localOverlayWith({});
     const reads: string[] = [];
     async function* feed(): AsyncGenerator<CheckChange> {
       reads.push("read");
       yield finishedUnit;
     }
-    const fixture = harness({ [OVERLAY]: overlay({}) });
-    const events = await collect({
-      fs: fixture.fs,
-      root: ROOT,
-      changes: feed(),
-    });
+    const events = await collect({ changes: feed() });
     expect(events).toEqual([]);
     expect(reads).toEqual([]);
   });
