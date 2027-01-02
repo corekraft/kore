@@ -7,6 +7,7 @@ import {
   type Pull,
   readIssue,
   readMergedPull,
+  readReopenTimes,
   retryText,
   type Target,
 } from "./done-github.js";
@@ -101,6 +102,14 @@ function closedResult(
   );
 }
 
+async function reopenedAfter(
+  target: Target,
+  finish: Comment,
+): Promise<boolean> {
+  const finishedAt = Date.parse(finish.createdAt ?? "");
+  return (await readReopenTimes(target)).some((at) => at > finishedAt);
+}
+
 function reopenedError(slice: number, issue: IssueView): Error {
   return new Error(
     `"${issue.title}" (${issueLink(slice)}) was reopened after its finish. Nothing was posted or closed. Check it with gh issue view ${slice} --comments, then finish the new work in a new slice.`,
@@ -185,7 +194,11 @@ export async function finishSlice(
   if (issue.state !== "OPEN") {
     return closedResult(slice, issue, finish);
   }
-  if (finish && issue.stateReason === "REOPENED") {
+  if (
+    finish &&
+    issue.stateReason === "REOPENED" &&
+    (await reopenedAfter(target, finish))
+  ) {
     throw reopenedError(slice, issue);
   }
   const pull = await readMergedPull(target);

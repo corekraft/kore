@@ -25,14 +25,26 @@ const pull = (comments = [proof(HEAD)]) => ({
   body: `Summary.\n\nRefs #${SLICE}\n`,
   comments,
 });
+const FINISHED_AT = "2027-01-02T10:00:00Z";
 const finishComment = (commit = HEAD) => ({
   ...WRITER,
+  createdAt: FINISHED_AT,
   body: `Finished by its agent with kore relay done. Checked.\n\nMerged pull request "Part of the relay": https://github.com/corekraft/kore/pull/10310\nRuntime proof: ${PROOF_URL}\nHead commit: ${commit}\n\nHandoff:\n${HANDOFF}`,
 });
 
-function answer(args: readonly string[], pulls: object[], issue: object) {
+interface Issue {
+  state?: string;
+  stateReason?: string | null;
+  comments?: object[];
+  reopens?: string[];
+}
+
+function answer(args: readonly string[], pulls: object[], issue: Issue) {
   if (args[0] === "pr") {
     return JSON.stringify(pulls);
+  }
+  if (args[0] === "api") {
+    return (issue.reopens ?? []).join("\n");
   }
   if (args[1] === "view") {
     return JSON.stringify({
@@ -46,7 +58,7 @@ function answer(args: readonly string[], pulls: object[], issue: object) {
   return "";
 }
 
-function runnerWith(pulls: object[], issue: object = {}) {
+function runnerWith(pulls: object[], issue: Issue = {}) {
   const calls: string[][] = [];
   const runner: Runner = {
     async run(_command, args) {
@@ -199,11 +211,24 @@ it("returns the result of a slice already finished and closed as completed, and 
 it("refuses a late finish of an issue reopened after its finish, and posts nothing", async () => {
   const { runner, calls } = runnerWith([pull()], {
     stateReason: "REOPENED",
+    reopens: ["2027-01-02T11:00:00Z"],
     comments: [finishComment()],
   });
 
   await expect(finish(runner)).rejects.toThrow("reopened after its finish");
   expect(writes(calls)).toEqual([]);
+});
+
+it("finishes a retry after a failed close, on a slice reopened before its finish", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner, calls } = runnerWith([pull()], {
+    stateReason: "REOPENED",
+    reopens: ["2027-01-02T09:00:00Z"],
+    comments: [finishComment()],
+  });
+
+  expect(await finish(runner)).toMatchObject({ finished: true, head: HEAD });
+  expect(writes(calls).map((args) => args[1])).toEqual(["close"]);
 });
 
 it("names the issue by its link when gh cannot read it", async () => {

@@ -7,6 +7,7 @@ export interface Comment {
   readonly authorAssociation?: string;
   readonly body?: string;
   readonly url?: string;
+  readonly createdAt?: string;
 }
 
 export interface Pull {
@@ -45,8 +46,16 @@ export async function gh(
   args: readonly string[],
   outcome: string,
 ): Promise<string> {
+  return run(target, [...args, "--repo", REPOSITORY], args, outcome);
+}
+
+async function run(
+  target: Target,
+  call: readonly string[],
+  args: readonly string[],
+  outcome: string,
+): Promise<string> {
   try {
-    const call = [...args, "--repo", REPOSITORY];
     const result = await target.runner.run("gh", call, {
       cwd: target.repoRoot,
     });
@@ -120,6 +129,22 @@ export async function readIssue(target: Target): Promise<IssueView> {
     );
   }
   return issue;
+}
+
+export async function readReopenTimes(target: Target): Promise<number[]> {
+  const path = `repos/${REPOSITORY}/issues/${target.slice}/events`;
+  const args = [
+    "api",
+    path,
+    "--paginate",
+    "--jq",
+    '.[] | select(.event == "reopened") | .created_at',
+  ];
+  const stdout = await run(target, args, args, retryText(target.slice));
+  return stdout
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => Date.parse(line));
 }
 
 export async function readMergedPull(
