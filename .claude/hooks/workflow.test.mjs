@@ -1716,6 +1716,24 @@ test("in each of the seven cutting jobs, after the merge the clone shows one com
   }
 });
 
+test("the flag-service job of full.yml keeps origin/main after the cut, because Spotless compares the Grants files with it", () => {
+  cutFixture(({ remote, work }) => {
+    const job = fullJob("flag-service");
+    for (const script of [
+      stepRun(job, "Merge origin/main into the branch"),
+      stepRun(job, cutStep),
+    ]) {
+      const result = runStepScript(work, script);
+      assert.equal(result.status, 0, result.stderr);
+    }
+
+    assert.equal(
+      gitIn(work, "rev-parse", "origin/main"),
+      gitIn(remote, "rev-parse", "main"),
+    );
+  });
+});
+
 test("a detached run stops the cut with the dispatch command, and leaves its clone alone", () => {
   cutFixture(({ work }) => {
     gitIn(work, "checkout", "-q", "--detach");
