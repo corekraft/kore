@@ -726,7 +726,7 @@ export async function runEvals(deps) {
           "stream-json",
           "--verbose",
           "--max-budget-usd",
-          FACTORY_BUDGET_USD,
+          testCase.budgetUsd ?? FACTORY_BUDGET_USD,
           testCase.readOnly
             ? `${testCase.prompt}\n\n${READ_ONLY_NOTE}`
             : testCase.prompt,

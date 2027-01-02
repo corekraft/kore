@@ -290,6 +290,21 @@ test("a read-only case loads each included file and gets only the tools that rea
   assert.ok(role.at(-1).includes("can only read"));
 });
 
+test("a factory case can raise the cost limit of its role run, and the others keep the default", async () => {
+  const calls = [];
+  await runEvals({
+    ...roleDeps(calls),
+    skillCases: [],
+    reviewCases: [],
+    factoryCases: [CASE, { ...CASE, name: "reads much", budgetUsd: "1.00" }],
+    factorySamples: 1,
+  });
+  const limits = calls
+    .filter((args) => args.includes("--agent"))
+    .map((args) => args[args.indexOf("--max-budget-usd") + 1]);
+  assert.deepEqual(limits.sort(), ["0.50", "1.00"]);
+});
+
 const roleDeps = (calls) => ({
   claude: async (args) => {
     calls.push(args);
