@@ -62,6 +62,7 @@ If a proof fails, the change returns to the stage before it.
 
 - **[An agent is a first-class user](platform-agents/an-agent-is-a-first-class-user.md).** An agent can do each task that a person can do through a Kore API.
 - **[Agents work with agents through recorded requests](platform-agents/agents-work-with-agents.md).** The record shows each step, so a new agent can continue the work.
+- **[No agent leads the work](platform-agents/no-agent-leads-the-work.md).** Each agent finishes its own piece of work, and that finish starts the next.
 - **[Agent expectations only expand](platform-agents/agent-expectations-only-expand.md).** When an agent fails an expectation, change the agent and keep the expectation.
 - **[Everything has a canonical name](platform/everything-has-a-canonical-name.md).** A person and an agent use the same plain name for the same thing.
 

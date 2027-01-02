@@ -32,7 +32,7 @@
       }
     },
     "features": {
-      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client, lanes-token-scopes, lanes-service-client, agent-runtime-service-client and credential-provider-service-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the eight Lanes scopes, an agent client that names scopes gets them as optional scopes, and each test client of agentClients renders with its ServiceAccount, its default scope and its Kubernetes identity provider; lanes-service-client on, the realm declares the Lanes service client, its Kubernetes identity provider and its federated-jwt step; agent-runtime-service-client on, the realm declares the agent-runtime service client with its audience mapper, its suborg claim and its Kubernetes identity provider; credential-provider-service-client on, the realm declares the credential-provider service client with its audience mapper and its Kubernetes identity provider.",
+      "description": "Kore passes the environment's feature flags here (ADR 0077). Only platform-portal, keycloak-public-route, agent-runtime-owner-client, lanes-token-scopes, lanes-person-sign-in, lanes-service-client, agent-runtime-service-client and credential-provider-service-client are read: platform-portal on, the Organization composition also owns the realm; keycloak-public-route on, the public route for the Keycloak allow list renders; agent-runtime-owner-client on, the public client kore-terminal renders with its audience mapper and scopes; lanes-token-scopes on, the realm declares the Lanes scopes, an agent client that names scopes gets them as optional scopes, and each test client of agentClients renders with its ServiceAccount, its default scope and its Kubernetes identity provider; lanes-person-sign-in on, with lanes-token-scopes on, the realm role lanes-owner maps to open-lane and is assigned to lanesPersonClient.ownerUserId;lanes-service-client on, the realm declares the Lanes service client, its Kubernetes identity provider and its federated-jwt step; agent-runtime-service-client on, the realm declares the agent-runtime service client with its audience mapper, its suborg claim and its Kubernetes identity provider; credential-provider-service-client on, the realm declares the credential-provider service client with its audience mapper and its Kubernetes identity provider.",
       "type": "object"
     },
     "publicGateway": {
@@ -323,6 +323,18 @@
         "disabled": {
           "description": "True renders the kore-terminal Client with enabled false. The four objects keep their names, their orphan rule and the Prune=false annotation.",
           "type": "boolean"
+        }
+      }
+    },
+    "lanesPersonClient": {
+      "description": "The Keycloak user id of the owner, which holds the realm role lanes-owner. The role maps to the scope open-lane. The objects render while the flag lanes-person-sign-in is on. With the flag on, the render fails while ownerUserId is empty or is not a Keycloak user id. The default is empty, so the chart ships no real id.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ownerUserId"],
+      "properties": {
+        "ownerUserId": {
+          "description": "The Keycloak user id of the owner, a UUID. Empty by default.",
+          "type": "string"
         }
       }
     }

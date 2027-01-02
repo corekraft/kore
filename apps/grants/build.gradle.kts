@@ -3,11 +3,30 @@ plugins {
     id("org.jetbrains.kotlin.plugin.spring") version "2.4.21"
     id("org.springframework.boot") version "4.1.4"
     id("com.google.cloud.tools.jib") version "3.5.4"
+    id("com.diffplug.spotless") version "8.12.0"
+    id("dev.detekt") version "2.0.0-alpha.7"
 }
 
 repositories {
     mavenCentral()
 }
+
+spotless {
+    ratchetFrom("origin/main")
+    kotlin {
+        ktlint("1.8.0")
+        ktfmt("0.64").kotlinlangStyle()
+    }
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    baseline = file("detekt-baseline.xml")
+}
+
+tasks.named("detekt") { enabled = false }
+
+tasks.named("check") { dependsOn("detektMain", "detektTest") }
 
 springBoot {
     mainClass.set("dev.kore.grants.ApplicationKt")

@@ -95,7 +95,7 @@ async function readView(
       throw error;
     }
     return {
-      error: `gh could not read pull request ${pr}: ${error.message}. No judge started. Check that gh pr view ${pr} works, then run kore relay judge --pr ${pr} again.`,
+      error: `gh could not read pull request ${pr}: ${error.message}. No judge started. Check that gh pr view ${pr} works, then start the judge of pull request ${pr} again.`,
     };
   }
   return (
@@ -116,7 +116,7 @@ export async function startJudge(
   const { pr, repoRoot } = input;
   if (!PULL_REQUEST_NUMBER.test(pr)) {
     return {
-      error: `No pull request named ${JSON.stringify(pr)}. Pass its number, digits only, such as 10153: kore relay judge --pr 10153.`,
+      error: `No pull request named ${JSON.stringify(pr)}. Pass its number, digits only, such as 10153.`,
     };
   }
   const view = await readView(runner, pr, repoRoot);
@@ -166,7 +166,7 @@ export async function startJudge(
       throw error;
     }
     return {
-      error: `harness session spawn did not start ${name}: ${error.message}. No judge started. Correct the cause named above, then run kore relay judge --pr ${pr} again. A name already in use means a live judge: stop it or wait for it to finish first.`,
+      error: `harness session spawn did not start ${name}: ${error.message}. No judge started. Correct the cause named above, then start the judge of pull request ${pr} again. A name already in use means a live judge: stop it or wait for it to finish first.`,
     };
   }
   return { started: true, name };

@@ -1877,9 +1877,24 @@
       "home": "platform",
       "why": "It changes the lane, envoy and lane-lead rules that bind every product, and names Wayfinder as the source of truth for accepted work.",
     },
+  "0517":
+    {
+      "home": "identity",
+      "why": "Decides that only the owner holds the Lanes scope open-lane, and that an agent uses it only through token exchange with a token that the owner gave it, which the identity domain owns.",
+    },
+  "0518":
+    {
+      "home": "platform",
+      "why": "It adds a principle that binds every product, No agent leads the work, and says when an intake stops for the owner.",
+    },
   "0519":
     {
       "home": "platform",
       "why": "It names the one exception to the principle that a build on a workstation runs only in the local cluster, and it binds every release of every app.",
+    },
+  "0520":
+    {
+      "home": "factory",
+      "why": "The gh wrapper in the agents role refuses the watch commands and logs each call, which are the factory's delivery and agent tooling.",
     },
 }
