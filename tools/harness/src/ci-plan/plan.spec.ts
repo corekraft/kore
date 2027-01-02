@@ -7,6 +7,7 @@ const EVERY_KOTLIN_JOB = [
   { kind: "kotlin", app: "flagger" },
   { kind: "kotlin", app: "grants" },
   { kind: "kotlin", app: "lanes" },
+  { kind: "kotlin", app: "undercurrent" },
 ];
 
 describe("plan names the tests that a change needs", () => {
@@ -14,6 +15,12 @@ describe("plan names the tests that a change needs", () => {
     expect(
       plan(["apps/grants/src/main/kotlin/dev/kore/grants/Grant.kt"]),
     ).toEqual([{ kind: "kotlin", app: "grants" }]);
+  });
+
+  it("gives the Undercurrent job and no other Kotlin job for a change of apps/undercurrent", () => {
+    expect(
+      plan(["apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/Bff.kt"]),
+    ).toEqual([{ kind: "kotlin", app: "undercurrent" }]);
   });
 
   it("gives one Kotlin job for each app that the changes touch, in a fixed order", () => {

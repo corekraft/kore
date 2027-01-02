@@ -4,6 +4,7 @@ export const KOTLIN_APPS = [
   "flagger",
   "grants",
   "lanes",
+  "undercurrent",
 ] as const;
 
 export type KotlinApp = (typeof KOTLIN_APPS)[number];
