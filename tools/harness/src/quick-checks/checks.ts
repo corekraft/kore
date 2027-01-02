@@ -10,6 +10,7 @@ export interface Checkout {
 
 export const OUTPUT_TAIL = 1500;
 export const MISE_SPAWN_FAILURE = "spawn mise";
+export const PR_OPEN_RERUN = "harness pr open";
 
 const TOOLS_STATIC_PATH =
   /^(tools\/(kore|harness)\/|\.mise\.toml$|\.github\/workflows\/check\.yml$)/;
@@ -102,10 +103,11 @@ export function quoted(text: string): string {
   return `\`${text}\``;
 }
 
-export function rerunOf(head: string | undefined): string {
-  return quoted(
-    head === undefined ? "harness pr open" : `harness pr open --head ${head}`,
-  );
+export function rerunOf(
+  head: string | undefined,
+  command: string = PR_OPEN_RERUN,
+): string {
+  return quoted(head === undefined ? command : `${command} --head ${head}`);
 }
 
 export function inCheckout(at: Checkout, sentence: string): string {
