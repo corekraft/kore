@@ -1,6 +1,9 @@
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUpBeside } from "./up.js";
+import { lanesProofCommand } from "./command.js";
+import { lanesProofDown } from "./down.js";
+import { lanesProofToken } from "./token.js";
+import { lanesProofUpBeside } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";

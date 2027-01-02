@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { lanesProofDownRun } from "./down-run.js";
-import { lanesProofCommand } from "./up.js";
+import { lanesProofCommand } from "./command.js";
 
 const root = "/work/kore";
 const file = `${root}/tools/kore/src/lanes-proof/compose.yaml`;
