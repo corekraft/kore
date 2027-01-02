@@ -20,9 +20,9 @@ export type StartJudgeResult =
   | { readonly error: string };
 
 interface Comment {
-  readonly author?: { readonly login?: unknown };
-  readonly authorAssociation?: unknown;
-  readonly body?: unknown;
+  readonly author?: { readonly login?: string };
+  readonly authorAssociation?: string;
+  readonly body?: string;
 }
 
 interface PullRequestView {
@@ -33,9 +33,9 @@ interface PullRequestView {
 
 function provesHead(comment: Comment, head: string): boolean {
   const trusted =
-    TRUSTED_ASSOCIATIONS.includes(String(comment.authorAssociation)) ||
-    PROOF_APP_LOGINS.includes(String(comment.author?.login));
-  const firstLine = String(comment.body ?? "").split(/\r?\n/, 1)[0] ?? "";
+    TRUSTED_ASSOCIATIONS.includes(comment.authorAssociation ?? "") ||
+    PROOF_APP_LOGINS.includes(comment.author?.login ?? "");
+  const firstLine = (comment.body ?? "").split(/\r?\n/, 1)[0] ?? "";
   return trusted && PROOF_LINE.exec(firstLine.trim())?.[1] === head;
 }
 
