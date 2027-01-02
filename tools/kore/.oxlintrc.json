@@ -105,6 +105,10 @@
             "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
           },
           {
+            "group": ["**/lanes-proof/**", "!**/lanes-proof/index.js"],
+            "message": "import from the lanes-proof barrel (lanes-proof/index.js), not one of its files"
+          },
+          {
             "group": ["**/local/**", "!**/local/index.js"],
             "message": "import from the local barrel (local/index.js), not one of its files"
           },
@@ -206,6 +210,10 @@
               {
                 "group": ["**/kore-api/**", "!**/kore-api/index.js"],
                 "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
+              },
+              {
+                "group": ["**/lanes-proof/**", "!**/lanes-proof/index.js"],
+                "message": "import from the lanes-proof barrel (lanes-proof/index.js), not one of its files"
               },
               {
                 "group": ["**/local/**", "!**/local/index.js"],
