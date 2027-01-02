@@ -260,6 +260,10 @@
             "message": "import from the ste barrel (ste/index.js), not one of its files"
           },
           {
+            "group": ["**/code-rules/**", "!**/code-rules/index.js"],
+            "message": "import from the code-rules barrel (code-rules/index.js), not one of its files"
+          },
+          {
             "group": ["**/terminal/**", "!**/terminal/index.js"],
             "message": "import from the terminal barrel (terminal/index.js), not one of its files"
           },
@@ -498,6 +502,10 @@
               {
                 "group": ["**/ste/**", "!**/ste/index.js"],
                 "message": "import from the ste barrel (ste/index.js), not one of its files"
+              },
+              {
+                "group": ["**/code-rules/**", "!**/code-rules/index.js"],
+                "message": "import from the code-rules barrel (code-rules/index.js), not one of its files"
               },
               {
                 "group": ["**/terminal/**", "!**/terminal/index.js"],
