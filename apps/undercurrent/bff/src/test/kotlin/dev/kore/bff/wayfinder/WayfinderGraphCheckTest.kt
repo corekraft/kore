@@ -4,6 +4,7 @@ import io.kotest.core.spec.style.DescribeSpec
 import io.kotest.matchers.collections.shouldBeEmpty
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import tools.jackson.databind.json.JsonMapper
 
@@ -68,6 +69,23 @@ class WayfinderGraphCheckTest :
                 check(VALID.replace("\"version\":5", "\"version\":99999999999999999999999")).map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.version" to "not-whole-number")
+            }
+
+            it("refuses an unknown field whose name holds a token without repeating the token") {
+                val refusals =
+                    check(
+                        VALID.replaceFirst("\"version\":5", "\"version\":5,\"sk-abcdefgh1234\":1")
+                    )
+
+                refusals.map { it.rule } shouldBe listOf("unknown-field")
+                refusals.joinToString { it.pointer + it.fix } shouldNotContain "sk-abcdefgh1234"
+            }
+
+            it("refuses a lane name with a run of 20 hex characters and its fix names that rule") {
+                val refusals = check(VALID.replace("lanes-wayfinder", "0123456789abcdef0123"))
+
+                refusals.map { it.rule } shouldBe listOf("not-slug")
+                refusals.single().fix shouldContain "20 or more hex characters"
             }
 
             it(

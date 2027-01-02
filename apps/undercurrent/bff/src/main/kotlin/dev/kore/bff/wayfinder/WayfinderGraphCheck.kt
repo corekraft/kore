@@ -89,13 +89,20 @@ object WayfinderGraphCheck {
         node
             .properties()
             .map { it.key }
-            .filter { it !in names }
-            .forEach {
+            .withIndex()
+            .filter { it.value !in names }
+            .forEach { (index, key) ->
+                val label =
+                    if (TextRules.brokenRulesOf(key, RECORD).isEmpty()) {
+                        key
+                    } else {
+                        "<key ${index + 1}>"
+                    }
                 found +=
                     GraphRefusal(
-                        "$pointer.$it",
+                        "$pointer.$label",
                         "unknown-field",
-                        "Remove $it. The layout names only ${names.sorted().joinToString(", ")}.",
+                        "Remove $label. The layout names only ${names.sorted().joinToString(", ")}.",
                     )
             }
         return true
@@ -159,7 +166,8 @@ object WayfinderGraphCheck {
 }
 
 private const val SCHEMA_FIX = "Set schemaVersion to the integer 1."
-private const val SLUG_FIX = "Use a lowercase name of 1 to 40 letters, digits and hyphens."
+private const val SLUG_FIX =
+    "Use a lowercase name of 1 to 40 letters, digits and hyphens, with no run of 20 or more hex characters."
 private const val LINK_FIX =
     "Use an issue or pull request link of https://github.com/corekraft/kore/."
 private const val RECORD = "wayfinder-graph"
