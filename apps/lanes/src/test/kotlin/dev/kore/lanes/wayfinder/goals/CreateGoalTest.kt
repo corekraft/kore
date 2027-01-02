@@ -5,6 +5,7 @@ import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.InMemoryChangeLog
 import dev.kore.lanes.wayfinder.KeyedAppend
+import dev.kore.lanes.wayfinder.NoDatabaseChangeLog
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -117,6 +118,44 @@ class CreateGoalTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat((response.body as ErrorBody).code).isEqualTo("version-stale")
         assertThat(changes.lastVersion()).isEqualTo(1L)
+    }
+
+    @Test
+    fun `answers 404 on the list and asks no gate while the flag is off`() {
+        val response = controller(flagOn = false).listGoals("Bearer token", "kore")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verifyNoInteractions(gate)
+    }
+
+    @Test
+    fun `answers 403 on the list when the token lacks read`() {
+        given(gate.check("Bearer token", "read")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "m", "n")))
+
+        assertThat(controller().listGoals("Bearer token", "kore").statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+    }
+
+    @Test
+    fun `answers 400 on the list when product is missing`() {
+        given(gate.check("Bearer token", "read")).willReturn(GateVerdict.Admitted("owner"))
+
+        assertThat(controller().listGoals("Bearer token", null).statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+    }
+
+    @Test
+    fun `answers 503 on the list when no database is set`() {
+        given(gate.check("Bearer token", "read")).willReturn(GateVerdict.Admitted("owner"))
+        val unset = GoalsController(gate, { true }, CreateGoal(null), ListGoals(NoDatabaseChangeLog()))
+
+        assertThat(unset.listGoals("Bearer token", "kore").statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+    }
+
+    @Test
+    fun `answers 400 and stores nothing when a create is refused`() {
+        given(gate.check("Bearer token", "accept-work")).willReturn(GateVerdict.Admitted("owner"))
+
+        assertThat(controller().createGoal("Bearer token", KEY, """{"product":"kore"}""").statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(changes.lastVersion()).isEqualTo(0L)
     }
 
     private fun controller(flagOn: Boolean = true) =
