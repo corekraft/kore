@@ -175,7 +175,7 @@ if [ "$group_run_text" = on ]; then
   gate_runs_done="When the group run ends with success"
   gate_passed="main-suite.yml group-run"
 fi
-no_group_run_advice="No workflow starts a group run for one commit yet, so main-group-run must stay off until one does."
+no_group_run_advice="No workflow starts a group run for one commit yet, so main-group-run must stay off until one does. Set features.main-group-run to false in infra/environments/local/environment.yaml in a new commit on main."
 
 waiting=()
 failures=()

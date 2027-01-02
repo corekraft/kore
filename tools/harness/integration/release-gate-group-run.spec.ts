@@ -42,7 +42,7 @@ function withGroupRunOn(data: unknown) {
 const noPushRuns = { integrationRuns: runList(), checkRuns: runList() };
 
 const noGroupRunAdvice =
-  "No workflow starts a group run for one commit yet, so main-group-run must stay off until one does.";
+  "No workflow starts a group run for one commit yet, so main-group-run must stay off until one does. Set features.main-group-run to false in infra/environments/local/environment.yaml in a new commit on main.";
 
 describe("the release gate with the main-group-run flag on", () => {
   it("passes on a green group run on the exact commit", () => {

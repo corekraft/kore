@@ -28,6 +28,8 @@ import {
 export * from "./release-gate-wait-constants-support.js";
 export * from "./release-gate-wait-messages-support.js";
 
+const FIXTURE_OVERLAY = { name: "local", features: { "main-group-run": false } };
+
 const FAKE_DATE = `#!/usr/bin/env bash
 set -euo pipefail
 counter="$FAKE_COUNTS/date"
@@ -245,6 +247,8 @@ export function wait(
     const countsPath = join(dir, "counts");
     mkdirSync(countsPath);
     writeFileSync(dataPath, JSON.stringify(data));
+    const overlayPath = join(dir, "overlay.json");
+    writeFileSync(overlayPath, JSON.stringify(FIXTURE_OVERLAY));
     writeFileSync(logPath, "");
     writeFileSync(sleepLogPath, "");
     writeFileSync(join(dir, "gh"), FAKE_GH);
@@ -258,6 +262,7 @@ export function wait(
       PATH: `${dir}:${process.env.PATH ?? ""}`,
       GH_REPO: "corekraft/kore",
       SHA,
+      RELEASE_GATE_OVERLAY: overlayPath,
       RELEASE_GATE_TIMEOUT_SECONDS: "0",
       RELEASE_GATE_POLL_SECONDS: "0",
       FAKE_DATA: dataPath,
