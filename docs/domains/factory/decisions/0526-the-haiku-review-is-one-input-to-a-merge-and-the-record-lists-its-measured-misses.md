@@ -24,11 +24,12 @@ The research [five-minute merges: the facts behind the plan](../../../../docs/re
 
 ## Decision
 
-1. The Haiku review reads each change. Its findings are inputs to the merge. No single finding of the review decides a merge.
+1. The Haiku review reads each change. Its findings are inputs to the merge. The blocking rule is separate:
+   - [A review finding blocks a merge only when it is a bug, a security finding, a broken rule or a static finding](0527-a-review-finding-blocks-a-merge-only-when-it-is-a-bug-a-security-finding-a-broken-rule-or-a-static-finding.md)
 2. With the flag factory-merge on, the fixed merge check decides each merge. It reads the findings, the checks, the proof and the state of main. It asks no model. Until the flag is on, the merge tool keeps its rule.
 3. The measured misses above are the baseline. A new measurement replaces the baseline. The new record names its date and its sample size.
 
 ## Consequences
 
-- A defect that the review misses can reach main. The group run and the automatic reverts limit how long it stays there. See [A tool reverts a bad change that is not live, and it tells the user about a live change](0528-a-tool-reverts-a-bad-change-that-is-not-live-and-it-tells-the-user-about-a-live-change.md).
+- A defect that the review misses can reach main. The group run and the automatic reverts limit how long it stays there. See [A tool reverts a bad change that is not live, and it tells the owner about a live change](0528-a-tool-reverts-a-bad-change-that-is-not-live-and-it-tells-the-owner-about-a-live-change.md).
 - The measurements have limits. The correctness of most new findings is not verified, and a person read only a sample. This record claims no more than the sample shows.
