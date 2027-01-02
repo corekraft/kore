@@ -178,10 +178,7 @@ export async function lanesProofToken({
       "No scopes were given. Run `kore lanes-proof token --scopes read` to get a token that holds the scope read.",
     );
   }
-  const query = new URLSearchParams({
-    scope: scopes,
-    ...(user === undefined ? {} : { user }),
-  });
+  const query = new URLSearchParams({ scope: scopes, ...(user ? { user } : {}) });
   try {
     const answered = await runner.run("curl", [
       "--fail-with-body",
