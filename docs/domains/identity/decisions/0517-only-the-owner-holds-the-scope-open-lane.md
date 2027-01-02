@@ -19,10 +19,10 @@ Refines: [The realm platform gives a caller of Lanes its scopes and names the pr
 
 - Only the owner holds the scope `open-lane`.
 - The chart refuses a render when an agent client names `open-lane` in its scopes. The refusal names the owner.
-- An agent uses `open-lane` only with a token that the owner gave it, through token exchange. Later Identity slices add that sign-in and that exchange.
+- An agent uses `open-lane` only with a token that the owner gave it, through token exchange. [Wayfinder Identity: let the owner sign in to Lanes](https://github.com/corekraft/kore/issues/10051) and [Wayfinder Identity: let an agent act for the owner](https://github.com/corekraft/kore/issues/10062) add that sign-in and that exchange.
 - No client holds the scope now. The flag `lanes-token-scopes` declares the scope, and the flag is off.
 
 ## Consequences
 
 - The list of Lanes scopes in [The realm platform gives a caller of Lanes its scopes and names the product of a client](0435-the-realm-platform-gives-a-caller-of-lanes-its-scopes-and-names-the-product-of-a-client.md) has nine scopes, not eight.
-- No agent can use `open-lane` until the later Identity slices add the sign-in and the token exchange.
+- No agent can use `open-lane` until [Wayfinder Identity: let the owner sign in to Lanes](https://github.com/corekraft/kore/issues/10051) and [Wayfinder Identity: let an agent act for the owner](https://github.com/corekraft/kore/issues/10062) add the sign-in and the token exchange.

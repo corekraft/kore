@@ -231,7 +231,7 @@ test("the scope refusal lists the Lanes scopes an agent may name, and leaves ope
 test("fails the render for a lanes client that names no scope, and names the audience", async () => {
   await assert.rejects(
     withClients([{ ...laneClient, scopes: [] }]),
-    /The agent client "agent-lanes-undercurrent" names the audience "lanes" but no scopes/,
+    /The agent client "agent-lanes-undercurrent" names the audience "lanes" but no scopes\. Name the Lanes scopes the client takes in scopes\. Use one of read, set-weight, write-request-state, admit, make-claim, order-queue, write-lane-record, read-lane-record\./,
   );
 });
 
