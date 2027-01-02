@@ -17,7 +17,7 @@ capabilities:
     },
     {
       id: turn-relay,
-      title: "The merge of one turn starts the next agent with the goal brief, its leaf and a handoff of at most 1,000 characters, and no agent leads the work",
+      title: "After its merge, the agent of one turn finishes it, and that starts the next agent with the goal brief, its leaf and a handoff of at most 1,000 characters, and no agent leads the work",
       status: decided,
       flag: none,
       flag-reason: "The flag of this capability comes with its first implementation ticket.",

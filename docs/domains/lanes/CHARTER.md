@@ -31,7 +31,8 @@ domain's [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
 
 - **Wayfinder.** The trusted graph of accepted work: goals, leaves, blocked-by
   edges and their order. GitHub Issues are its intake and its public record.
-- **The relay.** The merge of one turn starts the next turn with its packet. No
+- **The relay.** After its merge, the agent of one turn finishes
+  it, and that starts the next turn with its packet. No
   agent leads the work.
 - **Claims.** A claim holds one leaf ticket for one agent sandbox. Wayfinder
   keeps the claim and shows it on the issue.

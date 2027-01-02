@@ -43,8 +43,11 @@ work stops when the lead session stops. The owner grilled these points on
   exactly one lane.
 - **The merge of each turn starts the next, and no agent leads the work.** Each
   new agent gets the goal brief, its leaf and the handoff of each blocker. A
-  handoff has 1,000 characters at most. The lane lead does not start or follow
-  turns. It stays the inbox for what the agents of its lane cannot do.
+  handoff has 1,000 characters at most. The lane lead does not start or follow turns. It stays the inbox for what the agents of its lane cannot do.
+- **The agent of a turn finishes it.** After the merge, the agent calls the
+  finish through the API, and that starts the next turn. Wayfinder refuses the
+  call until it has the merge, the handoff and the runtime proof. Then it closes
+  the GitHub issue. A change of that issue on GitHub does not change the leaf.
 - **The text of a leaf is final when its turn starts.** A later edit on GitHub
   is only a proposed change.
 - **Each change makes a numbered version.** The same version always gives the

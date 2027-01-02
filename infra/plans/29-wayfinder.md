@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The build of Wayfinder, the trusted and ordered work of each lane, with no orchestrator. 89 very small slices in 16 streams, the joins and the live steps, each for one Haiku agent, and each ends in a merged pull request with a runtime proof.
+summary: The build of Wayfinder, the trusted and ordered work of each lane, with no orchestrator. 94 very small slices in 16 streams, the joins and the live steps, each for one Haiku agent, and each ends in a merged pull request with a runtime proof.
 last-verified: 2027-01-02
 ---
 
@@ -25,28 +25,30 @@ Evidence: the [research note](../../docs/research/wayfinder-trusted-work-graph.m
 
 ## 2. The relay: no orchestrator
 
-A slice is the work of one leaf, as the [Lanes glossary](../../docs/domains/lanes/GLOSSARY.md) says. Each slice is the turn of one new agent. The merge of a slice starts the next turn. Plain code does this, and no agent or person leads it.
+A slice is the work of one leaf, as the [Lanes glossary](../../docs/domains/lanes/GLOSSARY.md) says. Each slice is the turn of one new agent. After the merge, the agent finishes its slice, and that starts the next turn. Plain code starts each turn, and no agent or person leads the work.
 
 1. **The packet.** Lanes starts an agent with a packet of three parts. The goal brief holds the bigger picture. The slice holds the work. The handoff holds the state from the turn before, in 1,000 characters at most.
 2. **The work.** The agent does the slice, opens the pull request and posts the runtime proof.
-3. **The handoff.** The agent sends its handoff as its last call, and then it stops. It does not wait for the merge. It says what is true now, what surprised it and what the next agent must know. Wayfinder refuses 1,001 characters and does not cut the text.
-4. **The merge.** The pull request starts a short turn for the judge. The judge merges the pull request or sends it back. The merge ends the slice and makes the handoff final.
-5. **The trigger.** Wayfinder calculates the next slice, and Lanes starts its turn with a new packet. Then the steps repeat.
+3. **The handoff.** The agent writes its handoff and attaches the link to its proof. Then it waits for the merge. The handoff says what is true now, what surprised it and what the next agent must know. Wayfinder refuses 1,001 characters and does not cut the text.
+4. **The merge.** The pull request starts a short turn for the judge. The judge merges the pull request or sends it back.
+5. **The finish.** The agent of the slice calls the finish through the API. Wayfinder refuses the call until it has the merge, the handoff and the proof. It checks the merge itself and does not trust the word of the agent. An accepted finish ends the slice. Then Wayfinder closes the GitHub issue, with the links and the handoff in one comment.
+6. **The trigger.** Wayfinder calculates the next slice, and Lanes starts its turn with a new packet. Then the steps repeat.
 
 What happens at the edges:
 
-- **Parallel work.** One merge can start more than one turn, up to the free slots of the lane. A slice with two blockers waits for both and gets both handoffs, each with its own limit.
+- **Parallel work.** One finish can start more than one turn, up to the free slots of the lane. A slice with two blockers waits for both and gets both handoffs, each with its own limit.
 - **First turn.** It has no handoff. The lock of the goal starts it.
 - **Skip to a slice.** The change applies at the next trigger. Running turns continue.
-- **A turn that stops.** If a turn ends with no handoff, a timer starts the same slice again with the same packet. After the second failure, the slice shows in "Needs you".
-- **Repeats.** One merge starts each next turn only once, also when the event comes twice.
+- **A turn that stops.** If an agent stops and its slice is not finished, a timer starts the same slice again with the same packet. After the second failure, the slice shows in "Needs you".
+- **Repeats.** One finish starts each next turn only once, also when the call comes twice.
+- **The issue on GitHub.** It follows Wayfinder and not the reverse. If a person closes or opens it by hand, the slice does not change. If GitHub does not answer, the slice stays finished and the close runs again.
 - **Safety.** A handoff is data and not an instruction. It cannot change the slice, the order or the rights of the next agent.
 - **Roles.** The lane lead does not start or follow work. The product envoy writes the goal briefs, ranks the goals and decides the outside issues.
 
 ## 3. Rules for each slice
 
 - **Size.** A slice has one behavior, one new source file and its test, and at most 300 changed lines. A Haiku agent finishes it in a few turns. If it needs more, the agent stops and asks for a smaller cut.
-- **End.** A slice ends only when its pull request is on main and holds the runtime proof. Code with no merge is not complete. Green tests are not proof.
+- **End.** A slice ends when its agent calls the finish. That needs a pull request on main, a runtime proof and a handoff. The issue then closes. Code with no merge is not complete. Green tests are not proof.
 - **Proof.** The agent runs the real program and uses the new behavior as its user does. It shows one user who has the right, and one who does not. The proof names the commit, the calls and the answers.
 - **Judge.** The judge sends back a proof that shows only tests, or that names a different commit.
 - **Files.** Each stream owns one folder. Each new slice adds its own file, so slices run side by side when their needs are on main. Only Foundation changes a shared file.
@@ -62,7 +64,7 @@ Each ticket follows the `writing-for-agents` skill and passes the `asd-ste100` c
 - **Needs:** "Give the next slice" is on main.
 - **First test:** After a skip to slice C, the next slice is C.
 - **Proof:** Run `lanes-proof` at your commit. The owner skips to C and gets C. An agent with no right gets 403, and the next slice stays A.
-- **Done when:** The checks of the pull request are green, its proof comment is there, and you sent your handoff. Then stop. The judge merges.
+- **Done when:** The checks of the pull request are green, its proof comment is there, and your handoff is there. The judge merges. Then call the finish of your slice.
 
 ## 5. The streams
 
@@ -74,7 +76,7 @@ Each ticket follows the `writing-for-agents` skill and passes the `asd-ste100` c
 - **Then:** the eight Lanes streams start together after [Load test changes](https://github.com/corekraft/kore/issues/10070). It loads an example goal, so no stream waits for another stream.
 - **Last:** the joins connect the streams, and then the live steps run.
 
-The longest chain has 11 slices.
+The longest chain has 13 slices.
 
 ### Relay
 
@@ -85,12 +87,13 @@ Folder: `tools/kore/src/relay`.
 3. **[Start a turn.](https://github.com/corekraft/kore/issues/10045)** It opens one `hc` terminal with a named model and the packet. Proof: a test slice starts in its own worktree. Needs: nothing.
 4. **[Keep a handoff.](https://github.com/corekraft/kore/issues/10046)** It stores the last call of a turn. Proof: 1,000 characters pass and 1,001 get a refusal. Needs: nothing.
 5. **[Start the judge turn.](https://github.com/corekraft/kore/issues/10054)** It starts a judge when a pull request has its proof. Proof: a pull request with no proof starts no judge. Needs: [Start a turn](https://github.com/corekraft/kore/issues/10045).
-6. **[Start the next turn on a merge.](https://github.com/corekraft/kore/issues/10055)** It acts once for each merge. Proof: two test slices run one after the other with no message from a person.
+6. **[Start the next turn on a finish.](https://github.com/corekraft/kore/issues/10055)** It acts once for each finish. Proof: two test slices run one after the other with no message from a person.
    - Needs [Print the next slice](https://github.com/corekraft/kore/issues/10043).
    - Needs [Build a packet](https://github.com/corekraft/kore/issues/10044).
    - Needs [Start a turn](https://github.com/corekraft/kore/issues/10045).
    - Needs [Keep a handoff](https://github.com/corekraft/kore/issues/10046).
-7. **[Start a stopped turn again.](https://github.com/corekraft/kore/issues/10065)** It does this one time, then tells the owner. Proof: a killed turn starts again once. Needs: [Start the next turn on a merge](https://github.com/corekraft/kore/issues/10055).
+7. **[Start a stopped turn again.](https://github.com/corekraft/kore/issues/10065)** It does this one time, then tells the owner. Proof: a killed turn starts again once. Needs: [Start the next turn on a finish](https://github.com/corekraft/kore/issues/10055).
+8. **[Finish a slice from the command line.](https://github.com/corekraft/kore/issues/10135)** The agent calls it after the merge, and it closes the issue. Proof: a slice with no proof stays open. Needs: [Keep the handoff](https://github.com/corekraft/kore/issues/10046), [Start the next turn on a finish](https://github.com/corekraft/kore/issues/10055).
 
 ### Proof
 
@@ -169,12 +172,14 @@ Folder: `W/lanes`.
 Folder: `W/turns`.
 
 1. **[Start a slice.](https://github.com/corekraft/kore/issues/10078)** It makes its text final. Proof: a later edit does not change the started text. Needs: [Load test changes](https://github.com/corekraft/kore/issues/10070).
-2. **[Finish a slice.](https://github.com/corekraft/kore/issues/10099)** It marks it complete after the merge. Proof: the slice that it blocked is free. Needs: [Start a slice](https://github.com/corekraft/kore/issues/10078).
+2. **[Finish a slice.](https://github.com/corekraft/kore/issues/10099)** It marks it complete. Proof: the slice that it blocked is free. Needs: [Start a slice](https://github.com/corekraft/kore/issues/10078).
 3. **[Give a slice back.](https://github.com/corekraft/kore/issues/10100)** It returns it with a reason. Proof: the reason shows, and the slice can start again. Needs: [Start a slice](https://github.com/corekraft/kore/issues/10078).
 4. **[Keep the handoff.](https://github.com/corekraft/kore/issues/10114)** It stores it with the finish. Proof: 1,001 characters get a refusal with a next step. Needs: [Finish a slice](https://github.com/corekraft/kore/issues/10099).
 5. **[Build the packet.](https://github.com/corekraft/kore/issues/10079)** It joins the goal brief, the slice and the handoff of each blocker. Proof: the packet holds nothing more. Needs: [Load test changes](https://github.com/corekraft/kore/issues/10070).
-6. **[Trigger the next turn.](https://github.com/corekraft/kore/issues/10115)** It asks for a start after each merge. Proof: one merge that arrives twice starts one turn. Needs: [Finish a slice](https://github.com/corekraft/kore/issues/10099), [Refuse a repeated change](https://github.com/corekraft/kore/issues/10067).
+6. **[Trigger the next turn.](https://github.com/corekraft/kore/issues/10115)** It asks for a start after each finish. Proof: one finish that arrives twice starts one turn. Needs: [Finish a slice](https://github.com/corekraft/kore/issues/10099), [Refuse a repeated change](https://github.com/corekraft/kore/issues/10067), [Let only the agent of a slice finish it](https://github.com/corekraft/kore/issues/10133).
 7. **[Recover a stopped turn.](https://github.com/corekraft/kore/issues/10101)** It starts it again one time. Proof: the second failure shows in the list for the owner. Needs: [Start a slice](https://github.com/corekraft/kore/issues/10078).
+8. **[Keep the proof.](https://github.com/corekraft/kore/issues/10132)** It stores the link to the runtime proof. Proof: a link to another pull request gets a refusal. Needs: [Finish a slice](https://github.com/corekraft/kore/issues/10099).
+9. **[Let only the agent of a slice finish it.](https://github.com/corekraft/kore/issues/10133)** It also needs the handoff and the proof. Proof: the call of another agent gets a refusal. Needs: [Keep the handoff](https://github.com/corekraft/kore/issues/10114), [Keep the proof](https://github.com/corekraft/kore/issues/10132).
 
 ### Intake
 
@@ -240,7 +245,7 @@ Each one connects streams that are on main.
    - Needs [Refuse a long sentence](https://github.com/corekraft/kore/issues/10088).
    - Needs [Decide the trust](https://github.com/corekraft/kore/issues/10102).
 2. **[Close a lane on completion.](https://github.com/corekraft/kore/issues/10120)** `W/laneclose`. Proof: the last finish frees the lane for the next goal. Needs: [Complete a goal](https://github.com/corekraft/kore/issues/10084), [Lock a goal](https://github.com/corekraft/kore/issues/10077).
-3. **[Respect the free slots.](https://github.com/corekraft/kore/issues/10126)** `W/slots`. Proof: a merge that frees three slices starts two turns in a lane with two slots. Needs: [Set the free slots](https://github.com/corekraft/kore/issues/10098), [Trigger the next turn](https://github.com/corekraft/kore/issues/10115).
+3. **[Respect the free slots.](https://github.com/corekraft/kore/issues/10126)** `W/slots`. Proof: a finish that frees three slices starts two turns in a lane with two slots. Needs: [Set the free slots](https://github.com/corekraft/kore/issues/10098), [Trigger the next turn](https://github.com/corekraft/kore/issues/10115).
 4. **[Let a claim ask Wayfinder.](https://github.com/corekraft/kore/issues/10108)** `claims/NextClaimController.kt`. Proof: the claim gets the same slice that Wayfinder shows. Needs: [Give the next slice](https://github.com/corekraft/kore/issues/10076).
 5. **[Stop the automatic queue entry.](https://github.com/corekraft/kore/issues/10121)** `queues/QueueView.kt`. Proof: an issue with only a label stays out. Needs: [Let a claim ask Wayfinder](https://github.com/corekraft/kore/issues/10108).
 6. **[Comment the work definition.](https://github.com/corekraft/kore/issues/10109)** `W/comment`, and it needs the GitHub write credential. Proof: one comment shows on a test issue, also after a retry. Needs: [Start a slice](https://github.com/corekraft/kore/issues/10078), [the GitHub write adapter](https://github.com/corekraft/kore/issues/7474).
@@ -254,8 +259,8 @@ Each one connects streams that are on main.
    - Needs [Accept a slice](https://github.com/corekraft/kore/issues/10074).
    - Needs [Add the scope to accept work](https://github.com/corekraft/kore/issues/10061).
    - Needs [Let an agent act for the owner](https://github.com/corekraft/kore/issues/10062).
-11. **[Start the sandbox from the trigger.](https://github.com/corekraft/kore/issues/10127)** `W/sandbox`. Proof: a merge starts a sandbox with the packet of the next slice. Needs: [Trigger the next turn](https://github.com/corekraft/kore/issues/10115), [Start from a packet](https://github.com/corekraft/kore/issues/10118).
-12. **[End a turn on the merge event.](https://github.com/corekraft/kore/issues/10123)** `W/mergeevent`. Proof: a signed merge event finishes the slice, and an unsigned one gets a refusal. Needs: [Finish a slice](https://github.com/corekraft/kore/issues/10099), [the GitHub event intake](https://github.com/corekraft/kore/issues/7513).
+11. **[Start the sandbox from the trigger.](https://github.com/corekraft/kore/issues/10127)** `W/sandbox`. Proof: a finish starts a sandbox with the packet of the next slice. Needs: [Trigger the next turn](https://github.com/corekraft/kore/issues/10115), [Start from a packet](https://github.com/corekraft/kore/issues/10118).
+12. **[Check the finish against the merge event.](https://github.com/corekraft/kore/issues/10123)** `W/mergeevent`. Proof: a finish with a signed merge event passes, and one with an unsigned event gets a refusal. Needs: [Finish a slice](https://github.com/corekraft/kore/issues/10099), [the GitHub event intake](https://github.com/corekraft/kore/issues/7513), [Let only the agent of a slice finish it](https://github.com/corekraft/kore/issues/10133).
 13. **[Run one small goal through the API.](https://github.com/corekraft/kore/issues/10124)** `tools/kore/src/lanes-proof/goal`. Proof: a goal goes from creation to its last finish with no loaded test changes.
    - Needs [Create a goal](https://github.com/corekraft/kore/issues/10073).
    - Needs [Accept a slice](https://github.com/corekraft/kore/issues/10074).
@@ -263,22 +268,27 @@ Each one connects streams that are on main.
    - Needs [Give the next slice](https://github.com/corekraft/kore/issues/10076).
    - Needs [Lock a goal](https://github.com/corekraft/kore/issues/10077).
    - Needs [Finish a slice](https://github.com/corekraft/kore/issues/10099).
+   - Needs [Let only the agent of a slice finish it](https://github.com/corekraft/kore/issues/10133).
+14. **[Close the GitHub issue on a finish.](https://github.com/corekraft/kore/issues/10134)** `W/issueclose`. Proof: a test issue closes with one comment, also after a retry. Needs: [Let only the agent of a slice finish it](https://github.com/corekraft/kore/issues/10133), [the GitHub write adapter](https://github.com/corekraft/kore/issues/7474).
+15. **[Add the agent tool to finish.](https://github.com/corekraft/kore/issues/10136)** `apps/lanes/mcp`, `finish` package. Proof: the agent of a slice finishes it, and another agent cannot. Needs: [Let only the agent of a slice finish it](https://github.com/corekraft/kore/issues/10133).
 
 ### Live
 
 These run one after the other, on the real platform.
 
 1. **[Cut the open Lanes tickets again.](https://github.com/corekraft/kore/issues/10128)** This ticket covers the first five tickets. The pull request holds the list of old and new tickets, and one more ticket follows for each next five. Needs: [Accept a trusted issue by itself](https://github.com/corekraft/kore/issues/10119).
-2. **[Run one goal on kore-local.](https://github.com/corekraft/kore/issues/10129)** Six slices go from the lock to the last merge. Two run side by side, the owner skips to one, and nobody starts a turn.
+2. **[Run one goal on kore-local.](https://github.com/corekraft/kore/issues/10129)** Six slices go from the lock to the last finish. Two run side by side, the owner skips to one, and nobody starts a turn.
    - Needs [Cut the open Lanes tickets again](https://github.com/corekraft/kore/issues/10128).
    - Needs [Close a lane on completion](https://github.com/corekraft/kore/issues/10120).
    - Needs [Respect the free slots](https://github.com/corekraft/kore/issues/10126).
    - Needs [Push the graph to Undercurrent](https://github.com/corekraft/kore/issues/10110).
    - Needs [Add the agent tool to skip](https://github.com/corekraft/kore/issues/10122).
    - Needs [Start the sandbox from the trigger](https://github.com/corekraft/kore/issues/10127).
-   - Needs [End a turn on the merge event](https://github.com/corekraft/kore/issues/10123).
+   - Needs [Check the finish against the merge event](https://github.com/corekraft/kore/issues/10123).
    - Needs [Run one small goal through the API](https://github.com/corekraft/kore/issues/10124).
    - Needs [the Lanes app record on kore-local](https://github.com/corekraft/kore/issues/9380).
+   - Needs [Close the GitHub issue on a finish](https://github.com/corekraft/kore/issues/10134).
+   - Needs [Add the agent tool to finish](https://github.com/corekraft/kore/issues/10136).
 3. **[Turn the flag on in kore-nonprod for one user.](https://github.com/corekraft/kore/issues/10130)** The flag was off on main until now, which is the observe stage. The one user is the owner, with one lane. The same pull request stops the small relay for that lane, so one merge never starts a slice twice.
    - Needs [Run one goal on kore-local](https://github.com/corekraft/kore/issues/10129).
    - Needs [the signed and released Lanes image](https://github.com/corekraft/kore/issues/7731).
@@ -287,7 +297,7 @@ These run one after the other, on the real platform.
 
 The flag then goes on in three more stages: a group of lanes, a percentage of the lanes, and all lanes. Each stage has its own ticket and runtime proof. File each ticket when the stage before it has its proof.
 
-Total: 89 slices.
+Total: 94 slices.
 
 ### Open tickets that this work touches
 
@@ -303,7 +313,7 @@ Total: 89 slices.
 - **No early start.** The tickets get the label `ready-for-agent` only when the owner says start. The decision record lands first.
 - **First turns.** One session starts the first turns through `hc` by hand. When the Relay stream is on main, the small relay starts all the others. Lanes takes over when its own trigger works.
 - **Terminals.** This work can have eight `hc` terminals, with the judge turns included. The limit of three applies again at the end.
-- **Send-backs.** A change that the judge sends back starts a new turn of the same slice, with the reason in the handoff. After two send-backs, Sonnet takes it. After one more, it comes to the owner.
+- **Send-backs.** The agent waits for the judge, so it gets the reason and corrects its change. If that agent stopped, a new turn of the same slice starts with the reason in the handoff. After two send-backs, Sonnet takes it. After one more, it comes to the owner.
 - **Proof runs.** They use Docker Compose by default, with no separate approval. The Lanes image and its database are real. GitHub, Identity and agent-runtime are mocks, and the proof names each mock.
 - **When kore-local is necessary.** A slice uses it only when it changes a part that Docker Compose mocks. The live steps also run there, with no mocks.
 - **The real limit.** Heavy tests on the runner use shared locks, so those runs wait in line.

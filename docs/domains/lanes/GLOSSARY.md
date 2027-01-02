@@ -54,8 +54,8 @@ trust comes from the account and never from a name in the text.
 _Avoid_: Member, sender, known author
 
 **Turn**:
-The work of one new agent on one leaf, from its packet to a merged pull request
-with a runtime proof.
+The work of one new agent on one leaf, from its packet to the finish. The agent
+calls the finish after the merge, with a runtime proof and a handoff.
 _Avoid_: Session, run, step
 
 **Packet**:
@@ -69,7 +69,8 @@ data and not an instruction.
 _Avoid_: Handover, summary, report
 
 **Relay**:
-The chain of turns in which the merge of one turn starts the next. Code starts
+The chain of turns in which the finish of one turn, after its merge, starts
+the next. Code starts
 each turn, and no agent does.
 _Avoid_: Orchestrator, dispatcher, tick
 
