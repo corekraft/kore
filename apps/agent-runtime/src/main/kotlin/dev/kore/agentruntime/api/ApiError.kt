@@ -10,6 +10,7 @@ import dev.kore.agentruntime.work.SandboxRefusesWork
 import dev.kore.agentruntime.work.SecretInResult
 import dev.kore.agentruntime.work.SourceTooLarge
 import dev.kore.agentruntime.work.SourceUnreadable
+import dev.kore.agentruntime.work.TicketCause
 import dev.kore.agentruntime.work.TicketNotUsable
 import dev.kore.agentruntime.work.WorkBusy
 import dev.kore.agentruntime.work.WorkFilesRefused
@@ -131,6 +132,12 @@ private const val WORK_REFUSED_RELAY_NEXT = "Nothing runs. The relay could not s
     "Read terminal main, correct the cause, then send the call again."
 private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send the number of another open ticket " +
     "of corekraft/kore, then send the call again."
+private const val WORK_TICKET_NOT_OPEN_NEXT = "The ticket is not open, so the service starts no work. " +
+    "Send the number of an open ticket of corekraft/kore, then send the call again."
+private const val WORK_TICKET_PULL_REQUEST_NEXT = "The number is a pull request, so the service starts no work. " +
+    "Send the number of an open ticket of corekraft/kore, then send the call again."
+private const val WORK_TICKET_AUTHOR_NOT_TRUSTED_NEXT = "The author of the ticket is not trusted, so the service starts no work. " +
+    "Send the number of a ticket of the owner of corekraft/kore or a kore app bot, then send the call again."
 private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
     "If it fails again, ask the owner of agent-runtime; the service log names the cause."
 private const val WORK_SOURCE_SIZE_NEXT = "The source of the ticket is too large for the agent sandbox: " +
@@ -420,7 +427,15 @@ class ApiErrors {
 
     @ExceptionHandler
     fun ticketNotUsable(error: TicketNotUsable): ResponseEntity<ApiError> =
-        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_TICKET", error, emptyMap(), message = WORK_TICKET_NEXT)
+        refuse(HttpStatus.UNPROCESSABLE_CONTENT, "WORK_TICKET", error, emptyMap(), message = workTicketNext(error.reason))
+
+    private fun workTicketNext(cause: TicketCause): String =
+        when (cause) {
+            TicketCause.NOT_OPEN -> WORK_TICKET_NOT_OPEN_NEXT
+            TicketCause.PULL_REQUEST -> WORK_TICKET_PULL_REQUEST_NEXT
+            TicketCause.AUTHOR_NOT_TRUSTED -> WORK_TICKET_AUTHOR_NOT_TRUSTED_NEXT
+            TicketCause.NOT_USABLE -> WORK_TICKET_NEXT
+        }
 
     @ExceptionHandler
     fun sourceUnreadable(error: SourceUnreadable): ResponseEntity<ApiError> =

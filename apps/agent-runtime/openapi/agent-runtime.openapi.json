@@ -427,7 +427,7 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "422": {
-            "description": "WORK_TICKET: the ticket is not usable. WORK_SOURCE_SIZE: the source of the ticket is too large; with the flag agent-runtime.ticket-work-paths on, the docs of main and the files of the section Files count together. WORK_FILES: the section Files of the ticket names a path that a fixed rule refuses, so no work started; the message names it.",
+            "description": "WORK_TICKET: the ticket is not open, the number is a pull request, or the author is not trusted; the message gives the fixed sentence for the cause. WORK_SOURCE_SIZE: the source of the ticket is too large; with the flag agent-runtime.ticket-work-paths on, the docs of main and the files of the section Files count together. WORK_FILES: the section Files of the ticket names a path that a fixed rule refuses, so no work started; the message names it.",
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Refusal" } } }
           },
           "500": {

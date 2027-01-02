@@ -49,15 +49,15 @@ class GitHubTicketSources(
         when {
             issue.path("state").asText() != "open" -> {
                 log.warn("The issue is not open, so the ticket is not usable")
-                throw TicketNotUsable()
+                throw TicketNotUsable(TicketCause.NOT_OPEN)
             }
             issue.hasNonNull("pull_request") -> {
                 log.warn("The issue is a pull request, so the ticket is not usable")
-                throw TicketNotUsable()
+                throw TicketNotUsable(TicketCause.PULL_REQUEST)
             }
             !trusted(issue.get("user")) -> {
                 log.warn("The issue author is not trusted, so the ticket is not usable")
-                throw TicketNotUsable()
+                throw TicketNotUsable(TicketCause.AUTHOR_NOT_TRUSTED)
             }
         }
         val base = json("/repos/$REPO/commits/main").path("sha").asText()

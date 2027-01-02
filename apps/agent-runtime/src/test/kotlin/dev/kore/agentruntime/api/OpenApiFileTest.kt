@@ -132,6 +132,18 @@ class OpenApiFileTest {
     }
 
     @Test
+    fun `the answer 422 of the work route names each cause of WORK_TICKET`() {
+        val description =
+            file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")
+                .path("responses").path("422").path("description").asString()
+
+        assertEquals(
+            emptyList<String>(),
+            listOf("the ticket is not open", "the number is a pull request", "the author is not trusted").filterNot { it in description },
+        )
+    }
+
+    @Test
     fun `the answer 409 of the work route names the code WORK_REFUSED`() {
         val description =
             file.path("paths").path("/api/v1/agent-sandboxes/{id}/work").path("post")

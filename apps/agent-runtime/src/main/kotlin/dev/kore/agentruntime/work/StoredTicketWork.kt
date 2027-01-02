@@ -163,10 +163,10 @@ class StoredTicketWork(
                 relay.start(sandbox, "${source.title}\n\n${source.body}", source.archive, run)
             } catch (refused: RelayRefused) {
                 val reason =
-                    when (refused.status) {
-                        BUSY -> WorkRefusal.CLAUDE_NOT_WAITING
-                        BAD_SOURCE, TOO_LARGE_SOURCE -> WorkRefusal.SOURCE_REFUSED
-                        else -> WorkRefusal.RELAY_NOT_STARTED
+                    when (relayCause(refused.status)) {
+                        RelayCause.BUSY -> WorkRefusal.CLAUDE_NOT_WAITING
+                        RelayCause.BAD_SOURCE, RelayCause.TOO_LARGE_SOURCE -> WorkRefusal.SOURCE_REFUSED
+                        RelayCause.CLIENT_ERROR, RelayCause.SERVER_ERROR -> WorkRefusal.RELAY_NOT_STARTED
                     }
                 refuse(dir, previous, pathsBefore, resultBefore, reason)
             } catch (errored: RelayErrored) {
@@ -525,9 +525,6 @@ class StoredTicketWork(
         const val SECRET = "RESULT_SECRET"
         const val NOT_STARTED = "WORK_NOT_STARTED"
         const val FIRST_RUN = 1
-        const val BUSY = 409
-        const val BAD_SOURCE = 400
-        const val TOO_LARGE_SOURCE = 413
         val UNPLAIN_TYPES =
             setOf(
                 Character.FORMAT,

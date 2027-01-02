@@ -193,6 +193,29 @@ class RouterWorkRelayTest {
 
     @Test
     @ExtendWith(OutputCaptureExtension::class)
+    fun `a start answered with 4xx or 500 logs a cause from the fixed list and never free text of the relay`(output: CapturedOutput) {
+        val cases = listOf(
+            Triple("409 Conflict", "BUSY", RelayRefused::class.java),
+            Triple("400 Bad Request", "BAD_SOURCE", RelayRefused::class.java),
+            Triple("413 Content Too Large", "TOO_LARGE_SOURCE", RelayRefused::class.java),
+            Triple("403 Forbidden", "CLIENT_ERROR", RelayRefused::class.java),
+            Triple("500 Internal Server Error", "SERVER_ERROR", RelayErrored::class.java),
+        )
+
+        cases.forEach { (status, cause, type) ->
+            val marker = "$MARKER-$cause"
+            val failed = assertThrows(type) {
+                relayAnswering(answer(status, """{"error": "$marker"}""")).start("7", "fix", ByteArray(0))
+            }
+
+            assertTrue("cause $cause" in output.toString(), output.toString())
+            assertFalse(marker in output.toString(), output.toString())
+            assertFalse(marker in failed.stackTraceToString(), failed.stackTraceToString())
+        }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension::class)
     fun `an answer whose body is not JSON logs the reason and never the body`(output: CapturedOutput) {
         assertThrows(RelayFailed::class.java) {
             relayAnswering(answer("200 OK", MARKER)).read("7")
