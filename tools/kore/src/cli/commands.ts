@@ -102,7 +102,13 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
     {
       mutations: [],
       run: async (context) =>
-        (await import("../lanes-proof/index.js")).lanesProofCommand(context),
+        context.action === "record"
+          ? (await import("../lanes-proof/index.js")).lanesProofRecordCommand(
+              context,
+            )
+          : (await import("../lanes-proof/index.js")).lanesProofCommand(
+              context,
+            ),
     },
   ],
   [
