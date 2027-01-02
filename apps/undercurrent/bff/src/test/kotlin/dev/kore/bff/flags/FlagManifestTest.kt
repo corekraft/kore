@@ -61,6 +61,7 @@ class FlagManifestTest :
                         "undercurrent.cockpit-sandboxes",
                         "undercurrent.flags-retry",
                         "undercurrent.cockpit-lane-rules",
+                        "undercurrent.wayfinder-graph",
                     )
             }
 
