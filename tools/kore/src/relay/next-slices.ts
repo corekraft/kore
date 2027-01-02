@@ -83,9 +83,11 @@ async function readList<T>(
   try {
     answer = await gh(["api", `${read.endpoint}?per_page=100`]);
   } catch (error) {
-    throw new Error(`${read.failure} Run \`${command}\` to see the error.`, {
-      cause: error,
-    });
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `${read.failure} ${reason}. Run \`${command}\` to see the error, fix that cause, then run again.`,
+      { cause: error },
+    );
   }
   const parsed = parseJson(answer);
   if (!Array.isArray(parsed)) {

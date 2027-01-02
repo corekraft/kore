@@ -94,7 +94,7 @@ test("a failed read of the sub-issues names the parent and the command to run", 
     throw new Error("HTTP 404");
   });
   await expect(nextSlices(PARENT, { owner: OWNER, gh })).rejects.toThrow(
-    `Could not read the sub-issues of issue ${PARENT}. Run \`gh api repos/corekraft/kore/issues/${PARENT}/sub_issues\` to see the error.`,
+    `Could not read the sub-issues of issue ${PARENT}. HTTP 404. Run \`gh api repos/corekraft/kore/issues/${PARENT}/sub_issues\` to see the error, fix that cause, then run again.`,
   );
 });
 
@@ -110,7 +110,7 @@ test("a failed read of a slice's blockers refuses the whole list, naming that sl
     return JSON.stringify([]);
   });
   await expect(nextSlices(PARENT, { owner: OWNER, gh })).rejects.toThrow(
-    "Could not read the blockers of issue 101. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the error.",
+    "Could not read the blockers of issue 101. HTTP 502. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the error, fix that cause, then run again.",
   );
 });
 
