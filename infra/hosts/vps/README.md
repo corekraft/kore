@@ -48,20 +48,23 @@ Tailscale SSH is off on the VM (`tailscale_ssh: false`): its own sshd checks
 
 ## The judge host
 
-The role `judge` makes the virtual machine `kore-judge` only while the flag
-`judge-host` is on in the vps overlay. With the flag off, the removed playbook made no
-machine. It never deleted the machine.
+The role `judge` makes the virtual machine `kore-judge` on kore-epyc at each converge
+of `epyc.yaml`. It never deletes the machine. The decision
+[The judge machine moves from kore-vps to kore-epyc](../../../docs/domains/factory/decisions/0531-the-judge-machine-moves-from-kore-vps-to-kore-epyc-because-the-old-server-expired.md)
+records the move.
 
 The machine runs no SSH server and is not on the tailnet. The host firewall
 drops each new connection that it forwards to the machine. A person reaches it
-only through kore-vps:
+only through kore-epyc:
 
-1. `ssh debian@kore-vps`
+1. `ssh debian@kore-epyc`
 2. `sudo incus exec kore-judge -- su - judge`
 
 The harness is in `/opt/kore-harness`. It is a copy of the commit of the last
 hand apply, and that commit must be on `main`. The user `judge` cannot change
 it.
+
+The table describes the expired kore-vps node.
 
 | Part of the node (64 GiB) | Memory | Disk in the thin pool (1000 GiB) |
 | ------------------------- | ------ | -------------------------------- |

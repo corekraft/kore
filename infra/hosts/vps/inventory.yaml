@@ -26,3 +26,7 @@ all:
       sshd_allow_users: debian agent
       agents_loop_host: false
       agents_skills_enabled: true
+    kore-judge:
+      ansible_host: 10.78.0.10
+      ansible_user: judge
+      ansible_ssh_common_args: -o ProxyJump=debian@kore-epyc -o StrictHostKeyChecking=accept-new

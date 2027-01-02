@@ -3,7 +3,7 @@ main() {
   cloud_init=0
   timeout 3600 cloud-init status --wait >/dev/null || cloud_init=$?
   if [ "$cloud_init" -ne 0 ] && [ "$cloud_init" -ne 2 ]; then
-    echo "cloud-init did not finish (exit $cloud_init). Run \`incus exec {{ judge_name }} -- cloud-init status --long\` on kore-vps to read the status." >&2
+    echo "cloud-init did not finish (exit $cloud_init). Run \`incus exec {{ judge_name }} -- cloud-init status --long\` on kore-epyc to read the status." >&2
     exit 1
   fi
   export DEBIAN_FRONTEND=noninteractive
@@ -24,7 +24,7 @@ main() {
     echo judge-changed
   fi
   if id -nG "$user" | tr ' ' '\n' | grep -qx -e sudo -e docker; then
-    echo "$user must not be in the group sudo or docker. Run \`incus exec {{ judge_name }} -- gpasswd -d $user <sudo|docker>\` on kore-vps, then run the playbook again." >&2
+    echo "$user must not be in the group sudo or docker. Run \`incus exec {{ judge_name }} -- gpasswd -d $user <sudo|docker>\` on kore-epyc, then run the playbook again." >&2
     exit 1
   fi
 

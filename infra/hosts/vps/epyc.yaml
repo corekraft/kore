@@ -38,6 +38,7 @@
       vars:
         agent_panes_host: kore-agent-runner
     - epyc-network
+    - judge
     - epyc-ingress
 
 - name: Converge the k3s VMs of kore-epyc
