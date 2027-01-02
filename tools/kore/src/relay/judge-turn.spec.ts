@@ -15,8 +15,7 @@ interface Call {
 const HEAD = "2ab5e7df1a1b37073e5dd4e3a34f0ac815acfb9c";
 const OLDER = "0123456789abcdef0123456789abcdef01234567";
 const OWNER = { author: { login: "junners" }, authorAssociation: "OWNER" };
-const BRIEF = `Judge https://github.com/corekraft/kore/pull/42 at head ${HEAD}. Read its runtime proof, then merge it or send it back. Do not merge a draft pull request.`;
-const SPAWN = `skills/bin/harness.mjs session spawn --role judge --model claude-haiku-5-5 --pr 42 --name judge-42 --no-idea Wayfinder judge turn: the pull request names its own slice --brief ${BRIEF}`;
+const SPAWN = "skills/bin/harness.mjs session spawn --role judge --model claude-haiku-5-5 --pr 42 --name judge-42 --no-idea Wayfinder judge turn: the pull request names its own slice --brief 42";
 
 const proof = (commit: string) => `Runtime proof of head ${commit}\n\nThe slice works.`;
 const pullRequest = (comment: object, state = "OPEN") => ({

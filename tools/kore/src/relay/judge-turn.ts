@@ -88,10 +88,6 @@ async function readView(
   );
 }
 
-function judgeBrief(pr: string, head: string): string {
-  return `Judge https://github.com/corekraft/kore/pull/${pr} at head ${head}. Read its runtime proof, then merge it or send it back. Do not merge a draft pull request.`;
-}
-
 export async function startJudge(
   input: StartJudgeInput,
   runner: Runner,
@@ -137,7 +133,7 @@ export async function startJudge(
         "--no-idea",
         NO_IDEA,
         "--brief",
-        judgeBrief(pr, view.head),
+        pr,
       ],
       { cwd: repoRoot },
     );
@@ -146,7 +142,7 @@ export async function startJudge(
       throw error;
     }
     return {
-      error: `harness session spawn did not start ${name}: ${error.message}. No judge started. If a judge of this pull request is live, stop it or wait for it to finish, then run kore relay judge --pr ${pr} again.`,
+      error: `harness session spawn did not start ${name}: ${error.message}. No judge started. Correct the cause named above, then run kore relay judge --pr ${pr} again. A name already in use means a live judge: stop it or wait for it to finish first.`,
     };
   }
   return { started: true, name };
