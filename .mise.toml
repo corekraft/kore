@@ -796,6 +796,10 @@ run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts int
 description = "Render the golden-path delivery chart with real helm and check that revision accepts a full commit sha or the exact word main, and refuses any other branch or tag. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-follow-main-chart.spec.ts"
 
+[tasks.test-golden-path-shared-version-chart]
+description = "Render the golden-path delivery chart with real helm and check that a named sharedVersion renders the registrations, the workload chart and the service records at that commit, that an absent one keeps the checked-out revision, and that a short commit is refused. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
+run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/golden-path-shared-version-chart.spec.ts"
+
 [tasks.test-applied-revision-route]
 description = "Render the kore-platform-config chart for nonprod with real helm and check that the external gateway answers a GET on /kore-applied-revision with one x-kore-applied-revision header only while appliedRevision is set, and that no header renders with applied-revision-header off. An integration spec that needs helm, so it is given to pr evidence as a --test rather than run on a laptop"
 run = "cd tools/kore && npx vitest run --config vitest.integration.config.ts integration/config/applied-revision-route.spec.ts"

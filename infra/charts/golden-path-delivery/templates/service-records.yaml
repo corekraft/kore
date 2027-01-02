@@ -8,13 +8,14 @@ spec:
   project: {{ .Values.project | quote }}
   source:
     repoURL: {{ .Values.repoURL | quote }}
-    targetRevision: {{ .Values.revision | quote }}
 {{- if .Values.suborgTenancy }}
+    targetRevision: {{ .Values.revision | quote }}
     path: {{ printf "infra/environments/%s/services" .Values.environment | quote }}
     directory:
       recurse: false
       include: "*.json"
 {{- else }}
+    targetRevision: {{ .Values.sharedVersion | default .Values.revision | quote }}
     path: {{ .Values.recordsPath | quote }}
     directory:
       recurse: false

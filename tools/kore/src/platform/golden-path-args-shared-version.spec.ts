@@ -15,7 +15,7 @@ const golden = {
 
 const goldenComponent = fakeComponent({ name: "kore-golden-path-delivery" });
 
-test("with a sharedVersion named in the environment, the golden-path arguments give the chart that version, so both shared folders render at it", () => {
+test("with a sharedVersion named in the environment, the golden-path arguments pass that version to the chart", () => {
   const args = goldenPathArgs(
     {
       ...fakeRepository({ name: "nonprod", sharedVersion: named }),
