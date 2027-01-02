@@ -7,6 +7,8 @@ import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
 import dev.kore.lanes.wayfinder.WayfinderController
+import dev.kore.lanes.wayfinder.goals.GoalsController
+import dev.kore.lanes.wayfinder.lanes.OpenLaneController
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -40,6 +42,7 @@ class SecurityConfiguration {
         return http
             .csrf {
                 it.ignoringRequestMatchers(
+                    GoalsController.PATH,
                     "/weights",
                     "/weights/*",
                     "/slots",
@@ -58,7 +61,9 @@ class SecurityConfiguration {
                     "/claims",
                     "/claims/*/give-back",
                     "/claims/*/end",
+                    "/wayfinder/slices/*/start",
                     NextClaimController.PATH,
+                    OpenLaneController.PATH,
                     "/lanes/*/record",
                     "/wayfinder/slices/*/blockers",
                     "/wayfinder/slices",
@@ -78,8 +83,12 @@ class SecurityConfiguration {
                     "/health",
                     ProbeController.PATH,
                     WayfinderController.PATH,
+                    GoalsController.PATH,
+                    OpenLaneController.PATH,
+                    "/wayfinder/goals/*/next",
                     "/wayfinder/slices",
                     "/wayfinder/slices/*",
+                    "/wayfinder/reviews",
                     "/weights",
                     "/weights/*",
                     "/slots",
@@ -100,6 +109,7 @@ class SecurityConfiguration {
                     "/claims/*/end",
                     "/lanes/*/record",
                     "/wayfinder/slices/*/blockers",
+                    "/wayfinder/slices/*/start",
                     LinkedIssuesController.PATH,
                     NextClaimController.PATH,
                     "/actuator/health",

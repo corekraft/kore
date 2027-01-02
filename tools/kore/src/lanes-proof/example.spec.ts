@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { exampleSql, loadExample, writeExample } from "./example.js";
-import { lanesProofCommand } from "./up.js";
+import { lanesProofCommand } from "./command.js";
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),
@@ -76,7 +76,7 @@ test("each example change is a kind that the code knows, and carries each field 
   expect(problems).toEqual([]);
 });
 
-test("the example is one goal, one lane, five slices with files and two blockers", () => {
+test("the example is one goal, one lane, five slices with files, two blockers and one outside issue that waits", () => {
   const counts = new Map<string, number>();
   for (const { kind } of exampleChanges()) {
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
@@ -86,10 +86,11 @@ test("the example is one goal, one lane, five slices with files and two blockers
     "lane-opened": 1,
     "slice-accepted": 5,
     "blocker-added": 2,
+    "review-needed": 1,
   });
 });
 
-test("the example writes its changes as versions 1 to 9, in the order of the file, in one transaction", async () => {
+test("the example writes its changes as versions 1 to 10, in the order of the file, in one transaction", async () => {
   const sql = exampleSql(await loadExample(repositoryRoot), "2027-01-02T10:00:00Z");
   expect(sql.startsWith("BEGIN;\n")).toBe(true);
   expect(sql.trimEnd().endsWith("COMMIT;")).toBe(true);
