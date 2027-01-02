@@ -48,7 +48,7 @@ test("a cloud-init failure names the command that reads its status", async () =>
   const script = await readScript();
   assert.match(
     script,
-    /cloud-init did not finish \(exit \$cloud_init\)\. Run \\`incus exec \{\{ judge_name \}\} -- cloud-init status --long\\` on kore-vps to read the status\./,
+    /cloud-init did not finish \(exit \$cloud_init\)\. Run \\`incus exec \{\{ judge_name \}\} -- cloud-init status --long\\` on kore-epyc to read the status\./,
   );
 });
 
