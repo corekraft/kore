@@ -144,6 +144,16 @@ class WayfinderGraphRouteTest :
                 answer.json shouldContain "Down."
                 answer.json shouldContain "\"fix\""
             }
+
+            it("answers 202 with stored false and the kept version when the store keeps the newer version") {
+                val route = WayfinderGraphRoute(CREDENTIAL) { _, _ -> PutResult.Kept(5) }
+
+                val answer = route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }
+
+                answer.status shouldBe 202
+                answer.json shouldContain "\"stored\":false"
+                answer.json shouldContain "\"version\":5"
+            }
         }
 
         describe("the HTTP mapping of the lane graph") {
