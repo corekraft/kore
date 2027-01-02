@@ -11,8 +11,8 @@ function orderedShas(group: GroupChange[]): string[] {
 describe("the suspect order", () => {
   it("puts the change of the failed file first", () => {
     const group: GroupChange[] = [
-      { sha: "commit-1", files: ["tools/harness/src/flow/index.ts"] },
       { sha: "commit-2", files: [FAILED_FILE] },
+      { sha: "commit-1", files: ["tools/harness/src/flow/index.ts"] },
       { sha: "commit-3", files: ["docs/index.md"] },
     ];
 
@@ -21,8 +21,8 @@ describe("the suspect order", () => {
 
   it("puts a change in the failed file's folder before other code", () => {
     const group: GroupChange[] = [
-      { sha: "other-code", files: ["tools/harness/src/ledger/index.ts"] },
       { sha: "same-folder", files: ["tools/harness/src/flow/index.ts"] },
+      { sha: "other-code", files: ["tools/harness/src/ledger/index.ts"] },
     ];
 
     expect(orderedShas(group)).toEqual(["same-folder", "other-code"]);
@@ -30,8 +30,8 @@ describe("the suspect order", () => {
 
   it("puts a change of documents only last, after other code", () => {
     const group: GroupChange[] = [
-      { sha: "documents", files: ["docs/index.md", "docs/flow.md"] },
       { sha: "other-code", files: ["tools/harness/src/ledger/index.ts"] },
+      { sha: "documents", files: ["docs/index.md", "docs/flow.md"] },
     ];
 
     expect(orderedShas(group)).toEqual(["other-code", "documents"]);
@@ -39,8 +39,8 @@ describe("the suspect order", () => {
 
   it("puts a change with no files last, as a change of documents only", () => {
     const group: GroupChange[] = [
-      { sha: "no-files", files: [] },
       { sha: "other-code", files: ["tools/harness/src/ledger/index.ts"] },
+      { sha: "no-files", files: [] },
     ];
 
     expect(orderedShas(group)).toEqual(["other-code", "no-files"]);
