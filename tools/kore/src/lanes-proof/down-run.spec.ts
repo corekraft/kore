@@ -40,7 +40,7 @@ test("the down command with a run name stops that run, and removes no image", as
 test("down refuses a name that is not a run name, and stops nothing", async () => {
   const { runner, calls } = fakeRunner();
   await expect(lanesProofDownRun({ root, runner }, "lanes-proof")).rejects.toThrow(
-    'No run named "lanes-proof". A run name starts with lanes-proof-, then the first twelve characters of the commit, a hyphen and six hex digits, like lanes-proof-3f9a1c2d4e5f-a1b2c3. Run `kore lanes-proof down <run name>` with that name.',
+    'No run named "lanes-proof". A run name starts with lanes-proof-, then the first twelve characters of the commit, a hyphen and six hex digits, like lanes-proof-3f9a1c2d4e5f-a1b2c3. lanes-proof alone is the project of the plain run that `kore lanes-proof up` starts: to stop that run, run `kore lanes-proof down` with no name. Otherwise run `kore lanes-proof down <run name>` with a run name.',
   );
   expect(calls).toEqual([]);
 });
