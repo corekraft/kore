@@ -76,7 +76,7 @@ object WayfinderGraphCheck {
     ) {
         if (!shape(node, names, pointer, found)) return
         text(node.get("title"), "$pointer.title", TITLE_MAX, found)
-        pattern(node.get("link"), "$pointer.link", LINK, "not-link", LINK_FIX, found)
+        link(node.get("link"), "$pointer.link", found)
         if ("reason" in names) text(node.get("reason"), "$pointer.reason", REASON_MAX, found)
     }
 
@@ -166,7 +166,7 @@ object WayfinderGraphCheck {
     ) {
         val value = node?.takeIf { it.isString }?.asString()
         when {
-            value == null || value.isEmpty() || value.length > max -> {
+            value.isNullOrEmpty() || value.length > max -> {
                 found += GraphRefusal(pointer, "not-text", "Send text of 1 to $max characters.")
             }
 
@@ -179,16 +179,15 @@ object WayfinderGraphCheck {
         }
     }
 
-    private fun pattern(
+    private fun link(
         node: JsonNode?,
         pointer: String,
-        regex: Regex,
-        rule: String,
-        fix: String,
         found: MutableList<GraphRefusal>,
     ) {
         val value = node?.takeIf { it.isString }?.asString()
-        if (value == null || !regex.matches(value)) found += GraphRefusal(pointer, rule, fix)
+        if (value == null || !LINK.matches(value)) {
+            found += GraphRefusal(pointer, "not-link", LINK_FIX)
+        }
     }
 }
 
@@ -201,8 +200,10 @@ private const val WHOLE_FIX = "Send a whole number from 0 to 9223372036854775807
 private const val DONE_FIX = "Send done at most total: lower done, or raise total."
 private const val RECORD = "wayfinder-graph"
 
-private fun JsonNode?.wholeOrNull(): Long? =
-    if (this != null && isIntegralNumber && canConvertToLong() && asLong() >= 0) asLong() else null
+private fun JsonNode?.wholeOrNull(): Long? {
+    val number = this?.takeIf { it.isIntegralNumber && it.canConvertToLong() } ?: return null
+    return number.asLong().takeIf { it >= 0 }
+}
 
 private fun textFix(rules: List<String>): String =
     "Remove what these text rules refuse: ${rules.joinToString(", ")}. Send the text again."

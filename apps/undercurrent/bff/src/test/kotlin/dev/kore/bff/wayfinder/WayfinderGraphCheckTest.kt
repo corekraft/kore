@@ -30,19 +30,19 @@ class WayfinderGraphCheckTest :
             }
 
             it("names the pointer of a field that the layout does not list") {
-                changed("\"version\": 2,", "\"version\": 2, \"colour\": 1,").map {
+                changed(""""version": 2,""", """"version": 2, "colour": 1,""").map {
                     it.pointer to it.rule
                 } shouldContain ("\$.colour" to "unknown-field")
             }
 
             it("refuses a schema version other than 1 and names the field") {
-                changed("\"schemaVersion\": 1,", "\"schemaVersion\": 2,").map {
+                changed(""""schemaVersion": 1,""", """"schemaVersion": 2,""").map {
                     it.pointer
                 } shouldBe listOf("\$.schemaVersion")
             }
 
             it("refuses a lane name that is not a slug and names its pointer") {
-                changed("\"name\": \"wayfinder\"", "\"name\": \"Lanes Wayfinder\"").map {
+                changed(""""name": "wayfinder"""", """"name": "Lanes Wayfinder"""").map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.lanes[0].name" to "not-slug")
             }
@@ -56,8 +56,8 @@ class WayfinderGraphCheckTest :
             it("refuses a title that holds a token and names its pointer without the token") {
                 val refusals =
                     changed(
-                        "\"title\": \"Define the message of the lane graph\"",
-                        "\"title\": \"sk-abcdefgh1234\"",
+                        """"title": "Define the message of the lane graph"""",
+                        """"title": "sk-abcdefgh1234"""",
                     )
 
                 refusals.map { it.pointer to it.rule } shouldBe
@@ -67,21 +67,22 @@ class WayfinderGraphCheckTest :
 
             it("refuses a reason that holds a home path and names its pointer") {
                 changed(
-                        "\"reason\": \"It has no open blocker, and the packet and the turn need it.\"",
-                        "\"reason\": \"/home/agent/notes\"",
+                        """"reason": "It has no open blocker, and the packet and the turn need it."""",
+                        """"reason": "/home/agent/notes"""",
                     )
                     .map { it.pointer to it.rule } shouldBe
                     listOf("\$.lanes[0].nextSlice.reason" to "text-rule")
             }
 
             it("refuses a version beyond the whole numbers of the long range without throwing") {
-                changed("\"version\": 2,", "\"version\": 99999999999999999999999,").map {
+                changed(""""version": 2,""", """"version": 99999999999999999999999,""").map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.version" to "not-whole-number")
             }
 
             it("refuses an unknown field whose name holds a token without repeating the token") {
-                val refusals = changed("\"version\": 2,", "\"version\": 2, \"sk-abcdefgh1234\": 1,")
+                val refusals =
+                    changed(""""version": 2,""", """"version": 2, "sk-abcdefgh1234": 1,""")
 
                 refusals.map { it.rule } shouldBe listOf("unknown-field")
                 refusals.joinToString { it.pointer + it.fix } shouldNotContain "sk-abcdefgh1234"
@@ -89,14 +90,14 @@ class WayfinderGraphCheckTest :
 
             it("refuses a lane name with a run of 20 hex characters and its fix names that rule") {
                 val refusals =
-                    changed("\"name\": \"wayfinder\"", "\"name\": \"0123456789abcdef0123\"")
+                    changed(""""name": "wayfinder"""", """"name": "0123456789abcdef0123"""")
 
                 refusals.map { it.rule } shouldBe listOf("not-slug")
                 refusals.single().fix shouldContain "20 or more hex characters"
             }
 
             it("refuses a lane name that holds a token and does not repeat the name") {
-                val refusals = changed("\"name\": \"wayfinder\"", "\"name\": \"sk-abcdefgh1234\"")
+                val refusals = changed(""""name": "wayfinder"""", """"name": "sk-abcdefgh1234"""")
 
                 refusals.map { it.pointer to it.rule } shouldBe
                     listOf("\$.lanes[0].name" to "text-rule")
@@ -104,25 +105,26 @@ class WayfinderGraphCheckTest :
             }
 
             it("refuses a lane name that holds an owner name and names its pointer") {
-                changed("\"name\": \"wayfinder\"", "\"name\": \"junjose\"").map {
+                changed(""""name": "wayfinder"""", """"name": "junjose"""").map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.lanes[0].name" to "text-rule")
             }
 
             it("refuses progress whose done is above its total and names done") {
-                changed("\"done\": 2, \"total\": 94", "\"done\": 95, \"total\": 94").map {
+                changed(""""done": 2, "total": 94""", """"done": 95, "total": 94""").map {
                     it.pointer to it.rule
                 } shouldBe listOf("\$.lanes[0].progress.done" to "done-above-total")
             }
 
             it("accepts progress whose done equals its total") {
-                changed("\"done\": 2, \"total\": 94", "\"done\": 94, \"total\": 94").shouldBeEmpty()
+                changed(""""done": 2, "total": 94""", """"done": 94, "total": 94""").shouldBeEmpty()
             }
 
             it(
                 "names the upper limit of a whole number in the fix of a number beyond the long range"
             ) {
-                val refusals = changed("\"version\": 2,", "\"version\": 99999999999999999999999,")
+                val refusals =
+                    changed(""""version": 2,""", """"version": 99999999999999999999999,""")
 
                 refusals.single().fix shouldBe "Send a whole number from 0 to 9223372036854775807."
             }
@@ -130,7 +132,7 @@ class WayfinderGraphCheckTest :
             it(
                 "refuses a schema version beyond the whole numbers of the long range without throwing"
             ) {
-                changed("\"schemaVersion\": 1,", "\"schemaVersion\": 99999999999999999999999,")
+                changed(""""schemaVersion": 1,""", """"schemaVersion": 99999999999999999999999,""")
                     .map {
                         it.pointer to it.rule
                     } shouldBe listOf("\$.schemaVersion" to "schema-version")
