@@ -26,6 +26,16 @@ agentClients:
       scopes:
         - order-queue
         - read
+        - accept-work
+    - name: test-lanes-reviewer
+      clientId: spiffe://cluster.local/ns/keycloak/sa/test-lanes-reviewer
+      credential: federated-jwt
+      displayName: Test client for a Lanes reviewer
+      audience: lanes
+      suborg: factory
+      product: lanes
+      scopes:
+        - recommend
 lanesServiceClient:
   clientId: spiffe://cluster.local/ns/lanes--local/sa/lanes
   issuer: https://kubernetes.default.svc.cluster.local
