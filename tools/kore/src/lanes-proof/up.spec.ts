@@ -254,7 +254,7 @@ test("the Lanes datasource is the database that the migration fills", () => {
 
 test("down removes the containers, network and volumes, then the images of the run", async () => {
   const { runner, calls } = fakeRunner();
-  await lanesProofDown({ root, runner });
+  await lanesProofDown({ root, runner, withLock: noLock });
   expect(at(calls, "image rm kore-lanes-proof:old")).toBeGreaterThan(
     at(calls, "down --volumes --remove-orphans"),
   );

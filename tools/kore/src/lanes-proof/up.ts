@@ -6,7 +6,7 @@ import {
   type Runner,
 } from "../runtime/index.js";
 import { lanesProofDownRun } from "./down-run.js";
-import { newRunName } from "./run-name.js";
+import { newRunName, runNamePattern } from "./run-name.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -34,12 +34,21 @@ const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const checkoutPath = "tools/kore/src/lanes-proof";
 const workingDirLabel = "com.docker.compose.project.working_dir";
 
-const checkoutBuildLock =
-  (root: string) =>
-  <T>(operation: () => Promise<T>) =>
-    withEnvironmentLock(root, "lanes-proof-build", operation, {
-      waitMs: buildLockWaitMs,
-    });
+const hostBuildLock = <T>(operation: () => Promise<T>) =>
+  withEnvironmentLock(hostRoot(), project, operation, {
+    waitMs: buildLockWaitMs,
+  });
+
+const runsBesideThePlainRun = async (runner: Runner) => {
+  const listed = await runner.run("docker", [
+    "ps",
+    "--all",
+    "--format",
+    `{{.Label "com.docker.compose.project"}}`,
+  ]);
+  const names = listed.stdout.split("\n").filter((name) => name.startsWith(`${project}-`));
+  return [...new Set(names)];
+};
 
 async function refuseOtherRuns(runner: Runner, root: string, commit: string) {
   const listed = await runner.run("docker", [
@@ -115,7 +124,11 @@ async function publishedAddress(
   port: number,
   hint: string,
 ) {
-  const published = (await run(["port", service, String(port)])).stdout.trim();
+  const answer = await run(["port", service, String(port)]).catch((error: unknown) => {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(`No port of ${service} is published: ${cause}. ${hint}`);
+  });
+  const published = answer.stdout.trim();
   const found = /:(\d+)$/.exec(published)?.[1];
   if (found === undefined) {
     throw new Error(
@@ -177,7 +190,7 @@ async function startLanes(scope: LanesProofScope, beside: boolean) {
       await (scope.pause ?? sleep)(2000);
     }
   };
-  const buildLock = beside ? (scope.withBuildLock ?? checkoutBuildLock(root)) : <T>(operation: () => Promise<T>) => operation();
+  const buildLock = beside ? (scope.withBuildLock ?? hostBuildLock) : <T>(operation: () => Promise<T>) => operation();
   const build = () =>
     buildLock(async () => {
       if (beside) {
@@ -189,12 +202,12 @@ async function startLanes(scope: LanesProofScope, beside: boolean) {
         { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
       );
     });
-  const steps: [string, () => Promise<unknown>][] = [
-    ...(beside ? [] : [["the clean start", () => run(["down", "--volumes", "--remove-orphans"])] as [string, () => Promise<unknown>]]),
-    ["the image build", build],
+  const services: [string, () => Promise<unknown>][] = [
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
     ["the GitHub mock start", () => run(["up", "-d", "--wait", "github"])],
+  ];
+  const rest: [string, () => Promise<unknown>][] = [
     ["the migration", () => run(["run", "--rm", "migrate"])],
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
     ...(beside
@@ -213,6 +226,15 @@ async function startLanes(scope: LanesProofScope, beside: boolean) {
       : []),
     ["the health check", healthy],
   ];
+  const buildStep: [string, () => Promise<unknown>][] = [["the image build", build]];
+  const steps = beside
+    ? [...services, ...buildStep, ...rest]
+    : [
+        ["the clean start", () => run(["down", "--volumes", "--remove-orphans"])] as [string, () => Promise<unknown>],
+        ...buildStep,
+        ...services,
+        ...rest,
+      ];
   const again = beside ? "up --beside" : "up";
   for (const [label, step] of steps) {
     await step().catch((error: unknown) => {
@@ -227,7 +249,8 @@ async function startLanes(scope: LanesProofScope, beside: boolean) {
     : { commit, image: tag, url };
 }
 
-export async function lanesProofDown({ root, runner }: LanesProofScope) {
+export async function lanesProofDown(scope: LanesProofScope) {
+  const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
   const commit = (
     await runner.run("git", ["rev-parse", "HEAD"], { cwd: root })
@@ -235,12 +258,24 @@ export async function lanesProofDown({ root, runner }: LanesProofScope) {
   await refuseOtherRuns(runner, root, commit);
   const args = ["-p", project, "-f", file];
   await runner.run(compose, [...args, "down", "--volumes", "--remove-orphans"]);
-  const listing = ["images", "--format", "{{.Repository}}:{{.Tag}}", image];
-  const listed = await runner.run("docker", listing);
-  const tags = listed.stdout.split("\n").filter((tag) => tag.trim() !== "");
-  if (tags.length > 0) {
-    await runner.run("docker", ["image", "rm", ...tags]);
-  }
+  const withLock =
+    scope.withLock ??
+    (<T>(operation: () => Promise<T>) =>
+      withEnvironmentLock(hostRoot(), project, operation));
+  await withLock(async () => {
+    const beside = await runsBesideThePlainRun(runner);
+    if (beside.length > 0) {
+      throw new Error(
+        `The plain run is down, but its images stay: ${beside.join(", ")} still ${beside.length === 1 ? "uses" : "use"} them. Run \`kore lanes-proof down <run name>\` for each of those runs, then run \`kore lanes-proof down\` again to remove the images.`,
+      );
+    }
+    const listing = ["images", "--format", "{{.Repository}}:{{.Tag}}", image];
+    const listed = await runner.run("docker", listing);
+    const tags = listed.stdout.split("\n").filter((tag) => tag.trim() !== "");
+    if (tags.length > 0) {
+      await runner.run("docker", ["image", "rm", ...tags]);
+    }
+  });
 }
 
 export async function lanesProofToken({
@@ -275,7 +310,7 @@ export async function lanesProofToken({
             ]),
           "identity",
           8081,
-          `Run \`${compose} -p ${run} -f ${join(root ?? "", "tools/kore/src/lanes-proof/compose.yaml")} ps\` to read the ports of the run.`,
+          `The run ${run} is not up. Start a run with \`kore lanes-proof up --beside\`, then pass the name it prints after --run.`,
         );
   const query = new URLSearchParams({ scope: scopes, ...(user ? { user } : {}) });
   try {
@@ -296,7 +331,7 @@ export async function lanesProofToken({
     if (failed.result !== undefined && notReached.includes(failed.result.code)) {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `The identity mock did not answer at ${address}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
+        `The identity mock did not answer at ${address}: ${cause}. ${run === undefined ? "Run `kore lanes-proof up` first" : `Check that the run ${run} is up, or start a run with \`kore lanes-proof up --beside\``}, then run this command again.`,
       );
     }
     throw error;
@@ -311,7 +346,13 @@ export async function lanesProofCommand(input: {
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
-    const beside = input.parsed?.flags.get("beside") === true;
+    const flag = input.parsed?.flags.get("beside");
+    if (flag !== undefined && flag !== true) {
+      throw new Error(
+        `--beside takes no value, but it got "${flag}". Put --beside after up with no word after it: \`kore lanes-proof up --beside\`.`,
+      );
+    }
+    const beside = flag === true;
     const started = beside
       ? await lanesProofUpBeside(scope)
       : await lanesProofUp(scope);
@@ -330,6 +371,11 @@ export async function lanesProofCommand(input: {
   if (input.action === "token") {
     const flags = input.parsed?.flags;
     const run = flags?.get("run");
+    if (run !== undefined && (typeof run !== "string" || !runNamePattern.test(run))) {
+      throw new Error(
+        "--run takes a run name such as lanes-proof-<12 hex>-<6 hex>. Run `kore lanes-proof up --beside` to start a run, then pass the name it prints after --run.",
+      );
+    }
     const scopes = flags?.get("scopes");
     const user = flags?.get("user");
     const token = await lanesProofToken({

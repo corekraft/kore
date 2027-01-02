@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { lanesProofToken, lanesProofUpBeside } from "./up.js";
+import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUpBeside } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
@@ -10,7 +10,7 @@ const noLock = <T>(operation: () => Promise<T>) => operation();
 
 type Call = { line: string; env: Record<string, string | undefined> | undefined };
 
-function fakeRunner(options: { dirty?: string; failing?: string; token?: string } = {}) {
+function fakeRunner(options: { dirty?: string; failing?: string; token?: string; projects?: string } = {}) {
   const calls: Call[] = [];
   let head = commit;
   const run = async (
@@ -22,6 +22,9 @@ function fakeRunner(options: { dirty?: string; failing?: string; token?: string 
     calls.push({ line, env: call?.env });
     if (options.failing !== undefined && line.includes(options.failing)) {
       throw Object.assign(new Error(`${line} failed`), { result: { code: 1, stdout: "" } });
+    }
+    if (command === "docker" && args.includes(`{{.Label "com.docker.compose.project"}}`)) {
+      return { stdout: options.projects ?? "", stderr: "", code: 0 };
     }
     if (command === "curl") {
       return { stdout: options.token ?? "", stderr: "", code: 0 };
@@ -38,6 +41,7 @@ function fakeRunner(options: { dirty?: string; failing?: string; token?: string 
 }
 
 const lines = (calls: Call[]) => calls.map((call) => call.line);
+const at = (calls: string[], text: string) => calls.findIndex((line) => line.includes(text));
 const beside = (runner: Runner, announce: (line: string) => void = () => {}) =>
   lanesProofUpBeside({ root, runner, pause: async () => {}, withBuildLock: noLock, announce });
 
@@ -74,20 +78,66 @@ test("up --beside checks no other run, so it runs beside the runs of the same co
   expect(lines(calls).some((line) => line.includes("docker ps"))).toBe(false);
 });
 
-test("up --beside builds under the build lock of its checkout, then starts the run", async () => {
+test("up --beside builds the image inside the build lock, and releases the lock after the build", async () => {
   const { runner, calls } = fakeRunner();
-  const order: string[] = [];
   const lock = async <T>(operation: () => Promise<T>) => {
-    order.push("lock:take");
+    calls.push({ line: "lock:take", env: undefined });
     try {
       return await operation();
     } finally {
-      order.push("lock:release");
+      calls.push({ line: "lock:release", env: undefined });
     }
   };
   await lanesProofUpBeside({ root, runner, pause: async () => {}, withBuildLock: lock, announce: () => {} });
-  expect(lines(calls).filter((line) => line.includes("jibDockerBuild"))).toHaveLength(1);
-  expect(order).toEqual(["lock:take", "lock:release"]);
+  const around = lines(calls).filter((line) => line.startsWith("lock:") || line.includes("jibDockerBuild"));
+  expect(around).toEqual(["lock:take", expect.stringContaining("jibDockerBuild"), "lock:release"]);
+});
+
+test("up --beside starts the database before it builds the image, so a down sees the run first", async () => {
+  const { runner, calls } = fakeRunner();
+  const { run } = await beside(runner);
+  expect(at(lines(calls), `-p ${run} -f ${file} up -d --wait db`)).toBeLessThan(at(lines(calls), "jibDockerBuild"));
+});
+
+test("down keeps the images and names the run beside it, while that run is up", async () => {
+  const run = "lanes-proof-3f9a1c2d4e5f-a1b2c3";
+  const { runner, calls } = fakeRunner({ projects: `${run}\n` });
+  await expect(lanesProofDown({ root, runner, withLock: noLock })).rejects.toThrow(
+    `The plain run is down, but its images stay: ${run} still uses them. Run \`kore lanes-proof down <run name>\` for each of those runs, then run \`kore lanes-proof down\` again to remove the images.`,
+  );
+  expect(lines(calls).some((line) => line.includes("image rm"))).toBe(false);
+});
+
+test("token --run names the command that starts a run when that run is not up", async () => {
+  const { runner } = fakeRunner({ failing: "port identity" });
+  await expect(
+    lanesProofToken({ root, runner, run: "lanes-proof-3f9a1c2d4e5f-a1b2c3", scopes: "read" }),
+  ).rejects.toThrow("`kore lanes-proof up --beside`");
+});
+
+test("the command refuses --run with no run name, and names the run name form", async () => {
+  const { runner } = fakeRunner();
+  await expect(
+    lanesProofCommand({
+      action: "token",
+      repository: { root },
+      runner,
+      parsed: { positional: [], flags: new Map<string, string | boolean>([["run", true], ["scopes", "read"]]) },
+    }),
+  ).rejects.toThrow("--run takes a run name such as lanes-proof-<12 hex>-<6 hex>.");
+});
+
+test("the command refuses --beside with a word after it, and runs nothing", async () => {
+  const { runner, calls } = fakeRunner();
+  await expect(
+    lanesProofCommand({
+      action: "up",
+      repository: { root },
+      runner,
+      parsed: { positional: [], flags: new Map<string, string | boolean>([["beside", "now"]]) },
+    }),
+  ).rejects.toThrow('--beside takes no value, but it got "now".');
+  expect(lines(calls)).toEqual([]);
 });
 
 test("up --beside refuses a checkout with changes, and builds nothing", async () => {
