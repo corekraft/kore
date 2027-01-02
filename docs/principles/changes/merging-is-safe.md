@@ -11,7 +11,7 @@ A change is ready to merge when:
 - each required check is green on its exact commit
 - main is green, or the change repairs main, or, with the flag `main-group-run` on, main stays red for less than 15 minutes
 
-The full test suites run on main after the merge. With the flag `main-group-run` on, a group run tests the newest commit of main after 20 merges or 10 minutes. While main stays red, merges continue for 15 minutes. After that time, only a repair or a revert merges. A release needs a green group run on its exact commit. With the flag off, after a failure the next merge is the repair.
+The full test suites run on main after the merge. With the flag `main-group-run` on, a group run tests the newest commit of main after 20 merges or 10 minutes. While main stays red, merges continue for 15 minutes. After that time, only a repair or a revert merges. With the flag `main-group-run` on, a release needs a green group run on its exact commit. With the flag off, after a failure the next merge is the repair.
 
 A refactor declares the pattern no behaviour change, so it is free to merge.
 
