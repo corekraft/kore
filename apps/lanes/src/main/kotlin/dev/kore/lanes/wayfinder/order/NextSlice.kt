@@ -20,6 +20,8 @@ import org.springframework.web.bind.annotation.RestController
 
 data class NextSliceAnswer(val slice: String, val version: Long)
 
+class UnreadableChange(val version: Long, val kind: String, val field: String) : RuntimeException("The field `$field` of change version $version of kind `$kind` cannot be read.")
+
 @Component
 class NextSlice(private val changes: ChangeLog, private val rules: List<OrderRule>) {
     fun next(goal: String): NextSliceAnswer? {
@@ -52,6 +54,8 @@ class NextSliceController(
         try {
             nextSlice.next(goal)?.let { ResponseEntity.ok(it) }
                 ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(noOpenSlice(goal))
+        } catch (unreadable: UnreadableChange) {
+            ResponseEntity.status(HttpStatus.CONFLICT).body(unreadableChange(unreadable))
         } catch (unavailable: ChangeLogUnavailable) {
             ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(unavailable.error)
         }
@@ -60,6 +64,12 @@ class NextSliceController(
         code = "no-open-slice",
         message = "Goal `$goal` has no slice that is open, not started and free of open blockers, so Lanes gives no next slice.",
         next = "Read GET /wayfinder to see the version, then accept a slice for goal `$goal` or finish the open ones, then call this route again.",
+    )
+
+    private fun unreadableChange(unreadable: UnreadableChange) = ErrorBody(
+        code = "unreadable-change",
+        message = "Lanes cannot read the field `${unreadable.field}` of change version ${unreadable.version} of kind `${unreadable.kind}`, so it gives no next slice for any goal.",
+        next = "Check change version ${unreadable.version} of kind `${unreadable.kind}` in the change log, then call this route again. Lanes gives no next slice until that change reads.",
     )
 
     companion object {
@@ -72,48 +82,40 @@ private class SliceBoard {
     private val blockersOf = mutableMapOf<String, MutableSet<String>>()
     private val started = mutableSetOf<String>()
     private val finished = mutableSetOf<String>()
-    private val unreadable = mutableSetOf<String>()
 
     fun openSlicesOf(goal: String): List<String> =
         goalOf.filter { (slice, sliceGoal) -> sliceGoal == goal && isOpen(slice) }.keys.toList()
 
     private fun isOpen(slice: String): Boolean =
-        slice !in unreadable && slice !in finished && slice !in started && blockersOf[slice].orEmpty().all { it in finished }
+        slice !in finished && slice !in started && blockersOf[slice].orEmpty().all { it in finished }
 
     fun apply(change: StoredChange) {
-        val body = change.body
         when (change.kind) {
             "slice-accepted" -> {
-                val slice = textOf(body, "slice") ?: return
-                goalOf[slice] = textOf(body, "goal") ?: return
-                val blockers = blockersIn(body)
-                if (blockers == null) unreadable.add(slice) else blockersOf.getOrPut(slice) { mutableSetOf() }.addAll(blockers)
+                val slice = idOf(change, "slice")
+                goalOf[slice] = idOf(change, "goal")
+                blockersOf.getOrPut(slice) { mutableSetOf() }.addAll(blockersIn(change))
             }
-            "blocker-added", "blocker-removed" -> {
-                val slice = textOf(body, "slice") ?: return
-                val blocker = textOf(body, "blocker")
-                if (blocker == null) {
-                    unreadable.add(slice)
-                } else if (change.kind == "blocker-added") {
-                    blockersOf.getOrPut(slice) { mutableSetOf() }.add(blocker)
-                } else {
-                    blockersOf[slice]?.remove(blocker)
-                }
-            }
-            "slice-started" -> textOf(body, "slice")?.let { started.add(it) }
-            "slice-given-back" -> textOf(body, "slice")?.let { started.remove(it) }
-            "slice-finished" -> textOf(body, "slice")?.let { finished.add(it) }
+            "blocker-added" -> blockersOf.getOrPut(idOf(change, "slice")) { mutableSetOf() }.add(idOf(change, "blocker"))
+            "blocker-removed" -> blockersOf[idOf(change, "slice")]?.remove(idOf(change, "blocker"))
+            "slice-started" -> started.add(idOf(change, "slice"))
+            "slice-given-back" -> started.remove(idOf(change, "slice"))
+            "slice-finished" -> finished.add(idOf(change, "slice"))
         }
     }
 
     companion object {
         fun of(history: List<StoredChange>): SliceBoard = SliceBoard().also { board -> history.forEach(board::apply) }
 
-        private fun textOf(body: Map<String, Any?>, key: String): String? = body[key] as? String
+        private fun textOf(value: Any?): String? = (value as? String) ?: (value as? Number)?.toString()
 
-        private fun blockersIn(body: Map<String, Any?>): List<String>? {
-            val values = body["blockers"] as? List<*> ?: return null
-            return values.map { it as? String ?: return null }
+        private fun idOf(change: StoredChange, field: String): String =
+            textOf(change.body[field]) ?: throw UnreadableChange(change.version, change.kind, field)
+
+        private fun blockersIn(change: StoredChange): List<String> {
+            val values = change.body["blockers"] as? List<*>
+                ?: throw UnreadableChange(change.version, change.kind, "blockers")
+            return values.map { textOf(it) ?: throw UnreadableChange(change.version, change.kind, "blockers") }
         }
     }
 }

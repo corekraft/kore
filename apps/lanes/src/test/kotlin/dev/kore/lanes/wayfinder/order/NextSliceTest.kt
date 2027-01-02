@@ -8,6 +8,7 @@ import dev.kore.lanes.wayfinder.InMemoryChangeLog
 import dev.kore.lanes.wayfinder.NoDatabaseChangeLog
 import java.time.Clock
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
@@ -53,6 +54,19 @@ class NextSliceTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(error.code).isEqualTo("no-open-slice")
         assertThat(error.message).contains(GOAL)
+    }
+
+    @Test
+    fun `answers 409 with the code unreadable-change and names the version when a change cannot be read`() {
+        append("slice-started", mapOf("slice" to listOf("1")))
+        given(gate.check(null, "read")).willReturn(GateVerdict.Admitted("caller"))
+
+        val response = controller(flagOn = true, log = changes).next(GOAL, null)
+
+        val error = response.body as ErrorBody
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(error.code).isEqualTo("unreadable-change")
+        assertThat(error.message).contains("version 1")
     }
 
     @Test
@@ -133,10 +147,28 @@ class NextSliceTest {
     }
 
     @Test
-    fun `keeps a slice blocked when one of its blockers cannot be read`() {
-        append("slice-accepted", mapOf("slice" to "1", "goal" to GOAL, "blockers" to listOf(3)))
+    fun `refuses to answer when a blocker cannot be read, and names the change`() {
+        append("slice-accepted", mapOf("slice" to "1", "goal" to GOAL, "blockers" to listOf(true)))
 
-        assertThat(nextSlice.next(GOAL)).isNull()
+        assertThatThrownBy { nextSlice.next(GOAL) }
+            .isInstanceOf(UnreadableChange::class.java)
+            .hasMessageContaining("version 1")
+            .hasMessageContaining("slice-accepted")
+    }
+
+    @Test
+    fun `refuses to answer when a started change has no readable slice`() {
+        accept("2")
+        append("slice-started", mapOf("slice" to listOf("1")))
+
+        assertThatThrownBy { nextSlice.next(GOAL) }.isInstanceOf(UnreadableChange::class.java)
+    }
+
+    @Test
+    fun `reads a slice id given as a number as its text`() {
+        append("slice-accepted", mapOf("slice" to 1, "goal" to GOAL, "blockers" to emptyList<String>()))
+
+        assertThat(nextSlice.next(GOAL)?.slice).isEqualTo("1")
     }
 
     @Test

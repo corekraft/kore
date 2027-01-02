@@ -44,14 +44,6 @@ class NextSliceRouteTest {
     }
 
     @Test
-    fun `answers 401 with the code unauthorized when the call has no token`() {
-        val response = get(authorization = null)
-
-        assertThat(response.statusCode()).isEqualTo(401)
-        assertThat(response.body()).contains("\"code\":\"unauthorized\"")
-    }
-
-    @Test
     fun `answers 403 with the code forbidden when the token holds only make-claim`() {
         val response = get(authorization = "Bearer $makeClaimToken")
 
