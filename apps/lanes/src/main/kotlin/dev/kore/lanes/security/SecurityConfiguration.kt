@@ -62,6 +62,7 @@ class SecurityConfiguration {
                     "/wayfinder/slices/*/start",
                     NextClaimController.PATH,
                     OpenLaneController.PATH,
+                    "/wayfinder/lanes/*/goal",
                     "/lanes/*/record",
                     "/wayfinder/slices",
                 )
@@ -81,6 +82,7 @@ class SecurityConfiguration {
                     ProbeController.PATH,
                     WayfinderController.PATH,
                     OpenLaneController.PATH,
+                    "/wayfinder/lanes/*/goal",
                     "/wayfinder/goals/*/next",
                     "/wayfinder/slices",
                     "/wayfinder/slices/*",

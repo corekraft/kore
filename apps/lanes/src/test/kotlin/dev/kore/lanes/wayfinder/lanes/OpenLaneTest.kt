@@ -239,6 +239,20 @@ class OpenLaneTest {
     }
 
     @Test
+    fun `lists a lane once, with its new goal, after its goal changes`() {
+        admit("open-lane")
+        admit("read")
+        val lane = (open().body as LaneAnswer).lane
+        changes.append("goal-completed", mapOf("goal" to "goal-1"), "caller")
+        changes.append("lane-opened", mapOf("lane" to lane, "product" to "alpha", "goal" to "goal-2", "key" to "key-3"), "caller")
+
+        val listed = controller().lanes("Bearer token", "alpha").body as List<LaneAnswer>
+
+        assertThat(listed).hasSize(1)
+        assertThat(listed.single().goal).isEqualTo("goal-2")
+    }
+
+    @Test
     fun `answers 503 with the code not-enabled while no Lanes database is set`() {
         admit("open-lane")
 
