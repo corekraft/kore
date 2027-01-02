@@ -17,9 +17,11 @@ export interface PacketInput {
   readonly blockers: readonly PacketBlocker[];
 }
 
+const LINE_BREAK = /\r\n|\r|\n/;
+
 function quoteLines(text: string): string {
   return text
-    .split("\n")
+    .split(LINE_BREAK)
     .map((line) => `> ${line}`)
     .join("\n");
 }

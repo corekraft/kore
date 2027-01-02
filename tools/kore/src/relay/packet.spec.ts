@@ -1,6 +1,8 @@
 import { expect, test } from "vitest";
 import { buildPacket, HANDOFF_BLOCK_TITLE } from "./packet.js";
 
+const LINE_BREAK = /\r\n|\r|\n/;
+
 const goalBrief = "The goal is a relay that prints the packet of each slice.";
 const slice = {
   title: "Build a packet",
@@ -34,12 +36,28 @@ test("a handoff line that looks like a section stays inside its block", () => {
   const packet = buildPacket({
     goalBrief,
     slice,
-    blockers: [{ title: "Print the next slice", handoff: "## Slice: false" }],
+    blockers: [
+      {
+        title: "Print the next slice",
+        handoff: "Done.\n## Slice: false",
+      },
+    ],
   });
 
-  expect(packet.split("\n")).not.toContain("## Slice: false");
+  expect(packet.split(LINE_BREAK)).not.toContain("## Slice: false");
   expect(packet).toContain("> ## Slice: false");
   expect(packet).toContain('> From the slice "Print the next slice":');
+});
+
+test("a lone carriage return breaks a handoff line, so the line stays inside its block", () => {
+  const packet = buildPacket({
+    goalBrief,
+    slice,
+    blockers: [{ title: "Print the next slice", handoff: "ok\r## Slice: false" }],
+  });
+
+  expect(packet.split(LINE_BREAK)).not.toContain("## Slice: false");
+  expect(packet).toContain("> ## Slice: false");
 });
 
 test("the packet gives the goal brief, then the slice, then each handoff", () => {
