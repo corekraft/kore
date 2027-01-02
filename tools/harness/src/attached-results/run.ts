@@ -102,6 +102,19 @@ async function refuseDirtyTree(ports: RelatedTestPorts): Promise<void> {
   }
 }
 
+async function refuseChangeDuringRun(
+  ports: RelatedTestPorts,
+  commit: string,
+): Promise<void> {
+  await refuseDirtyTree(ports);
+  const now = await headOf(ports);
+  if (now !== commit) {
+    throw new CommandError(
+      `HEAD moved from ${commit} to ${now} during the run, so the tests did not test the commit the record names. No record was written. Run \`harness pr test\` again on the commit you want to test.`,
+    );
+  }
+}
+
 async function headOf(ports: RelatedTestPorts): Promise<string> {
   const done = await ports.runner.run("git", ["rev-parse", "HEAD"], {
     cwd: ports.root,
@@ -146,9 +159,10 @@ export async function runRelatedTests(
     },
   );
   const output = `${done.stdout}${done.stderr}`;
+  await refuseChangeDuringRun(ports, commit);
   const recorded = recordResult({
     commit,
-    commands: [`mise run test-related ${files.join(" ")}`],
+    commands: [`${CI_CHECK_ENV}=true mise run test-related ${files.join(" ")}`],
     counts: countsOf(output),
     endCode: done.code,
   });

@@ -22,7 +22,7 @@ const testHelp: CommandHelp = {
     {
       command: "harness pr test --json",
       shows:
-        "the result as one JSON object with the record path and no test output; exit 1 when a test failed",
+        "the result as one JSON object with the record path; a failed run also carries its output, and a run that passed no test carries a hint; exit 1 when a test failed",
     },
   ],
   exits: [
@@ -81,7 +81,9 @@ export const prTestCommand: Command = {
       baseOf(context),
     );
     if (json) {
-      deps.stdout(`${JSON.stringify({ ...run, output: undefined })}\n`);
+      const hint = noTestRan(run) ? NO_TEST_HINT : undefined;
+      const output = run.result === "passed" ? undefined : run.output;
+      deps.stdout(`${JSON.stringify({ ...run, output, hint })}\n`);
     } else {
       deps.stdout(textOf(run));
     }

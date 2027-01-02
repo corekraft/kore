@@ -12,11 +12,15 @@ const DIFF = "git diff --name-only --diff-filter=d origin/main...HEAD";
 interface Answers {
   diff?: RunResult;
   head?: string;
+  headAfterRun?: string;
   status?: RunResult;
+  statusAfterRun?: RunResult;
   test?: RunResult;
 }
 
 function portsWith(answers: Answers) {
+  let statusCalls = 0;
+  let headCalls = 0;
   const run = vi.fn(
     async (command: string, args: readonly string[]): Promise<RunResult> => {
       const key = [command, ...args].join(" ");
@@ -24,10 +28,18 @@ function portsWith(answers: Answers) {
         return answers.diff ?? NO_OUTPUT;
       }
       if (key === "git status --porcelain") {
-        return answers.status ?? NO_OUTPUT;
+        statusCalls += 1;
+        return statusCalls > 1 && answers.statusAfterRun !== undefined
+          ? answers.statusAfterRun
+          : (answers.status ?? NO_OUTPUT);
       }
       if (key === "git rev-parse HEAD") {
-        return { code: 0, stdout: `${answers.head ?? HEAD}\n`, stderr: "" };
+        headCalls += 1;
+        const head =
+          headCalls > 1 && answers.headAfterRun !== undefined
+            ? answers.headAfterRun
+            : (answers.head ?? HEAD);
+        return { code: 0, stdout: `${head}\n`, stderr: "" };
       }
       if (command === "mise") {
         return answers.test ?? NO_OUTPUT;
@@ -64,7 +76,9 @@ describe("running the related tests of a branch", () => {
 
     expect(outcome.result).toBe("passed");
     expect(outcome.commit).toBe(HEAD);
-    expect(outcome.commands).toEqual([`mise run test-related ${CHANGED}`]);
+    expect(outcome.commands).toEqual([
+      `KORE_CI_CHECK=true mise run test-related ${CHANGED}`,
+    ]);
     expect(run).toHaveBeenCalledWith("mise", ["run", "test-related", CHANGED], {
       cwd: ROOT,
       env: { PATH: "/usr/bin", KORE_CI_CHECK: "true" },
@@ -191,6 +205,36 @@ describe("refusals", () => {
       "uncommitted changes",
     );
     expect(run.mock.calls.map(([command]) => command)).not.toContain("mise");
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("refusals during the run", () => {
+  it("refuses to write a record when the tree changes during the run", async () => {
+    const { ports, writeFile } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(0, "      Tests  1 passed (1)\n"),
+      statusAfterRun: {
+        code: 0,
+        stdout: " M tools/harness/src/attached-results/run.ts\n",
+        stderr: "",
+      },
+    });
+
+    await expect(runRelatedTests(ports, "main")).rejects.toThrow(
+      "uncommitted changes",
+    );
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("refuses to write a record when HEAD moves during the run", async () => {
+    const { ports, writeFile } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(0, "      Tests  1 passed (1)\n"),
+      headAfterRun: "b".repeat(40),
+    });
+
+    await expect(runRelatedTests(ports, "main")).rejects.toThrow("HEAD moved");
     expect(writeFile).not.toHaveBeenCalled();
   });
 

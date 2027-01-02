@@ -107,8 +107,14 @@ describe("harness pr test", () => {
 
     expect(runRelatedTests).toHaveBeenCalledWith(expect.anything(), "release");
   });
+});
 
-  it("prints one JSON object with the record and without the output with --json", async () => {
+describe("harness pr test --json", () => {
+  beforeEach(() => {
+    vi.mocked(runRelatedTests).mockReset();
+  });
+
+  it("prints the output of a failed run in the JSON object, so the agent sees the cause", async () => {
     vi.mocked(runRelatedTests).mockResolvedValue(FAILED);
     const { context, stdout } = contextWith({}, true);
 
@@ -120,7 +126,33 @@ describe("harness pr test", () => {
       result: "failed",
       commit: COMMIT,
       record: RECORD,
+      output: FAILED.output,
     });
+  });
+
+  it("leaves the output out of the JSON object of a passed run", async () => {
+    vi.mocked(runRelatedTests).mockResolvedValue(PASSED);
+    const { context, stdout } = contextWith({}, true);
+
+    await prTestCommand.run(context);
+
+    const printed = JSON.parse(stdout.mock.calls[0]?.[0] ?? "{}");
     expect(printed).not.toHaveProperty("output");
+    expect(printed).not.toHaveProperty("hint");
+  });
+
+  it("puts the fix in a hint field of the JSON object when no test ran", async () => {
+    vi.mocked(runRelatedTests).mockResolvedValue({
+      ...FAILED,
+      endCode: 0,
+      counts: { passed: 0, failed: 0, skipped: 0 },
+      output: "",
+    });
+    const { context, stdout } = contextWith({}, true);
+
+    await prTestCommand.run(context);
+
+    const printed = JSON.parse(stdout.mock.calls[0]?.[0] ?? "{}");
+    expect(printed.hint).toContain("No test ran");
   });
 });
