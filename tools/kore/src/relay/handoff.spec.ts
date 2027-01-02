@@ -1,8 +1,10 @@
+import type { Stats } from "node:fs";
 import {
   mkdir,
   readFile,
   rename,
   rmdir,
+  stat,
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
@@ -40,6 +42,7 @@ beforeEach(() => {
   vi.mocked(writeFile).mockResolvedValue(undefined);
   vi.mocked(rename).mockResolvedValue(undefined);
   vi.mocked(rmdir).mockResolvedValue(undefined);
+  vi.mocked(stat).mockRejectedValue(withCode("ENOENT"));
   vi.mocked(readFile).mockRejectedValue(withCode("ENOENT"));
 });
 
@@ -156,6 +159,40 @@ test("waits for another call's lock, then checks the stored turn again", async (
   expect(rmdir).toHaveBeenCalledWith(lockFolder);
 });
 
+test("takes over a slice lock that a stopped call left behind", async () => {
+  const twoMinutesAgo = Date.now() - 120_000;
+  vi.mocked(mkdir)
+    .mockResolvedValueOnce(undefined)
+    .mockRejectedValueOnce(withCode("EEXIST"))
+    .mockResolvedValueOnce(undefined);
+  vi.mocked(stat).mockResolvedValue({ mtimeMs: twoMinutesAgo } as Stats);
+
+  await keepHandoff(root, slice, title, 3, "kept");
+
+  expect(rename).toHaveBeenCalledWith(lockFolder, expect.any(String));
+  expect(writeFile).toHaveBeenCalledWith(
+    tempWritten(0),
+    stored(3, "kept"),
+    "utf8",
+  );
+  expect(rename).toHaveBeenLastCalledWith(tempWritten(0), handoffFile);
+});
+
+test("does not take over a slice lock that is still fresh", async () => {
+  vi.mocked(mkdir).mockImplementation(async (path) => {
+    if (path === lockFolder) {
+      throw withCode("EEXIST");
+    }
+  });
+  vi.mocked(stat).mockResolvedValue({ mtimeMs: Date.now() } as Stats);
+
+  await expect(keepHandoff(root, slice, title, 3, "blocked")).rejects.toThrow(
+    `The handoff of "${title}" is held by another call`,
+  );
+  expect(rename).not.toHaveBeenCalledWith(lockFolder, expect.any(String));
+  expect(writeFile).not.toHaveBeenCalled();
+});
+
 test("refuses a call when another call keeps the slice lock", async () => {
   vi.mocked(mkdir).mockImplementation(async (path) => {
     if (path === lockFolder) {
@@ -168,7 +205,7 @@ test("refuses a call when another call keeps the slice lock", async () => {
     `The handoff of "${title}" is held by another call`,
   );
   await expect(failure).rejects.toThrow(
-    `If no call runs, remove ${lockFolder}.`,
+    "If no call runs, the lock clears itself after one minute.",
   );
   await expect(failure).rejects.toThrow(link);
   expect(writeFile).not.toHaveBeenCalled();
