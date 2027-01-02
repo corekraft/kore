@@ -22,7 +22,7 @@ A group run tests the whole suite once, on the newest commit of main. It covers 
 1. A group run tests the newest commit of main. It starts after 20 merges or after 10 minutes, whichever comes first.
 2. A failed group run makes main red. The red state covers each commit of the failed group.
 3. While main stays red, merges continue for 15 minutes. After 15 minutes, only a repair or a revert of a change merges.
-4. With the flag `main-group-run` on, the group run replaces the push runs of main. Only a group run sets the red state of main.
+4. With the flag `main-group-run` on, the group run replaces the push runs of main. A group run that is not green makes main red, as the refined record defines. A group run that is due and does not start also makes main red. Only a group run sets the red state of main.
 5. The flag `main-group-run` turns this rule on. The flag is off. Until it is on, the refined record applies.
 
 ## Consequences
