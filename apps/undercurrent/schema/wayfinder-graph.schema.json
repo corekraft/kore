@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Wayfinder lane graph",
+  "description": "The graph of the work of each lane, as Wayfinder shows it: for each lane its goal, its progress, the work now, the next slice with its reason and the later slices, and the list of what needs the owner. A title and a reason hold no token and no home path. A nextSlice is null when the goal has no open slice. The schema does not check that done is at most total; the reader of the graph checks that. A document is at most 64 KiB. Unknown fields are refused.",
+  "x-maxFileBytes": 65536,
+  "x-schemaFile": "schema/wayfinder-graph.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "lanes", "needsYou"],
+  "properties": {
+    "schemaVersion": { "type": "integer", "enum": [1] },
+    "lanes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/lane" }
+    },
+    "needsYou": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/needsYouItem" }
+    }
+  },
+  "$defs": {
+    "text": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 240,
+      "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
+    },
+    "link": {
+      "type": "string",
+      "pattern": "^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$"
+    },
+    "slice": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "link"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "link": { "$ref": "#/$defs/link" }
+      }
+    },
+    "lane": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["goal", "progress", "workNow", "nextSlice", "laterSlices"],
+      "properties": {
+        "goal": { "$ref": "#/$defs/text" },
+        "progress": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["done", "total"],
+          "properties": {
+            "done": { "type": "integer", "minimum": 0 },
+            "total": { "type": "integer", "minimum": 0 }
+          }
+        },
+        "workNow": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slice" }
+        },
+        "nextSlice": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "required": ["title", "link", "reason"],
+          "properties": {
+            "title": { "$ref": "#/$defs/text" },
+            "link": { "$ref": "#/$defs/link" },
+            "reason": { "$ref": "#/$defs/reason" }
+          }
+        },
+        "laterSlices": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/slice" }
+        }
+      }
+    },
+    "needsYouItem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["title", "link", "reason"],
+      "properties": {
+        "title": { "$ref": "#/$defs/text" },
+        "link": { "$ref": "#/$defs/link" },
+        "reason": { "$ref": "#/$defs/reason" }
+      }
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "lanes": [
+    {
+      "goal": "Build Wayfinder, the trusted work graph",
+      "progress": { "done": 2, "total": 94 },
+      "workNow": [
+        {
+          "title": "Define the message of the lane graph",
+          "link": "https://github.com/corekraft/kore/issues/10052"
+        }
+      ],
+      "nextSlice": {
+        "title": "Print the next slice",
+        "link": "https://github.com/corekraft/kore/issues/10043",
+        "reason": "It has no open blocker, and the packet and the turn need it."
+      },
+      "laterSlices": [
+        {
+          "title": "Build a packet",
+          "link": "https://github.com/corekraft/kore/issues/10044"
+        }
+      ]
+    }
+  ],
+  "needsYou": [
+    {
+      "title": "Decide the outside issue about the packet",
+      "link": "https://github.com/corekraft/kore/issues/10044",
+      "reason": "A reviewer with no tools recommends one action, and only the owner can accept it."
+    }
+  ]
+}
