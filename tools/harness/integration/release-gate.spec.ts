@@ -59,6 +59,16 @@ it("lets the release gate wait for up to 55 minutes on a push run", () => {
   expect(jobKey("release-gate", "timeout-minutes")).toBe("55");
 });
 
+it("lets one release gate wait at a time, and keeps only the newest commit behind it, so waiting gates never fill the job limit", () => {
+  const block = /^    concurrency:\n((?: {6}.+\n)+)/m.exec(
+    jobBlock("release-gate"),
+  );
+
+  expect(block?.[1]).toBe(
+    "      group: release-gate\n      cancel-in-progress: false\n",
+  );
+});
+
 it("gives the release gate only the contents, actions and pull request read scopes", () => {
   const block = jobBlock("release-gate");
 

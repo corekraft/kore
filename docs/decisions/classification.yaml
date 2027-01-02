@@ -1882,4 +1882,9 @@
       "home": "platform",
       "why": "It names the one exception to the principle that a build on a workstation runs only in the local cluster, and it binds every release of every app.",
     },
+  "0521":
+    {
+      "home": "platform-releases",
+      "why": "Sets how many release gates of release.yaml wait at once, which the platform-releases domain owns.",
+    },
 }
