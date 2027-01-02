@@ -15,6 +15,7 @@ const PRODUCTION_LAYER = "infra/environments/prod/";
 const APP_PATH = /^apps\/([^/]+)\//;
 const SOURCE_UNDER_SRC = /(^|\/)src\/.*\.(ts|tsx|js|jsx|kt|java)$/;
 const MIGRATION_FOLDER = /(^|\/)db\/migration\//;
+const MIGRATION_NAME_UNDER_SRC = /(^|\/)src\/(?:[^/]+\/)*migrat/i;
 
 export class LiveChange {
   constructor(private readonly readProdFlags: ProdFlagsReader) {}
@@ -66,7 +67,7 @@ export class LiveChange {
     if (!isHeldByFlag(path.slice(`apps/${app}/`.length))) {
       return {
         live: true,
-        reason: `${path} is not source code below a src folder of ${app}, so no named flag holds it back. The change counts as live.`,
+        reason: `${path} is not source code below a src folder of ${app}, or it is a migration below a src folder, so no named flag holds it back. The change counts as live.`,
       };
     }
     const flags = await this.prodFlagsOf(app, flagsByApp);
@@ -85,7 +86,11 @@ export class LiveChange {
 }
 
 function isHeldByFlag(inApp: string): boolean {
-  return SOURCE_UNDER_SRC.test(inApp) && !MIGRATION_FOLDER.test(inApp);
+  return (
+    SOURCE_UNDER_SRC.test(inApp) &&
+    !MIGRATION_FOLDER.test(inApp) &&
+    !MIGRATION_NAME_UNDER_SRC.test(inApp)
+  );
 }
 
 function judgeAppPath(

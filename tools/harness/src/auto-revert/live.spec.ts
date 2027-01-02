@@ -99,6 +99,7 @@ describe("the live check for app files no runtime flag holds", () => {
     "apps/undercurrent/images.json",
     "apps/undercurrent/src/main/resources/application.yml",
     "apps/undercurrent/src/styles/cockpit.css",
+    "apps/undercurrent/src/main/kotlin/dev/kore/bff/migration/Migrate.kt",
   ])(
     "calls a change of %s live when every flag of the app is off in prod",
     async (path) => {
