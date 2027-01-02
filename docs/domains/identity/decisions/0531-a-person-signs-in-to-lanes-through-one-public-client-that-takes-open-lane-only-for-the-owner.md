@@ -5,7 +5,7 @@ date: 2027-01-02
 last-verified: 2027-01-02
 ---
 
-# ADR 0523: A person signs in to Lanes through one public client that takes open-lane only for the owner
+# ADR 0531: A person signs in to Lanes through one public client that takes open-lane only for the owner
 
 Source: [Wayfinder Identity: let the owner sign in to Lanes](https://github.com/corekraft/kore/issues/10051)
 
