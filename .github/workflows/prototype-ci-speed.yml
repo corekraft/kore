@@ -1,0 +1,73 @@
+name: prototype-ci-speed
+
+on:
+  push:
+    branches: [prototype/ci-speed]
+
+permissions:
+  contents: read
+
+jobs:
+  time:
+    name: ${{ matrix.variant }} run ${{ matrix.run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        run: [1, 2, 3]
+        variant:
+          - harness-parallel
+          - kore-shard-1
+          - kore-shard-2
+          - kore-shard-3
+          - kore-shard-4
+          - agent-runtime-parallel
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      VARIANT: ${{ matrix.variant }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Set up the Node tools
+        if: matrix.variant != 'agent-runtime-parallel'
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm opa gator helm promtool opentofu age yq trufflehog
+          cache: true
+      - name: Set up the JVM tools
+        if: matrix.variant == 'agent-runtime-parallel'
+        uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: gradle java@temurin-25.0.2+10.0.LTS python@3.13.5
+          cache: true
+      - name: Install both packages
+        if: matrix.variant != 'agent-runtime-parallel'
+        run: |
+          npm ci --prefix tools/kore
+          npm ci --prefix tools/harness
+      - name: Time the harness tier with four files at once
+        if: matrix.variant == 'harness-parallel'
+        run: |
+          npm --prefix tools/kore run build
+          time mise exec -- npm --prefix tools/harness run test:integration -- --fileParallelism --maxWorkers=4
+      - name: Time one of four kore shards
+        if: startsWith(matrix.variant, 'kore-shard-')
+        run: time mise exec -- npm --prefix tools/kore run test:integration -- --shard="${VARIANT##*-}/4"
+      - name: Time the Agent runtime with four JVMs beside its Python tests
+        if: matrix.variant == 'agent-runtime-parallel'
+        run: |
+          printf '%s\n' 'allprojects { tasks.withType<Test>().configureEach { maxParallelForks = 4 } }' > "$RUNNER_TEMP/forks.init.gradle.kts"
+          pids=()
+          for suite in apps/agent-runtime/image tools/agent-terminal tools/agent-runtime-notices; do
+            mise exec python@3.13.5 -- python3 -B -m unittest discover -s "$suite" &
+            pids+=("$!")
+          done
+          time mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -I "$RUNNER_TEMP/forks.init.gradle.kts" -p apps/agent-runtime test
+          for pid in "${pids[@]}"; do wait "$pid"; done
