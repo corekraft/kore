@@ -26,9 +26,10 @@ class UnreadableChange(val version: Long, val kind: String, val field: String) :
 class NextSlice(private val changes: ChangeLog, private val rules: List<OrderRule>) {
     fun next(goal: String): NextSliceAnswer? {
         val version = changes.lastVersion()
-        val open = SliceBoard.of(changes.read(version)).openSlicesOf(goal)
-        val first = rules.fold(open) { ordered, rule -> rule.order(ordered) }.firstOrNull() ?: return null
-        return NextSliceAnswer(first, Reason.of(first, open), version)
+        val board = SliceBoard.of(changes.read(version))
+        val ordered = rules.fold(board.openSlicesOf(goal)) { slices, rule -> rule.order(slices, board) }
+        val first = ordered.firstOrNull() ?: return null
+        return NextSliceAnswer(first, Reason.of(ordered, board), version)
     }
 }
 
@@ -77,17 +78,25 @@ class NextSliceController(
     }
 }
 
-private class SliceBoard {
+private class SliceBoard : WaitCounts {
     private val goalOf = linkedMapOf<String, String>()
     private val blockersOf = mutableMapOf<String, MutableSet<String>>()
     private val started = mutableSetOf<String>()
     private val finished = mutableSetOf<String>()
+
+    override fun countOf(slice: String): Int =
+        goalOf.keys.count { waiter -> waiter != slice && waiter !in finished && waitsThrough(waiter, slice, mutableSetOf()) }
 
     fun openSlicesOf(goal: String): List<String> =
         goalOf.filter { (slice, sliceGoal) -> sliceGoal == goal && isOpen(slice) }.keys.toList()
 
     private fun isOpen(slice: String): Boolean =
         slice !in finished && slice !in started && blockersOf[slice].orEmpty().all { it in finished }
+
+    private fun waitsThrough(waiter: String, target: String, seen: MutableSet<String>): Boolean =
+        blockersOf[waiter].orEmpty().any { blocker ->
+            blocker !in finished && (blocker == target || (seen.add(blocker) && waitsThrough(blocker, target, seen)))
+        }
 
     fun apply(change: StoredChange) {
         when (change.kind) {
