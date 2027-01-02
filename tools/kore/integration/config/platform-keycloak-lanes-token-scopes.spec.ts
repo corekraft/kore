@@ -83,7 +83,7 @@ const billing = {
   displayName: "Billing agent",
 };
 
-test("with the flag off the render holds none of the eight Lanes scopes", async () => {
+test("with the flag off the render holds no Lanes scope", async () => {
   assert.deepEqual(objectsOf(await render(), "ClientScope"), []);
 });
 
