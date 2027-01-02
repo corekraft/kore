@@ -15,9 +15,14 @@ class AdmissionsConfiguration {
         @Value("\${lanes.admission.node-memory-mib:21280}") nodeMemoryMiB: Int,
         store: WeightStore,
         flags: FlagSource,
+        admissions: AdmissionStore,
     ): AdmissionLedger = AdmissionLedger(
         nodeCpuMillis,
         nodeMemoryMiB,
         weights = { if (isOn("lanes-weights", flags)) store.currentWeights() else emptyMap() },
+        store = admissions,
     )
+
+    @Bean
+    fun admissionStore(): AdmissionStore = AdmissionStore.InMemory
 }
