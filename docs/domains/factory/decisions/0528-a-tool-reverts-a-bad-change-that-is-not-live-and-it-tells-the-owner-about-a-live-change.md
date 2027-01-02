@@ -17,7 +17,7 @@ A merge can put a bad change on main. A group run finds the fault, and main then
 
 A live change reaches the users of production when it merges. A revert of such a change changes what users see. The owner must know about it.
 
-This record changes one thing of the record that it refines: the owner, not owner-main, merges a live revert. The way back of a live change therefore waits for the owner. The reason is the plan's rule for a bad live change. A live change reaches the users of production when it merges. So its revert reaches them too. The tool sends the owner a message, and the owner merges that revert.
+This record changes one thing of the record that it refines: the owner, not owner-main, merges a live revert. The way back of a live change therefore waits for the owner. The reason is that no person and no agent looks at the revert of a tool before it reaches users. A live revert reaches the users of production when it merges, and nobody checks it first. The tool sends the owner a message, and the owner merges that revert.
 
 The refined record, [Merging is safe](../../../principles/changes/merging-is-safe.md) and [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) say that owner-main decides each change to the live site. This record disagrees with them for a live revert only. The disagreement stands until a change edits them. The plan names changes to the two principles for other rules. It names none for the live-site sentence or for the refined record.
 
@@ -34,7 +34,7 @@ The refined record, [Merging is safe](../../../principles/changes/merging-is-saf
 
 ## Consequences
 
-- A live fault stays on main until the owner merges the revert. This is the cost of the rule. It is the reason a live revert waits for the owner.
+- A live fault stays on main until the owner merges the revert. This is the cost of the rule.
 - A revert of a change that is not live is not a skip of a gate.
 - [Only the owner accepts a weaker rule, a new right or a new secret, and only the owner stops, starts or skips a gate](0530-only-the-owner-accepts-a-weaker-rule-a-new-right-or-a-new-secret-and-only-the-owner-stops-starts-or-skips-a-gate.md)
 - The principle [Merging is safe](../../../principles/changes/merging-is-safe.md) allows a short red main. This record sets the end of that time for a bad change.

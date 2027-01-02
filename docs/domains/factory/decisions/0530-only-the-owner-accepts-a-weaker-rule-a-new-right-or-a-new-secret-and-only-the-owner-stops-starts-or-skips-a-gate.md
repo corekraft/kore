@@ -15,7 +15,7 @@ Refines: [The owner keeps only money](../../../decisions/0222-the-owner-keeps-on
 
 The factory merges changes with no person in the loop. Some steps can still change what reaches users or who can act. The principle [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) leaves money to the owner, and it names four steps without cost that the owner decides. The plan names the other steps that need the owner.
 
-This record refines both linked records: the owner also decides the steps below. The principle does not name the five kinds below, so the principle and this record disagree until a change edits the principle. The plan lists that principle among the decisions it changes, but no slice of the plan lists the principle file. This change does not edit the principle for that reason. The disagreement stands until a ticket names the file.
+This record refines both linked records: the owner also decides the steps below. The principle does not name the five kinds below, so the principle and this record disagree until a change edits the principle. The plan lists that principle among the decisions it changes, but no slice of the plan lists the principle file. This change does not edit the principle for that reason. The disagreement stands until [the ticket for the edit of the principle](https://github.com/corekraft/kore/issues/10294) changes the file.
 
 ## Decision
 
