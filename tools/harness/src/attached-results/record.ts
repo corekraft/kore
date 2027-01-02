@@ -38,6 +38,7 @@ function refuseUnlessCommand(commands: string[]): void {
 export function recordResult(run: RunInput): AttachedResult {
   refuseUnlessFullCommit(run.commit);
   refuseUnlessCommand(run.commands);
-  const passed = run.endCode === 0 && run.counts.failed === 0;
+  const passed =
+    run.endCode === 0 && run.counts.failed === 0 && run.counts.passed > 0;
   return { ...run, result: passed ? "passed" : "failed" };
 }

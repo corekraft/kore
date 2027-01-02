@@ -31,6 +31,30 @@ describe("recordResult: a run that ends with code 1 gives a failed result", () =
   });
 });
 
+describe("recordResult: a run with no passed test gives a failed result", () => {
+  it("gives the result failed when every test is skipped, even with end code 0", () => {
+    const record = recordResult({
+      commit: COMMIT,
+      commands: COMMANDS,
+      counts: { passed: 0, failed: 0, skipped: 4 },
+      endCode: 0,
+    });
+
+    expect(record.result).toBe("failed");
+  });
+
+  it("gives the result failed when no test ran at all, even with end code 0", () => {
+    const record = recordResult({
+      commit: COMMIT,
+      commands: COMMANDS,
+      counts: { passed: 0, failed: 0, skipped: 0 },
+      endCode: 0,
+    });
+
+    expect(record.result).toBe("failed");
+  });
+});
+
 describe("recordResult: a green run gives a passed result", () => {
   it("keeps the commit, commands, counts and end code of a passed run", () => {
     const record = recordResult({
