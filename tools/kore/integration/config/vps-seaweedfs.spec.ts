@@ -37,6 +37,11 @@ test("the weed server binds its services to the bridge address and to no other i
   assert.doesNotMatch(unit, /0\.0\.0\.0/);
 });
 
+test("the SeaweedFS unit turns master telemetry off", async () => {
+  const unit = await readRepo(`${roleDir}/templates/seaweedfs.service.j2`);
+  assert.match(unit, /-master\.telemetry=false/);
+});
+
 test("the role README says plainly that SeaweedFS shares the host's disks and is not off-host", async () => {
   const readme = await readRepo(`${roleDir}/README.md`);
   assert.match(readme, /shares the host's disks/);
