@@ -8,7 +8,7 @@ const SCRATCH = "/repo/.kore/tmp";
 const COMMAND = ["mise", "run", "test-related", FAILED.file];
 
 function groupWithResults(results: string) {
-  const group: GroupChange[] = [...results].map((_, index) => ({
+  const group: GroupChange[] = results.split("").map((_, index) => ({
     sha: `commit-${index + 1}`,
     files: [CODE],
   }));
