@@ -7,7 +7,9 @@ import java.time.ZoneOffset
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.springframework.dao.DataAccessException
 import org.springframework.jdbc.core.JdbcTemplate
 
 class ChangeKeysTest {
@@ -30,7 +32,7 @@ class ChangeKeysTest {
         start.countDown()
         callers.forEach { it.join() }
 
-        assertThat(answers.map { versionOf(it) }).containsOnly(1L)
+        assertThat(answers.map { versionOf(it) }).containsExactly(1L, 1L)
         assertThat(storedRowCount(jdbc)).isEqualTo(1L)
     }
 
@@ -45,6 +47,44 @@ class ChangeKeysTest {
         assertThat(first).isInstanceOf(KeyedAppend.Stored::class.java)
         assertThat(again).isInstanceOf(KeyedAppend.Replayed::class.java)
         assertThat(versionOf(again)).isEqualTo(1L)
+        assertThat(storedRowCount(jdbc)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `gives the first version again when its key is sent after a second key, and keeps the second as newest`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+        keys.append("key-2", "goal", mapOf("title" to "second"), "owner")
+
+        val again = keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+
+        assertThat(again).isInstanceOf(KeyedAppend.Replayed::class.java)
+        assertThat(versionOf(again)).isEqualTo(1L)
+        assertThat(PostgresChangeLog(jdbc, clock).lastVersion()).isEqualTo(2L)
+        assertThat(storedRowCount(jdbc)).isEqualTo(2L)
+    }
+
+    @Test
+    fun `keeps no change when the key cannot be stored, and a retry makes one change`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+        jdbc.execute(
+            "CREATE FUNCTION refuse_boom_key() RETURNS trigger LANGUAGE plpgsql AS \$\$ BEGIN RAISE EXCEPTION 'boom'; END \$\$",
+        )
+        jdbc.execute(
+            "CREATE TRIGGER refuse_boom_key BEFORE INSERT ON wayfinder_change_keys FOR EACH ROW WHEN (NEW.change_key = 'boom') EXECUTE FUNCTION refuse_boom_key()",
+        )
+
+        assertThatThrownBy { keys.append("boom", "goal", emptyMap(), "owner") }
+            .isInstanceOf(DataAccessException::class.java)
+        assertThat(storedRowCount(jdbc)).isEqualTo(0L)
+
+        jdbc.execute("DROP TRIGGER refuse_boom_key ON wayfinder_change_keys")
+        val retried = keys.append("boom", "goal", emptyMap(), "owner")
+
+        assertThat(retried).isInstanceOf(KeyedAppend.Stored::class.java)
+        assertThat(versionOf(retried)).isEqualTo(1L)
         assertThat(storedRowCount(jdbc)).isEqualTo(1L)
     }
 
