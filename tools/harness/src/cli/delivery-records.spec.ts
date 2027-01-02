@@ -34,6 +34,7 @@ describe("delivery records command map", () => {
     expect(Object.keys(deliveryRecords).sort()).toEqual([
       "judge",
       "main-red",
+      "merge-time",
       "pr",
       "review",
       "ruleset",
