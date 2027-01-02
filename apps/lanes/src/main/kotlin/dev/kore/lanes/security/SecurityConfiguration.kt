@@ -79,6 +79,7 @@ class SecurityConfiguration {
                     WayfinderController.PATH,
                     "/wayfinder/slices",
                     "/wayfinder/slices/*",
+                    "/wayfinder/slices/*/packet",
                     "/weights",
                     "/weights/*",
                     "/slots",
