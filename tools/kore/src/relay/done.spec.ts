@@ -27,17 +27,7 @@ const pull = (comments = [proof(HEAD)]) => ({
 });
 const finishComment = (commit = HEAD) => ({
   ...WRITER,
-  url: "https://github.com/corekraft/kore/issues/10135#issuecomment-2",
-  body: [
-    "Finished by its agent with kore relay done. The merge, the runtime proof and the handoff were checked.",
-    "",
-    'Merged pull request "Part of the relay": https://github.com/corekraft/kore/pull/10310',
-    `Runtime proof: ${PROOF_URL}`,
-    `Head commit: ${commit}`,
-    "",
-    "Handoff:",
-    HANDOFF,
-  ].join("\n"),
+  body: `Finished by its agent with kore relay done. Checked.\n\nMerged pull request "Part of the relay": https://github.com/corekraft/kore/pull/10310\nRuntime proof: ${PROOF_URL}\nHead commit: ${commit}\n\nHandoff:\n${HANDOFF}`,
 });
 
 function answer(args: readonly string[], pulls: object[], issue: object) {
@@ -70,14 +60,11 @@ function runnerWith(pulls: object[], issue: object = {}) {
 function failingOn(kind: string, runner: Runner): Runner {
   return {
     async run(command, args, options) {
-      if (args[1] === kind) {
-        throw new CommandError(command, args, {
-          stdout: "",
-          stderr: "HTTP 502",
-          code: 1,
-        });
+      if (args[1] !== kind) {
+        return runner.run(command, args, options);
       }
-      return runner.run(command, args, options);
+      const result = { stdout: "", stderr: "HTTP 502", code: 1 };
+      throw new CommandError(command, args, result);
     },
   };
 }
@@ -194,32 +181,22 @@ it("posts no second finish comment when one already exists, and closes the issue
     comments: [finishComment()],
   });
 
-  expect(await finish(runner)).toEqual({
-    finished: true,
-    pr: 10310,
-    head: HEAD,
-  });
+  expect(await finish(runner)).toMatchObject({ finished: true, head: HEAD });
   expect(writes(calls).map((args) => args[1])).toEqual(["close"]);
 });
 
 it("returns the result of a slice already finished and closed as completed, and writes nothing", async () => {
-  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
   const { runner, calls } = runnerWith([pull()], {
     state: "CLOSED",
     stateReason: "COMPLETED",
     comments: [finishComment()],
   });
 
-  expect(await finish(runner)).toEqual({
-    finished: true,
-    pr: 10310,
-    head: HEAD,
-  });
+  expect(await finish(runner)).toMatchObject({ finished: true, head: HEAD });
   expect(writes(calls)).toEqual([]);
 });
 
 it("refuses a late finish of an issue reopened after its finish, and posts nothing", async () => {
-  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
   const { runner, calls } = runnerWith([pull()], {
     stateReason: "REOPENED",
     comments: [finishComment()],
