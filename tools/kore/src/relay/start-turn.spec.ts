@@ -152,14 +152,16 @@ function keptBranchAnswer(call: Call): string {
 }
 
 describe("startTurn refuses a kept branch that has no folder", () => {
-  it("names the state and the command that deletes the branch, and runs no hc run", async () => {
+  it("names the state and both commands that clear it, and runs no hc run", async () => {
     const { runner, calls } = fakeRunner(keptBranchAnswer);
 
     const result = await startTurn(INPUT, runner);
 
     expect(result).toEqual({
       error: expect.stringMatching(
-        new RegExp(`Branch ${BRANCH} is kept with no folder.*git branch -d ${BRANCH}`),
+        new RegExp(
+          `Branch ${BRANCH} is kept with no folder.*git worktree add ${FOLDER} ${BRANCH}.*git branch -d ${BRANCH}`,
+        ),
       ),
     });
     expect(calls.map((call) => [call.command, ...call.args].join(" "))).toEqual([

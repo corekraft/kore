@@ -78,6 +78,7 @@ async function liveTerminals(
 async function keptBranchError(
   runner: Runner,
   repoRoot: string,
+  folder: string,
   branch: string,
   listing: string,
   reason: string,
@@ -96,7 +97,7 @@ async function keptBranchError(
   if (listed.trim() === "") {
     return undefined;
   }
-  return `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one: ${reason}. No terminal started. Run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`;
+  return `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one: ${reason}. No terminal started. To keep the commits of the branch, run git worktree add ${folder} ${branch}, then start the slice again. If the branch has no work to keep, run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`;
 }
 
 async function makeWorktree(
@@ -135,7 +136,7 @@ async function makeWorktree(
       { cwd: repoRoot },
     );
   } catch (error) {
-    const kept = await keptBranchError(runner, repoRoot, branch, listing, commandReason(error));
+    const kept = await keptBranchError(runner, repoRoot, folder, branch, listing, commandReason(error));
     if (kept !== undefined) {
       return { error: kept };
     }
