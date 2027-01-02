@@ -133,6 +133,47 @@ class AcceptSliceTest {
     }
 
     @Test
+    fun `answers 403 with no copy when the token lacks read`() {
+        given(gate.check(ownerToken, "read")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "m", "n")))
+
+        val response = controller().copyOf(ownerToken, 10074)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).isInstanceOf(ErrorBody::class.java)
+    }
+
+    @Test
+    fun `answers 404 and asks no gate for the copy while the lanes-wayfinder flag is off`() {
+        val controller = AcceptSliceController(gate, { false }, AcceptSlice(AcceptRules(emptyList()), FakeAcceptWrites(changes)))
+
+        assertThat(controller.copyOf(ownerToken, 10074).statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verifyNoInteractions(gate)
+    }
+
+    @Test
+    fun `answers 404 with the code not-found for an issue that no one accepted`() {
+        admitOwner()
+
+        val response = controller().copyOf(ownerToken, 10074)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat((response.body as ErrorBody).code).isEqualTo("not-found")
+    }
+
+    @Test
+    fun `gives the latest accepted copy of an issue, with its own version`() {
+        admitOwner()
+        val controller = controller()
+
+        controller.accept(ownerToken, "accept-10074-1", sliceBody(version = 0, text = "First text."))
+        controller.accept(ownerToken, "accept-10074-2", sliceBody(version = 1, text = "Second text."))
+        val copy = controller.copyOf(ownerToken, 10074).body as AcceptedSlice
+
+        assertThat(copy.text).isEqualTo("Second text.")
+        assertThat(copy.version).isEqualTo(2)
+    }
+
+    @Test
     fun `answers 503 with the code not-enabled when no Lanes database is set`() {
         admitOwner()
 
@@ -142,10 +183,10 @@ class AcceptSliceTest {
         assertThat((response.body as ErrorBody).code).isEqualTo("not-enabled")
     }
 
-    private fun sliceBody(title: String? = "Accept a slice", version: Int? = 0): String {
+    private fun sliceBody(title: String? = "Accept a slice", version: Int? = 0, text: String = "Give back the text of the call."): String {
         val titleField = title?.let { """"title":"$it",""" } ?: ""
         val versionField = version?.let { ""","version":$it""" } ?: ""
-        return """{"issue":10074,"goal":"goal-wayfinder",${titleField}"text":"Give back the text of the call.","files":["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/AcceptSlice.kt"],"blockers":[10070]$versionField}"""
+        return """{"issue":10074,"goal":"goal-wayfinder",${titleField}"text":"$text","files":["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/AcceptSlice.kt"],"blockers":[10070]$versionField}"""
     }
 }
 
