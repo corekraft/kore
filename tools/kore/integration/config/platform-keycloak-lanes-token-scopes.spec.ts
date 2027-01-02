@@ -177,7 +177,7 @@ test("a lanes client with no product renders no kore_product claim", async () =>
   assert.deepEqual(claims, []);
 });
 
-test("with the flag on a reviewer client has recommend and not accept-work", async () => {
+test("with the flag on a reviewer client gets recommend as its only optional scope", async () => {
   const on = objectsOf(
     await withClients([reviewerClient], laneFlagOn),
     "ClientOptionalScopes",
