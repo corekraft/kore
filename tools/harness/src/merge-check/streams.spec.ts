@@ -218,11 +218,18 @@ describe("KeepStreams frees the stream of a pull request that is no longer open"
     expect(world.stopped).toEqual([MERGED_PR, MERGED_PR]);
   });
 
-  it("opens no stream for a merged pull request", async () => {
-    const world = fakeWorld({ open: [PR] });
-    await new KeepStreams(world.ports).run();
+  it("opens no stream for a merged pull request on the runs after it merges", async () => {
+    const world = fakeWorld({ open: [PR, MERGED_PR] });
+    const keeper = new KeepStreams(world.ports);
+    await keeper.run();
+    world.open = [PR];
+    await keeper.run();
+    world.log.length = 0;
 
-    expect(streamsOf(world, MERGED_PR)).toEqual([]);
+    await keeper.run();
+
+    expect(world.log).toEqual([]);
+    expect(streamsOf(world, MERGED_PR)).toHaveLength(1);
   });
 });
 
