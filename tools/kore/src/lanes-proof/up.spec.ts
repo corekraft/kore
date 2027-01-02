@@ -5,15 +5,13 @@ import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { withEnvironmentLock } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUp } from "./up.js";
-import { lanesProofJdbcUrl } from "./up.js";
+import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUp, lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
 const pause = async () => {};
 const noLock = <T>(operation: () => Promise<T>) => operation();
-const start = (runner: Runner) =>
-  lanesProofUp({ root, runner, pause, withLock: noLock });
+const start = (runner: Runner) => lanesProofUp({ root, runner, pause, withLock: noLock });
 const recordingLock =
   (calls: string[]) =>
   async <T>(operation: () => Promise<T>): Promise<T> => {
@@ -30,6 +28,7 @@ async function refusingLock<T>(_operation: () => Promise<T>): Promise<T> {
 
 const composeDir = `${root}/tools/kore/src/lanes-proof`;
 const older = "8a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
+const jarHash = "a".repeat(64);
 
 function fakeRunner(failing?: string, dirty = "", code = 7, containers = "") {
   const calls: string[] = [];
@@ -47,6 +46,7 @@ function fakeRunner(failing?: string, dirty = "", code = 7, containers = "") {
     const answers: [boolean, string][] = [
       [args.includes("--porcelain"), dirty],
       [command === "git", `${commit}\n`],
+      [command === "docker" && args.includes("sha256sum"), `${jarHash}  /app/app.jar\n${jarHash}  /built/app.jar\n`],
       [args.includes("images"), "kore-lanes-proof:old\n"],
       [args.includes("ps"), containers],
     ];
