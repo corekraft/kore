@@ -7,6 +7,7 @@ import {
 } from "../runtime/index.js";
 import { loadExample, writeExample, type ExampleChange } from "./example.js";
 import { lanesProofDownRun } from "./down-run.js";
+import { buildImage, checkImageJar } from "./jib.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -128,15 +129,8 @@ async function startLanes(scope: LanesProofScope) {
   };
   const steps: [string, () => Promise<unknown>][] = [
     ["the clean start", () => run(["down", "--volumes", "--remove-orphans"])],
-    [
-      "the image build",
-      () =>
-        runner.run(
-          "./gradlew",
-          ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
-          { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
-        ),
-    ],
+    ["the image build", () => buildImage(runner, root, tag, env)],
+    ["the image jar check", () => checkImageJar(runner, root, tag)],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
     ["the GitHub mock start", () => run(["up", "-d", "--wait", "github"])],
