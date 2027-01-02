@@ -74,8 +74,7 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
         return open.filter { it !in finished }
     }
 
-    private fun replayed(slice: String, started: StoredChange) =
-        StartOutcome.Replayed(slice, started.body[TEXT] as String, started.version)
+    private fun replayed(slice: String, started: StoredChange) = StartOutcome.Replayed(slice, started.body[TEXT] as String, started.version)
 
     private fun refused(error: ErrorBody) = StartOutcome.Refused(HttpStatus.CONFLICT, error)
 

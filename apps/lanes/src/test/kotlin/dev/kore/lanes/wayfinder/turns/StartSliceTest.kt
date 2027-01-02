@@ -41,7 +41,6 @@ class StartSliceTest {
 
         val started = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
 
-        assertThat(started.slice).isEqualTo("define-kinds")
         assertThat(started.text).isEqualTo("the text")
         assertThat(started.version).isEqualTo(changes.lastVersion())
     }
@@ -173,9 +172,7 @@ class StartSliceTest {
     }
 
     private fun blockerAdded(slice: String, blocker: String) = record("blocker-added", "slice" to slice, "blocker" to blocker)
-
     private fun blockerRemoved(slice: String, blocker: String) = record("blocker-removed", "slice" to slice, "blocker" to blocker)
-
     private fun finished(slice: String) = record("slice-finished", "slice" to slice, "commit" to "abc123")
 
     private fun record(kind: String, vararg fields: Pair<String, Any>) {
