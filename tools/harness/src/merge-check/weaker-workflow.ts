@@ -108,7 +108,7 @@ function rightFindings(
         return finding(
           path,
           "new-right",
-          `${path}: in job ${id}, ${label} rises from ${from} to ${to}. Only the user accepts a new right.`,
+          `${path}: in job ${id}, ${label} rises from ${from} to ${to}. Only the owner accepts a new right.`,
         );
       });
   });
@@ -161,7 +161,7 @@ function secretFindings(path: string, was: Node, now: Node): Finding[] {
         finding(
           path,
           "new-secret",
-          `${path}: job ${id} uses ${name}, which main does not use in that job. Only the user accepts a new secret.`,
+          `${path}: job ${id} uses ${name}, which main does not use in that job. Only the owner accepts a new secret.`,
         ),
       );
   });

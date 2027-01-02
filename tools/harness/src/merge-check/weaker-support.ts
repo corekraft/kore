@@ -34,7 +34,7 @@ export const weakerFinding = (path: string, detail: string): Finding =>
   finding(
     path,
     "weaker-rule",
-    `${path}: ${detail}. Only the user accepts a weaker rule.`,
+    `${path}: ${detail}. Only the owner accepts a weaker rule.`,
   );
 
 export const unreadable = (path: string, side: "main" | "head"): Finding =>
@@ -42,6 +42,6 @@ export const unreadable = (path: string, side: "main" | "head"): Finding =>
     path,
     "unreadable",
     side === "main"
-      ? `${path} on main does not parse to an object, so the check cannot compare with it and the change waits for the user.`
+      ? `${path} on main does not parse to an object, so the check cannot compare with it and the change waits for the owner.`
       : `${path} on the head does not parse to an object. Fix the file so it parses as YAML, then rerun.`,
   );

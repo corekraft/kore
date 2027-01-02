@@ -42,7 +42,7 @@ const kinds = async (main: Files, head: Files) =>
 const reasons = async (main: Files, head: Files) =>
   (await judge(main, head)).findings.map((item) => item.reason).join("\n");
 
-describe("a new right waits for the user", () => {
+describe("a new right waits for the owner", () => {
   it("waits when a workflow grants a write that main does not grant", async () => {
     const head = MAIN_CHECK.replace(
       "  contents: read",
@@ -78,7 +78,7 @@ describe("a new right waits for the user", () => {
   });
 });
 
-describe("a change to the default token rights waits for the user", () => {
+describe("a change to the default token rights waits for the owner", () => {
   it("waits when a job drops its own permissions block and inherits wider rights", async () => {
     const head = WIDE.replace("    permissions:\n      contents: read\n", "");
     expect(await reasons(M(WIDE), M(head))).toContain("in job fast");
@@ -91,7 +91,7 @@ describe("a change to the default token rights waits for the user", () => {
   });
 });
 
-describe("a new secret in a workflow waits for the user", () => {
+describe("a new secret in a workflow waits for the owner", () => {
   it("waits when a step reads a secret that main does not read", async () => {
     const head = workflow([
       "      - run: echo fast",
@@ -133,7 +133,7 @@ describe("a new secret in a workflow waits for the user", () => {
   });
 });
 
-describe("a weaker workflow waits for the user", () => {
+describe("a weaker workflow waits for the owner", () => {
   it("waits when a job is removed, and names the job", async () => {
     const main = MAIN_CHECK.replace(
       "  fast:",
@@ -174,7 +174,7 @@ describe("a weaker workflow waits for the user", () => {
   });
 });
 
-describe("a workflow the check cannot read waits for the user", () => {
+describe("a workflow the check cannot read waits for the owner", () => {
   it("waits when main holds a workflow that does not parse, and names main", async () => {
     expect(await reasons(M("jobs: ["), M(MAIN_CHECK))).toContain("on main");
   });
@@ -213,7 +213,7 @@ describe("a secret that main does not use in that job waits, whatever the spelli
   });
 });
 
-describe("a change to a job or the workflow outside its steps waits for the user", () => {
+describe("a change to a job or the workflow outside its steps waits for the owner", () => {
   it("waits when a job gains an if condition", async () => {
     const head = MAIN_CHECK.replace(
       "    runs-on: ubuntu-latest",
