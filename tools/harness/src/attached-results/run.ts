@@ -66,7 +66,7 @@ function uncountedMessage(others: string[]): string {
     others.length > LISTED_PATHS
       ? ` and ${others.length - LISTED_PATHS} more`
       : "";
-  return `The change names paths that this run does not count: ${shown}${more}. CI can select tests for them, and this run cannot prove those tests, so it writes no passed result. Move those paths to a separate change, then run \`harness pr test\` again.`;
+  return `The change names paths that this run does not count: ${shown}${more}. CI can select tests for them, and this run cannot prove those tests, so it writes no passed result. Move those paths to a separate change, then run the related tests again.`;
 }
 
 async function changedUnitFiles(
@@ -80,7 +80,7 @@ async function changedUnitFiles(
   );
   if (done.code !== 0) {
     throw new CommandError(
-      `git could not list the changed files against origin/${base}: ${done.stderr.trim()}. Run \`git fetch origin\`, then run \`harness pr test\` again.`,
+      `git could not list the changed files against origin/${base}: ${done.stderr.trim()}. Run \`git fetch origin\`, then run the related tests again.`,
     );
   }
   const names = done.stdout
@@ -90,7 +90,7 @@ async function changedUnitFiles(
   const files = names.filter(isCountedUnitFile);
   if (files.length === 0) {
     throw new CommandError(
-      `No changed unit file to test against origin/${base}. A unit file is a .ts source or spec file under tools/harness/src, tools/harness/tests or tools/kore/src, and not an integration or live spec. Change one, commit it, then run \`harness pr test\` again.`,
+      `No changed unit file to test against origin/${base}. A unit file is a .ts source or spec file under tools/harness/src, tools/harness/tests or tools/kore/src, and not an integration or live spec. Change one, commit it, then run the related tests again.`,
     );
   }
   const others = names.filter((name) => !isCountedUnitFile(name));
@@ -106,14 +106,14 @@ async function refuseDirtyTree(ports: RelatedTestPorts): Promise<void> {
   });
   if (done.code !== 0) {
     throw new CommandError(
-      `git could not read the working tree: ${done.stderr.trim()}. Check that this folder is a git checkout, then run \`harness pr test\` again.`,
+      `git could not read the working tree: ${done.stderr.trim()}. Check that this folder is a git checkout, then run the related tests again.`,
     );
   }
   const changes = done.stdout.trim();
   if (changes !== "") {
     const first = changes.split("\n").slice(0, 3).join("; ");
     throw new CommandError(
-      `The working tree has uncommitted changes, such as ${first}. The run tests the files on disk, but the record names HEAD. Commit the changes, then run \`harness pr test\` again.`,
+      `The working tree has uncommitted changes, such as ${first}. The run tests the files on disk, but the record names HEAD. Commit the changes, then run the related tests again.`,
     );
   }
 }
@@ -126,7 +126,7 @@ async function refuseChangeDuringRun(
   const now = await headOf(ports);
   if (now !== commit) {
     throw new CommandError(
-      `HEAD moved from ${commit} to ${now} during the run, so the tests did not test the commit the record names. No record was written. Run \`harness pr test\` again on the commit you want to test.`,
+      `HEAD moved from ${commit} to ${now} during the run, so the tests did not test the commit the record names. No record was written. Run the related tests again on the commit you want to test.`,
     );
   }
 }
@@ -138,7 +138,7 @@ async function headOf(ports: RelatedTestPorts): Promise<string> {
   const commit = done.stdout.trim();
   if (done.code !== 0 || !FULL_COMMIT.test(commit)) {
     throw new CommandError(
-      `HEAD is not a full commit hash: git printed "${commit}". Commit the change, so that HEAD names a commit, then run \`harness pr test\` again.`,
+      `HEAD is not a full commit hash: git printed "${commit}". Commit the change, so that HEAD names a commit, then run the related tests again.`,
     );
   }
   return commit;
