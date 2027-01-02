@@ -48,13 +48,10 @@ async function cleanupOnError(
 
   if (worktreeRemoveFailed) {
     const baseMessage = error instanceof Error ? error.message : String(error);
-    const finalError = new Error(
+    throw new Error(
       `${baseMessage} The worktree stays at ${directory}. Run git worktree remove --force ${directory}.`,
+      { cause: error },
     );
-    if (error instanceof Error && error.stack) {
-      finalError.stack = error.stack;
-    }
-    throw finalError;
   }
 
   throw error;
