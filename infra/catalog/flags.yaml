@@ -928,6 +928,12 @@
         "applies": ["local", "nonprod"]
       },
       {
+        "name": "lanes-person-sign-in",
+        "kind": "feature",
+        "applies": ["local", "nonprod"],
+        "requires": ["lanes-token-scopes"]
+      },
+      {
         "name": "egress-credential-provider",
         "kind": "feature",
         "applies": ["local", "vps", "managed-example", "nonprod", "prod"],

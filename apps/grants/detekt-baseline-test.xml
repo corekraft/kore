@@ -1,0 +1,121 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>FunctionOnlyReturningConstant:CallerCheckWebConfigTest.kt:CallerCheckWebConfigTest.WorkerIdentityStub$@PostMapping("/api/v1/worker-identities") fun create: String</ID>
+    <ID>FunctionOnlyReturningConstant:WorkloadChartTlsTest.kt:WorkloadChartTlsTest.AnswerController$@GetMapping("/answer") fun answer: String</ID>
+    <ID>ImplicitDefaultLocale:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$BODY_PATTERN.format(role, sandboxId, suborg, egress, Instant.now().plus(Duration.ofHours(2)))</ID>
+    <ID>MaxLineLength:ApplicationContextTest.kt:ApplicationContextTest.Companion$val password: String = checkNotNull(database.getPassword()) { "The test database has no password. Read TestDatabase.dataSource." }</ID>
+    <ID>MaxLineLength:ApplicationContextTest.kt:ApplicationContextTest.Companion$val url: String = checkNotNull(database.getUrl()) { "The test database has no URL. Read TestDatabase.dataSource." }</ID>
+    <ID>MaxLineLength:ApplicationContextTest.kt:ApplicationContextTest.Companion$val user: String = checkNotNull(database.getUser()) { "The test database has no user. Read TestDatabase.dataSource." }</ID>
+    <ID>MaxLineLength:CallerCheckConfigTest.kt:CallerCheckConfigTest$assertFalse(messages.contains("\"$value\""), "the refusal must not echo the value the caller sent: $messages")</ID>
+    <ID>MaxLineLength:CallerCheckConfigTest.kt:CallerCheckConfigTest$fun</ID>
+    <ID>MaxLineLength:CallerCheckConfigTest.kt:CallerCheckConfigTest$val</ID>
+    <ID>MaxLineLength:CallerCheckOpenApiTest.kt:CallerCheckOpenApiTest$"The 503 answer of $method $path must say that Grants could not read the key set and that the caller can send the call again. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:CallerCheckRouteTest.kt:CallerCheckRouteTest$assertFalse(covered(path), "The caller check must leave $path to the worker check. Remove its pattern from CALLER_CHECKED_ROUTES.")</ID>
+    <ID>MaxLineLength:CallerCheckTest.kt:CallerCheckTest$assertEquals(Caller(id = "agent-7", kind = CallerKind.WORKLOAD, suborg = "acme"), check.resolve("Bearer token-agent-7"))</ID>
+    <ID>MaxLineLength:CallerCheckTest.kt:CallerCheckTest$assertEquals(Caller(id = "person-42", kind = CallerKind.PERSON, suborg = null), check.resolve("Bearer token-person"))</ID>
+    <ID>MaxLineLength:CallerCheckWebConfigTest.kt:CallerCheckWebConfigTest$"No check covers ${uncovered.joinToString()}. Add each pattern to CALLER_CHECKED_ROUTES in CallerCheckWebConfig.kt, "</ID>
+    <ID>MaxLineLength:CallerCheckWebConfigTest.kt:CallerCheckWebConfigTest$.</ID>
+    <ID>MaxLineLength:CallerRoutesTest.kt:CallerRoutesTest$fun</ID>
+    <ID>MaxLineLength:DataSourceUrlTest.kt:DataSourceUrlTest$assertTrue(check != null &amp;&amp; check.contains("SPRING_DATASOURCE_URL"), "The startup error does not name the variable. Read the cause chain of the error.")</ID>
+    <ID>MaxLineLength:DecisionsControllerTest.kt:DecisionsControllerTest$private</ID>
+    <ID>MaxLineLength:ExpirySchedulerGateTest.kt:ExpirySchedulerGateTest$assertFalse(messages.contains("\"$value\""), "the refusal must not echo the value the caller sent: $messages")</ID>
+    <ID>MaxLineLength:ExpirySchedulerGateTest.kt:ExpirySchedulerGateTest$val</ID>
+    <ID>MaxLineLength:GrantServiceDecisionTest.kt:GrantServiceDecisionTest$"The grant request `${request.id}` has no grant to revoke. Only an approved request has a grant. Read the grant request to see its state."</ID>
+    <ID>MaxLineLength:GrantServiceDecisionTest.kt:GrantServiceDecisionTest$"The grant request changed after you read it. Read it again, then retry decide with the version the read returns: a retry with a fresh read can help."</ID>
+    <ID>MaxLineLength:GrantServiceDecisionTest.kt:GrantServiceDecisionTest$"The grant request is `GRANTED`, so a `REFUSE` decision cannot change it. Read the grant request to see its state; only a waiting request takes a decision."</ID>
+    <ID>MaxLineLength:GrantServiceTest.kt:GrantServiceTest$"The grant request changed after you read it. Read it again, then retry remove with the version the read returns: a retry with a fresh read can help."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$"The liveness response at /actuator/health/liveness is not 200 when the database refuses connections. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.liveness.include does not include db."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$"The liveness response body is not the JSON with status UP. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.liveness.include lists livenessState only."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$"The readiness check does not log its failed database check. Read apps/grants/src/test/kotlin/dev/kore/grants/GrantsReadinessTest.kt and check that the test uses CapturedOutput, and read apps/grants/src/main/resources/application.yaml and check that the readiness group includes db."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$"The readiness check does not log the refused database connection. Read apps/grants/src/test/kotlin/dev/kore/grants/GrantsReadinessTest.kt and check that the test keeps the database down at 127.0.0.1:1."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$"The readiness response at /actuator/health/readiness is not 503 when the database refuses connections. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.readiness.include includes db."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$"The readiness response body is not the JSON with status DOWN. Read apps/grants/src/main/resources/application.yaml and check that management.endpoint.health.group.readiness.include includes db."</ID>
+    <ID>MaxLineLength:GrantsReadinessTest.kt:GrantsReadinessTest$val port = checkNotNull(context.environment.getProperty("local.server.port")) { "Spring Boot did not publish local.server.port. Read GrantsReadinessTest.kt and check that the test sets server.port=0." }.toInt()</ID>
+    <ID>MaxLineLength:JdbiGrantStoreTest.kt:JdbiGrantStoreTest$assertThat(store.findRequest("req-1")).isEqualTo(request(id = "req-1", version = 2, state = RequestState.PENDING))</ID>
+    <ID>MaxLineLength:JdbiGrantStoreTest.kt:JdbiGrantStoreTest$val changed = store.saveRequestIfVersion(request(id = "req-1", version = 2, state = RequestState.PENDING), expectedVersion = 1)</ID>
+    <ID>MaxLineLength:JdbiGrantStoreTest.kt:JdbiGrantStoreTest$val changed = store.saveRequestIfVersion(request(id = "req-1", version = 3, state = RequestState.REFUSED), expectedVersion = 1)</ID>
+    <ID>MaxLineLength:MigrateConfigTest.kt:MigrateConfigTest$"The Testcontainers PostgreSQL gives no $what. Check the container that TestDatabase starts, then rerun the migrate test."</ID>
+    <ID>MaxLineLength:MigrateConfigTest.kt:MigrateConfigTest$val expectedUrl = "jdbc:postgresql://${env.getValue("PGHOST")}:${env.getValue("PGPORT")}/${env.getValue("PGDATABASE")}"</ID>
+    <ID>MaxLineLength:TestDatabaseAddressTest.kt:TestDatabaseAddressTest$"KORE_POSTGRESQL_URL names no database. Set KORE_POSTGRESQL_URL to a URL such as ${jdbcUrl("localhost:5432", "/agent")}."</ID>
+    <ID>MaxLineLength:TestDatabaseAddressTest.kt:TestDatabaseAddressTest$"KORE_POSTGRESQL_USER is not set. Set KORE_POSTGRESQL_USER to the user of the server at KORE_POSTGRESQL_URL."</ID>
+    <ID>MaxLineLength:WorkerCallersTest.kt:WorkerCallersTest$callerTokenValidator(REALM_ISSUER).validate(token(issuer = "https://elsewhere.example/realms/other")).hasErrors()</ID>
+    <ID>MaxLineLength:WorkerCallersTest.kt:WorkerCallersTest$val callers = WorkerCallers(JwtDecoder { _ -&gt; throw BadJwtException("The token is expired.") }, log = { _, failure -&gt; logged += failure })</ID>
+    <ID>MaxLineLength:WorkerIdentityDatabaseTest.kt:WorkerIdentityDatabaseTest$fun</ID>
+    <ID>MaxLineLength:WorkerIdentityDatabaseTest.kt:WorkerIdentityDatabaseTest$private val approved = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token")))</ID>
+    <ID>MaxLineLength:WorkerIdentityDatabaseTest.kt:WorkerIdentityDatabaseTest$val identity = newer.issue(agent7, request(secrets = setOf("github-token", "deploy-key"))).identity.workerIdentityId</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:"Usage: WorkerIdentityLauncher &lt;suborg&gt; &lt;egress names, comma separated&gt; &lt;secret names, comma separated&gt; [port]. "</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$?:</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$RefusalCode.BODY_NOT_THE_CALLER -&gt; "Send `requestedBy` as `$LAUNCHER_CLIENT`, and the suborg that the launcher started with."</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$RefusalCode.CALLER_NOT_LISTED -&gt; "Send the call from the launcher client, which is the only client that may issue or revoke here."</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$RefusalCode.GRANT_NOT_APPROVED -&gt; "Send the suborg that the launcher started with and only names in its egress and secrets arguments, or restart the launcher with this suborg and these names."</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$RefusalCode.NO_VALID_TOKEN -&gt; "Send the header `Authorization: Bearer &lt;token&gt;`, with a token of the realm platform for the audience `grants`."</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$exchange.requestMethod == "DELETE" &amp;&amp; path.startsWith("$ROOT/") -&gt; revoke(exchange, path.removePrefix("$ROOT/"))</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$exchange.requestMethod == "GET" &amp;&amp; path == ROOT &amp;&amp; sandboxId != null -&gt; bySandbox(exchange, URLDecoder.decode(sandboxId, StandardCharsets.UTF_8))</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$exchange.requestMethod == "GET" &amp;&amp; path.startsWith("$ROOT/") -&gt; read(exchange, path.removePrefix("$ROOT/"))</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$if (!item.isString) throw BadBody("A name in the field `$field` is not a string.", "Send each name in `$field` as a string, such as api-example.")</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$role = node.get("role")?.takeUnless { it.isNull }?.let { if (it.isString) it.asString() else throw BadBody("The field `role` is not a string.", "Send role as a string, or leave it out.") }</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$throw BadBody("The field `expiresAt` is not a date-time.", "Send it as an ISO 8601 instant, such as 2026-12-22T12:00:00Z.")</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$val</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:internal fun parsePort: Int</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:println("worker identity launcher listening on port ${launcher.port}. It has no authentication: run it on a scratch cluster only.")</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:private const val ROUTES_FIX = "Call POST /api/v1/worker-identities, GET /api/v1/worker-identities?sandboxId=&lt;sandboxId&gt;, or GET and DELETE /api/v1/worker-identities/&lt;workerIdentityId&gt;."</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:val approvals = mapOf(suborg to SuborgApprovals(egress = egress.split(",").toSet(), secrets = secrets.split(",").toSet()))</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncher.kt:val port = try { args.getOrNull(3)?.let(::parsePort) ?: 0 } catch (refused: IllegalArgumentException) { System.err.println(refused.message); exitProcess(2) }</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$WORKER_IDENTITY_FIELDS.forEach { field -&gt; assertTrue(identity.has(field), "The answer lacks the field `$field`: ${found.body()}") }</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$WorkerIdentityLauncher(approvals).apply { start() }.use { test("http://127.0.0.1:${it.port}/api/v1/worker-identities") }</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$assertEquals(json.readTree(issued.body()).text("workerIdentityId"), identity.text("workerIdentityId"), found.body())</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$assertTrue(json.readTree(otherSuborg.body()).text("fix").contains("the suborg that the launcher started with"), otherSuborg.body())</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$private</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$private fun post</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$private fun send: HttpResponse&lt;String&gt;</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$private val approvals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token")))</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:private const val BODY_PATTERN = """{%s"sandboxId":"%s","suborg":"%s","product":"kore","lane":"lane-a","idea":"idea-1","requestedBy":"launcher","egress":%s,"secrets":["github-token"],"expiresAt":"%s"}"""</ID>
+    <ID>MaxLineLength:WorkerIdentityLauncherTest.kt:private val WORKER_IDENTITY_FIELDS = listOf("workerIdentityId", "sandboxId", "suborg", "product", "lane", "idea", "requestedBy", "egress", "secrets", "expiresAt", "state")</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 400 answer of issueWorkerIdentity must name the past expiry case. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 400 answer of issueWorkerIdentity must name the text field case. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 409 answer of issueWorkerIdentity must say that it covers a sandboxId that another suborg holds. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 422 answer of issueWorkerIdentity must name GRANT_NOT_APPROVED. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 503 answer of issueWorkerIdentity must name APPROVALS_OUT_OF_DATE, for a repeat in a process with older approvals. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 503 answer of issueWorkerIdentity must say that the caller can send the call again. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The 503 answer of readWorkerIdentity must name APPROVALS_OUT_OF_DATE, for a read in a process with older approvals. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The answers of issueWorkerIdentity must hold 401, 403 and 503 for the caller. Add them to openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The answers of readWorkerIdentity must hold 401 and 503 for the caller, and 404 for an unknown id or another suborg. Set them in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The answers of revokeWorkerIdentity must hold 401, 403 and 503 for the caller. Add them to openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$"The expiresAt field of WorkerIdentityInput must state that it is at most 24 hours ahead. Set its description in openapi/grants.openapi.json."</ID>
+    <ID>MaxLineLength:WorkerIdentityOpenApiTest.kt:WorkerIdentityOpenApiTest$fun</ID>
+    <ID>MaxLineLength:WorkerIdentityRouteTest.kt:WorkerIdentityRouteTest$fun</ID>
+    <ID>MaxLineLength:WorkerIdentityRouteTest.kt:WorkerIdentityRouteTest$val</ID>
+    <ID>MaxLineLength:WorkerIdentitySandboxTest.kt:WorkerIdentitySandboxTest$approvals = { mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token"))) }</ID>
+    <ID>MaxLineLength:WorkerIdentityTest.kt:WorkerIdentityTest$assertEquals(listOf("worker identity refused sandboxId=sandbox-1 code=CALLER_NOT_LISTED azp=cdn-client"), logLines)</ID>
+    <ID>MaxLineLength:WorkerIdentityTest.kt:WorkerIdentityTest$logLines.contains("worker identity revoked by a withdrawn approval workerIdentityId=wid-1 sandboxId=sandbox-1")</ID>
+    <ID>MaxLineLength:WorkerIdentityTest.kt:WorkerIdentityTest$service.issue(agent7, request(sandboxId = "sandbox-2", expiresAt = clock.now.plus(Duration.ofHours(24)).plusSeconds(1)))</ID>
+    <ID>MaxLineLength:WorkerIdentityTest.kt:WorkerIdentityTest$val identity = service.issue(agent7, request(expiresAt = START.plus(Duration.ofHours(1)))).identity.workerIdentityId</ID>
+    <ID>MaxLineLength:WorkerIdentityTest.kt:WorkerIdentityTest$val lines = logLines.filter { it.contains(identity) &amp;&amp; it.contains("azp=agent-9") &amp;&amp; it.contains("another suborg") }</ID>
+    <ID>MaxLineLength:WorkerIdentityTest.kt:WorkerIdentityTest$val newerApprovals = mapOf("acme" to SuborgApprovals(egress = setOf("api-example"), secrets = setOf("github-token", "deploy-key")))</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"Kubernetes probes are not enabled. Read apps/grants/src/main/resources/application.yaml and set management.endpoint.health.probes.enabled to true."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The chart has no httpGet path in $probe. Read apps/grants/charts/workload/templates/grants.yaml and set $probe to an httpGet probe with a path."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The grants-service flag does not gate apps/grants/**. Read infra/catalog/flags.yaml and set the grants-service gates entry to apps/grants/**."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The grants-service flag must gate exactly one path. Read infra/catalog/flags.yaml and set the grants-service gates list to the single entry apps/grants/**."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The liveness group does not include livenessState: $include. Read apps/grants/src/main/resources/application.yaml and set management.endpoint.health.group.liveness.include to livenessState."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The liveness group includes db: $include. Read apps/grants/src/main/resources/application.yaml and remove db from management.endpoint.health.group.liveness.include."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The liveness probe does not ask /actuator/health/liveness. Read apps/grants/charts/workload/templates/grants.yaml and set the livenessProbe httpGet path to /actuator/health/liveness."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The readiness group does not include readinessState and db: $include. Read apps/grants/src/main/resources/application.yaml and set management.endpoint.health.group.readiness.include to readinessState,db."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"The readiness probe does not ask /actuator/health/readiness. Read apps/grants/charts/workload/templates/grants.yaml and set the readinessProbe httpGet path to /actuator/health/readiness."</ID>
+    <ID>MaxLineLength:WorkloadChartHealthTest.kt:WorkloadChartHealthTest$"application.yaml gives no $name. Read apps/grants/src/main/resources/application.yaml and set $name to the probe states the test names."</ID>
+    <ID>MaxLineLength:WorkloadChartTlsTest.kt:WorkloadChartTlsTest$Regex("""\{[^{}]*(?:\{[^{}]*}[^{}]*)*}""").findAll(body).map { it.value.removeSurrounding("{", "}") }.toList()</ID>
+    <ID>StringShouldBeRawString:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$"[{\"name\":\"x\"}]"</ID>
+    <ID>StringShouldBeRawString:WorkerIdentityRouteTest.kt:WorkerIdentityRouteTest$"\"api-example\",\"api-example\""</ID>
+    <ID>StringShouldBeRawString:WorkerIdentityRouteTest.kt:WorkerIdentityRouteTest$"{\"sandboxId\":\"sandbox-secret-name\""</ID>
+    <ID>StringShouldBeRawString:WorkerIdentityRouteTest.kt:WorkerIdentityRouteTest$"{\"suborg\":\"acme\",\"product\":\"kore\",\"lane\":\"lane-a\",\"idea\":\"idea-1\"," + "\"requestedBy\":\"agent-7\",\"egress\":[\"api-example\"],\"secrets\":[\"github-token\"],\"expiresAt\":\"2026-12-22T12:00:00Z\"}"</ID>
+    <ID>SwallowedException:WorkerIdentityLauncher.kt:WorkerIdentityLauncher$malformed: JacksonException</ID>
+    <ID>UnusedImport:JdbiPolicyStoreTest.kt:import dev.kore.grants.decisions.NO_POLICY_VERSION</ID>
+    <ID>UseCheckOrError:ExpireDueTest.kt:ExpireDueTest.FailingOnceNoticeSink$throw IllegalStateException("The mail server refused the notice.")</ID>
+    <ID>UseOrEmpty:WorkerIdentityLauncherTest.kt:WorkerIdentityLauncherTest$get(field)?.asString() ?: ""</ID>
+    <ID>VarCouldBeVal:ApplicationContextTest.kt:ApplicationContextTest$@Autowired private lateinit var expiryScheduler: ExpiryScheduler</ID>
+    <ID>VarCouldBeVal:ApplicationContextTest.kt:ApplicationContextTest$@Autowired private lateinit var grantService: GrantService</ID>
+    <ID>VarCouldBeVal:ApplicationContextTest.kt:ApplicationContextTest$@Autowired private lateinit var grantStore: GrantStore</ID>
+    <ID>VarCouldBeVal:ApplicationContextTest.kt:ApplicationContextTest$@Autowired private lateinit var policyStore: PolicyStore</ID>
+  </CurrentIssues>
+</SmellBaseline>
