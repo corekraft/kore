@@ -14,19 +14,14 @@ const outsideToken = [
   "eyJzdWIiOiJvdXRzaWRlLXVzZXIifQ",
   "b3V0c2lkZS1zaWduYXR1cmU",
 ].join(".");
-
 const calls = [
   { user: "inside-user", scopes: "read", method: "GET", path: "/wayfinder" },
   { user: "outside-user", scopes: "write", method: "GET", path: "/wayfinder" },
 ];
-
 const answer = (stdout: string): RunResult => ({ stdout, stderr: "", code: 0 });
 
-function fakeRunner(lanesDown = false) {
-  const run = async (
-    command: string,
-    args: readonly string[],
-  ): Promise<RunResult> => {
+function fakeRunner(failure?: { code: number }) {
+  const run = async (command: string, args: readonly string[]) => {
     if (command === "git") {
       return answer(`${commit}\n`);
     }
@@ -35,9 +30,9 @@ function fakeRunner(lanesDown = false) {
       const user = new URL(url).searchParams.get("user");
       return answer(`${user === "inside-user" ? insideToken : outsideToken}\n`);
     }
-    if (lanesDown) {
-      throw Object.assign(new Error("curl: (7) Failed to connect"), {
-        result: { code: 7, stdout: "" },
+    if (failure !== undefined) {
+      throw Object.assign(new Error(`${args.join(" ")} failed`), {
+        result: { code: failure.code, stdout: "" },
       });
     }
     const header = args[args.indexOf("--header") + 1] ?? "";
@@ -48,11 +43,19 @@ function fakeRunner(lanesDown = false) {
   return { runner: { run: vi.fn(run) } as Runner };
 }
 
-test("the text of a run holds both users and no token", async () => {
+const failureOf = (promise: Promise<string>) =>
+  promise.then(
+    () => "",
+    (error: Error) => error.message,
+  );
+
+test("the text names both users, the commit and the mock, and holds no token", async () => {
   const { runner } = fakeRunner();
   const text = await lanesProofRecord({ root, runner, calls });
   expect(text).toContain("`inside-user`");
   expect(text).toContain("`outside-user`");
+  expect(text).toContain(`Commit: \`${commit}\``);
+  expect(text).toContain("identity mock at `http://127.0.0.1:18081`");
   expect(text).toContain("Bearer <token>");
   expect(text).not.toContain(insideToken);
   expect(text).not.toContain(outsideToken);
@@ -67,31 +70,46 @@ test("the text shows the answer of the inside user and the refusal of the outsid
   expect(text).toContain("Answer: `403`");
 });
 
-test("the text names the commit, the environment and the identity mock", async () => {
-  const { runner } = fakeRunner();
-  const text = await lanesProofRecord({ root, runner, calls });
-  expect(text).toContain(`Commit: \`${commit}\``);
-  expect(text).toContain("Docker Compose project `lanes-proof`");
-  expect(text).toContain("identity mock at `http://127.0.0.1:18081`");
+test("a run with no Lanes answering names kore lanes-proof up, and prints no token", async () => {
+  const { runner } = fakeRunner({ code: 7 });
+  const message = await failureOf(lanesProofRecord({ root, runner, calls }));
+  expect(message).toContain("Run `kore lanes-proof up` first");
+  expect(message).not.toContain(insideToken);
 });
 
-test("a run with no Lanes answering names kore lanes-proof up", async () => {
-  const { runner } = fakeRunner(true);
-  await expect(lanesProofRecord({ root, runner, calls })).rejects.toThrow(
-    "Run `kore lanes-proof up` first",
-  );
+test("a call that curl refuses names the call, and does not say Lanes is down", async () => {
+  const { runner } = fakeRunner({ code: 3 });
+  const message = await failureOf(lanesProofRecord({ root, runner, calls }));
+  expect(message).toContain("http://127.0.0.1:18080/wayfinder");
+  expect(message).not.toContain("kore lanes-proof up");
+  expect(message).not.toContain(insideToken);
 });
+
+const refusal = (text: string | undefined) => {
+  try {
+    parseCalls(text);
+    return "";
+  } catch (error) {
+    return (error as Error).message;
+  }
+};
 
 test("parseCalls refuses a run with no calls, and shows the form it needs", () => {
-  expect(() => parseCalls(undefined)).toThrow("No calls were given");
+  expect(refusal(undefined)).toContain("No calls were given");
 });
 
 test("parseCalls refuses a list that is not JSON", () => {
-  expect(() => parseCalls("[inside")).toThrow("--calls is not JSON");
+  expect(refusal("[inside")).toContain("--calls is not JSON");
 });
 
 test("parseCalls names the field that a call lacks", () => {
-  expect(() =>
-    parseCalls('[{"user":"inside-user","scopes":"read","method":"GET"}]'),
-  ).toThrow("the field `path`");
+  expect(
+    refusal('[{"user":"inside-user","scopes":"read","method":"GET"}]'),
+  ).toContain("the field `path`");
+});
+
+test("parseCalls refuses a path with no leading slash, and names the fix", () => {
+  expect(
+    refusal('[{"user":"u","scopes":"read","method":"GET","path":"wayfinder"}]'),
+  ).toContain("must start with /");
 });

@@ -3,36 +3,20 @@ import { lanesProofToken } from "./up.js";
 
 const lanesUrl = "http://127.0.0.1:18080";
 const identityUrl = "http://127.0.0.1:18081";
-const issuer = "http://identity:8081";
 const example =
   '[{"user":"inside-user","scopes":"read","method":"GET","path":"/wayfinder"}]';
 const tokenPattern = /eyJ[\w-]*\.[\w-]*\.[\w-]*/g;
+const notReached = [7, 28, 52, 56];
 
-export interface RecordedCall {
+interface RecordedCall {
   user: string;
   scopes: string;
   method: string;
   path: string;
 }
 
-const fields = ["user", "scopes", "method", "path"] as const;
-
-function requireField(
-  call: Record<string, unknown>,
-  name: string,
-  index: number,
-): string {
-  const value = call[name];
-  if (typeof value !== "string" || value === "") {
-    throw new Error(
-      `Call ${index + 1} has no text in the field \`${name}\`. Each call needs the fields user, scopes, method and path, for example ${example}.`,
-    );
-  }
-  return value;
-}
-
-export function parseCalls(text: string | undefined): RecordedCall[] {
-  if (text === undefined || text.trim() === "") {
+export function parseCalls(text: unknown): RecordedCall[] {
+  if (typeof text !== "string" || text.trim() === "") {
     throw new Error(
       `No calls were given. Run \`kore lanes-proof record --calls '${example}'\` with a JSON list of the calls to record.`,
     );
@@ -41,9 +25,8 @@ export function parseCalls(text: string | undefined): RecordedCall[] {
   try {
     parsed = JSON.parse(text);
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `--calls is not JSON: ${cause}. Pass a JSON list such as ${example}.`,
+      `--calls is not JSON: ${(error as Error).message}. Pass a JSON list such as ${example}.`,
     );
   }
   if (!Array.isArray(parsed) || parsed.length === 0) {
@@ -52,25 +35,30 @@ export function parseCalls(text: string | undefined): RecordedCall[] {
     );
   }
   return parsed.map((entry: unknown, index) => {
-    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+    const call = (entry ?? {}) as Record<string, unknown>;
+    for (const name of ["user", "scopes", "method", "path"]) {
+      if (typeof call[name] !== "string" || call[name] === "") {
+        throw new Error(
+          `Call ${index + 1} has no text in the field \`${name}\`. Each call needs the fields user, scopes, method and path, for example ${example}.`,
+        );
+      }
+    }
+    const { user, scopes, method, path } = call as unknown as RecordedCall;
+    if (!path.startsWith("/")) {
       throw new Error(
-        `Call ${index + 1} is not a JSON object. Each call is an object such as ${example}.`,
+        `Call ${index + 1} has the path \`${path}\`, but a path must start with /. Write \`/${path}\`, for example ${example}.`,
       );
     }
-    const call = entry as Record<string, unknown>;
-    const [user, scopes, method, path] = fields.map((name) =>
-      requireField(call, name, index),
-    ) as [string, string, string, string];
     return { user, scopes, method, path };
   });
 }
 
 function redact(text: string, tokens: string[]): string {
-  const replaced = tokens.reduce(
+  const kept = tokens.reduce(
     (current, token) => current.split(token).join("<token>"),
     text,
   );
-  return replaced.replace(tokenPattern, "<token>");
+  return kept.replace(tokenPattern, "<token>");
 }
 
 async function answerOf(runner: Runner, call: RecordedCall, token: string) {
@@ -93,9 +81,16 @@ async function answerOf(runner: Runner, call: RecordedCall, token: string) {
       status: answered.stdout.slice(cut + 1),
     };
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
+    const raw = error instanceof Error ? error.message : String(error);
+    const cause = redact(raw, [token]);
+    const code = (error as { result?: { code: number } }).result?.code;
+    if (code !== undefined && notReached.includes(code)) {
+      throw new Error(
+        `Lanes did not answer at ${url}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
+      );
+    }
     throw new Error(
-      `Lanes did not answer at ${url}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
+      `curl could not make the call ${call.method} ${url}: ${cause}. Check the method and the path of this call in --calls, then run this command again.`,
     );
   }
 }
@@ -143,7 +138,7 @@ export async function lanesProofRecord({
     "",
     `Commit: \`${commit}\``,
     `Environment: Docker Compose project \`lanes-proof\`, with Lanes at \`${lanesUrl}\`.`,
-    `Mock: identity mock at \`${identityUrl}\`, issuer \`${issuer}\`, which issues the token of each user below.`,
+    `Mock: identity mock at \`${identityUrl}\`, issuer \`http://identity:8081\`, which issues the token of each user below.`,
     "",
     "## Users",
     "",
@@ -162,8 +157,7 @@ export async function lanesProofRecordCommand(input: {
   runner: Runner;
   parsed?: { flags: Map<string, string | boolean> };
 }): Promise<number> {
-  const flag = input.parsed?.flags.get("calls");
-  const calls = parseCalls(typeof flag === "string" ? flag : undefined);
+  const calls = parseCalls(input.parsed?.flags.get("calls"));
   const text = await lanesProofRecord({
     root: input.repository.root,
     runner: input.runner,
