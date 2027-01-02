@@ -10,12 +10,31 @@ function ok(): RunResult {
   return { stdout: "", stderr: "", code: 0 };
 }
 
+function dockerAnswer(args: readonly string[], imported: boolean): RunResult {
+  if (args[0] === "exec" && args.includes("ls")) {
+    return {
+      stdout: imported ? `docker.io/kore-proof/secrets-api:${runId}\n` : "",
+      stderr: "",
+      code: 0,
+    };
+  }
+  return ok();
+}
+
 function raceDouble() {
   const calls: string[] = [];
   let unlabelledNamespace = false;
+  let imported = false;
   const runner: Runner = {
     async run(command, args, options) {
       calls.push([command, ...args].join(" "));
+      if (command === "k3d") {
+        imported = true;
+        return ok();
+      }
+      if (command === "docker") {
+        return dockerAnswer(args, imported);
+      }
       if (command !== "kubectl") {
         return ok();
       }
@@ -77,7 +96,7 @@ describe("the cleanup of the secrets API proof, when a namespace without the pro
         report: () => {},
         runId,
       }),
-    ).rejects.toThrow(/does not carry the label/);
+    ).rejects.toThrow(/create the namespace secrets-api-proof/);
     expect(
       double.calls.filter((line) => line.includes("delete namespace")),
     ).toEqual([]);

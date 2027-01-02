@@ -5,7 +5,11 @@ import {
   waitForOpenBao,
   type WaitClock,
 } from "./secrets-api-proof-wait.live.js";
-import { proofNames } from "./secrets-api-proof.js";
+import {
+  namespaceStays,
+  proofNamespace,
+  proofNames,
+} from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
 const serviceHealth = `${names.openBaoAddress}/v1/sys/health`;
@@ -137,15 +141,17 @@ describe("the live proof waits until its client reaches OpenBao", () => {
     );
     expect(wait.lines[wait.lines.length - 1]).toBe(summary);
     expect(message).toBe(
-      `${summary} Check the Service with ${endpointsStep}, then run the proof again.`,
+      `${summary} Check the Service with ${endpointsStep}. ${namespaceStays(proofNamespace)}`,
     );
+    expect(message).not.toMatch(/run the proof again/i);
   });
 
   test("names the OpenBao logs as the next step when the pod address does not answer either", async () => {
     const wait = waitWith({ podAnswers: false });
     const message = await messageOf(wait.outcome);
     expect(message).toContain(
-      `Check its logs with ${logsStep}, then run the proof again.`,
+      `Check its logs with ${logsStep}. ${namespaceStays(proofNamespace)}`,
     );
+    expect(message).not.toMatch(/run the proof again/i);
   });
 });

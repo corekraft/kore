@@ -1,5 +1,6 @@
 import { CommandError, type RunResult, type Runner } from "../runtime/index.js";
 import {
+  namespaceStays,
   proofContext,
   proofNamespace,
   type ServerAnswer,
@@ -61,11 +62,36 @@ export function expectOk(
   return result.stdout;
 }
 
+export type Attempt = (
+  label: string,
+  action: () => Promise<unknown>,
+  done?: string,
+) => Promise<void>;
+
+export function attemptInto(
+  leftover: string[],
+  report: (line: string) => void,
+) {
+  return async (
+    label: string,
+    action: () => Promise<unknown>,
+    done = `removed ${label}`,
+  ) => {
+    try {
+      await action();
+      report(done);
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      leftover.push(`${label}: ${reason}`);
+    }
+  };
+}
+
 export function parseAnswer(stdout: string): ServerAnswer {
   const parsed = JSON.parse(stdout) as { status?: unknown; body?: unknown };
   if (typeof parsed.status !== "number" || typeof parsed.body !== "string") {
     throw new Error(
-      `The proof client answered with no status and body. Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/proof-client, then run the proof again.`,
+      `The proof client answered with no status and body. Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/proof-client. ${namespaceStays(proofNamespace)}`,
     );
   }
   return { status: parsed.status, body: parsed.body };
@@ -124,7 +150,7 @@ export class ProofCluster {
       expectOk(
         result,
         `the call ${request.method} ${request.url} from the proof client`,
-        `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
+        `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods. ${namespaceStays(proofNamespace)}`,
       ),
     );
   }
@@ -146,7 +172,7 @@ export class ProofCluster {
         JSON.stringify(request),
       ),
       `the broken body of ${request.method} ${request.url} from the proof client`,
-      `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
+      `Check the proof client with kubectl --context ${proofContext} -n ${proofNamespace} get pods. ${namespaceStays(proofNamespace)}`,
     );
   }
 
@@ -161,7 +187,7 @@ export class ProofCluster {
         'jsonpath={range .items[*]}{.metadata.name} {.status.containerStatuses[0].restartCount}{"\\n"}{end}',
       ]),
       `read the restart count of the server pod in ${proofNamespace}`,
-      `Check the server pod with kubectl --context ${proofContext} -n ${proofNamespace} get pods, then run the proof again.`,
+      `Check the server pod with kubectl --context ${proofContext} -n ${proofNamespace} get pods. ${namespaceStays(proofNamespace)}`,
     );
     return restartsOfServer(pods);
   }

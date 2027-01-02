@@ -12,7 +12,11 @@ import {
   configureOpenBao,
   installServer,
 } from "./secrets-api-proof-steps.live.js";
-import { proofNames } from "./secrets-api-proof.js";
+import {
+  namespaceStays,
+  proofNamespace,
+  proofNames,
+} from "./secrets-api-proof.js";
 
 const names = proofNames("0123456789ab");
 
@@ -41,6 +45,29 @@ function clusterAnswering(result: RunResult): ProofCluster {
 
 function answered(stdout: string): RunResult {
   return { stdout, stderr: "", code: 0 };
+}
+
+function runnerForLeftoverBinding(): Runner {
+  return {
+    async run(command, args) {
+      if (
+        command === "kubectl" &&
+        args[2] === "get" &&
+        args[3] === "namespace"
+      ) {
+        return {
+          stdout: "",
+          stderr:
+            'Error from server (NotFound): namespaces "secrets-api-proof" not found',
+          code: 1,
+        };
+      }
+      if (command === "kubectl" && args[3] === "clusterrolebinding") {
+        return answered("clusterrolebinding/b0\n");
+      }
+      return answered("");
+    },
+  };
 }
 
 function namespaceWith(labels: Record<string, string>): RunResult {
@@ -79,12 +106,26 @@ describe("the errors of the secrets API proof name the next command", () => {
 
   test("refuses to remove a stopped run's labelled objects unless the live lock is held, and names the command that holds it", async () => {
     vi.stubEnv("KORE_RUN_LIVE", "");
-    const cluster = clusterAnswering(
-      namespaceWith({ "app.kubernetes.io/part-of": "secrets-api-proof" }),
-    );
-    await expect(preflight(cluster, names, clean)).rejects.toThrow(
-      "mise run secrets-api-proof",
-    );
+    await expect(
+      preflight(new ProofCluster(runnerForLeftoverBinding()), names, clean),
+    ).rejects.toThrow("mise run secrets-api-proof");
+  });
+
+  test("tells the reader to ask the lead in the refusal of a namespace that exists, and names no namespace delete", async () => {
+    const labels = [{}, { "app.kubernetes.io/part-of": "secrets-api-proof" }];
+    for (const value of labels) {
+      const cluster = clusterAnswering(namespaceWith(value));
+      const message = await preflight(cluster, names, clean).then(
+        () => "",
+        (error: unknown) =>
+          error instanceof Error ? error.message : String(error),
+      );
+      expect(message).toMatch(/ask your lead/i);
+      expect(message).toContain(namespaceStays(proofNamespace));
+      expect(message).not.toMatch(/run the proof again/i);
+      expect(message).not.toMatch(/delete namespace/i);
+      expect(message).not.toMatch(/delete it/i);
+    }
   });
 
   test("gives the caller's own next step in the error of a failed call, and no generic cluster check", () => {
@@ -100,22 +141,36 @@ describe("the errors of the secrets API proof name the next command", () => {
     );
     expect(message).not.toContain("cluster-info");
   });
+});
 
+describe("the errors of the proof client and OpenBao name the next command", () => {
   test("names the context and the namespace in the command that reads the OpenBao logs when OpenBao refuses a call", async () => {
     const cluster = clusterAnswering(
       answered(JSON.stringify({ status: 503, body: "" })),
     );
-    await expect(
-      configureOpenBao(cluster, names, "root", "seeded", "policy"),
-    ).rejects.toThrow(
+    const message = await configureOpenBao(
+      cluster,
+      names,
+      "root",
+      "seeded",
+      "policy",
+    ).then(
+      () => "",
+      (error: unknown) =>
+        error instanceof Error ? error.message : String(error),
+    );
+    expect(message).toContain(
       "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/openbao",
     );
+    expect(message).toContain(namespaceStays(proofNamespace));
+    expect(message).not.toMatch(/run the proof again/i);
   });
 
   test("names the context and the namespace in the command that reads the proof client logs when the client answers nothing", () => {
     expect(() => parseAnswer("{}")).toThrow(
       "kubectl --context k3d-kore-local -n secrets-api-proof logs deployment/proof-client",
     );
+    expect(() => parseAnswer("{}")).toThrow(namespaceStays(proofNamespace));
   });
 });
 
@@ -158,6 +213,8 @@ describe("the server install failure prints no value", () => {
     );
     expect(error).toContain("secrets-api-7d9f 0/1 CrashLoopBackOff 3");
     expect(error).toContain("server stopped at its start");
+    expect(error).toContain(namespaceStays(proofNamespace));
+    expect(error).not.toMatch(/run the proof again/i);
     expect(error).not.toContain(leaked);
   });
 });

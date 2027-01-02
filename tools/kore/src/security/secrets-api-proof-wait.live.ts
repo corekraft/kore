@@ -1,4 +1,5 @@
 import {
+  namespaceStays,
   proofContext,
   proofNamespace,
   type ProofNames,
@@ -10,8 +11,8 @@ const waitBudgetMs = 60_000;
 const tryTimeoutMs = 2_000;
 const tryPauseMs = 1_000;
 const healthPath = "/v1/sys/health";
-const endpointsStep = `Check the Service with kubectl --context ${proofContext} -n ${proofNamespace} get endpoints openbao, then run the proof again.`;
-const logsStep = `Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/openbao, then run the proof again.`;
+const endpointsStep = `Check the Service with kubectl --context ${proofContext} -n ${proofNamespace} get endpoints openbao. ${namespaceStays(proofNamespace)}`;
+const logsStep = `Check its logs with kubectl --context ${proofContext} -n ${proofNamespace} logs deployment/openbao. ${namespaceStays(proofNamespace)}`;
 
 export interface WaitClock {
   now(): number;

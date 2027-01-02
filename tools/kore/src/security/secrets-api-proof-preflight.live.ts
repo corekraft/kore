@@ -1,4 +1,5 @@
 import {
+  namespaceStays,
   proofContext,
   proofLabelSelector,
   proofPartOfKey,
@@ -28,8 +29,12 @@ export function namespaceIsProofs(namespaceJson: string): boolean {
   return parsed.metadata?.labels?.[proofPartOfKey] === proofPartOfValue;
 }
 
+export function existingNamespaceRefusal(names: ProofNames): string {
+  return `The namespace ${names.namespace} already exists in kore-local. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}. ${namespaceStays(names.namespace)}`;
+}
+
 export function unlabelledNamespaceRefusal(names: ProofNames): string {
-  return `The namespace ${names.namespace} already exists in kore-local, and it does not carry the label ${proofLabelSelector}. The proof labels every namespace it makes, so this one is not the proof's, and the proof refuses to delete it. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}. Delete it by name only if nothing needs it, then run the proof again.`;
+  return `The namespace ${names.namespace} already exists in kore-local, and it does not carry the label ${proofLabelSelector}. The proof labels every namespace it makes, so this one is not the proof's. The proof refuses to start while the namespace exists and never removes a namespace. Check what it holds with kubectl --context ${proofContext} get all -n ${names.namespace}. ${namespaceStays(names.namespace)}`;
 }
 
 export function liveLockRefusal(): string {
@@ -48,13 +53,13 @@ export async function preflight(
     "-o",
     "json",
   ]);
-  let namespaceLeft = false;
   if (probe.code === 0) {
     if (!namespaceIsProofs(probe.stdout)) {
       throw new Error(unlabelledNamespaceRefusal(names));
     }
-    namespaceLeft = true;
-  } else if (!/NotFound/.test(probe.stderr)) {
+    throw new Error(existingNamespaceRefusal(names));
+  }
+  if (!/NotFound/.test(probe.stderr)) {
     expectOk(
       probe,
       `read the namespace ${names.namespace}`,
@@ -68,14 +73,11 @@ export async function preflight(
     clean.root,
     clean.files,
   );
-  if (!namespaceLeft && bindings === "" && noLeftovers(leftovers)) {
+  if (bindings === "" && noLeftovers(leftovers)) {
     return;
   }
   if (process.env.KORE_RUN_LIVE !== "1") {
     throw new Error(liveLockRefusal());
-  }
-  if (namespaceLeft) {
-    await deleteLabelled(cluster, ["delete", "namespace", names.namespace]);
   }
   if (bindings !== "") {
     await deleteLabelled(cluster, [

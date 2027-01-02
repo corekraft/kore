@@ -14,6 +14,8 @@ export type JsonWebKey = JsonWebKeyInput["key"] & {
 };
 
 export const proofNamespace = "secrets-api-proof";
+export const namespaceStays = (namespace: string): string =>
+  `The namespace ${namespace} stays, and a new run refuses while it exists. Ask your lead; only a person removes the namespace.`;
 export const proofPartOfKey = "app.kubernetes.io/part-of";
 export const proofPartOfValue = "secrets-api-proof";
 export const proofLabelSelector = `${proofPartOfKey}=${proofPartOfValue}`;
@@ -21,6 +23,11 @@ export const proofNodeContainer = "k3d-kore-local-server-0";
 export const proofContext = "k3d-kore-local";
 export const proofSuborg = "proof";
 export const otherSuborg = "other";
+export const proofDeployments = [
+  "openbao",
+  "proof-client",
+  "secrets-api",
+] as const;
 export const proofService = "billing";
 export const proofSecretName = "api-key";
 export const proofSecretPath = `${proofService}/${proofSecretName}`;
