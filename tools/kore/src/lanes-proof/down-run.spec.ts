@@ -1,6 +1,7 @@
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { lanesProofDownRun } from "./down-run.js";
+import { lanesProofCommand } from "./up.js";
 
 const root = "/work/kore";
 const file = `${root}/tools/kore/src/lanes-proof/compose.yaml`;
@@ -18,6 +19,19 @@ function fakeRunner() {
 test("down <run name> stops only that run, and removes no image", async () => {
   const { runner, calls } = fakeRunner();
   await lanesProofDownRun({ root, runner }, "lanes-proof-3f9a1c2d4e5f-a1b2c3");
+  expect(calls).toEqual([
+    `${compose} -p lanes-proof-3f9a1c2d4e5f-a1b2c3 -f ${file} down --volumes --remove-orphans`,
+  ]);
+});
+
+test("the down command with a run name stops that run, and removes no image", async () => {
+  const { runner, calls } = fakeRunner();
+  await lanesProofCommand({
+    action: "down",
+    parsed: { positional: ["lanes-proof-3f9a1c2d4e5f-a1b2c3"], flags: new Map() },
+    repository: { root },
+    runner,
+  });
   expect(calls).toEqual([
     `${compose} -p lanes-proof-3f9a1c2d4e5f-a1b2c3 -f ${file} down --volumes --remove-orphans`,
   ]);
