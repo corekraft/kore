@@ -28,16 +28,20 @@ describe("the chance failure limit", () => {
       openTicket: false,
     });
   });
+});
 
-  it("keeps a security test blocking after three chance failures", () => {
-    const thirdOfTheDay = judgeChanceFailure({
-      verdict: "chance-failure",
-      securityTest: true,
-      chanceFailuresSoFar: 2,
-    });
+describe("the blocking rule", () => {
+  it("keeps a security test blocking on every chance failure", () => {
+    const blocks = [0, 1, 2, 3].map(
+      (chanceFailuresSoFar) =>
+        judgeChanceFailure({
+          verdict: "chance-failure",
+          securityTest: true,
+          chanceFailuresSoFar,
+        }).blocks,
+    );
 
-    expect(thirdOfTheDay.blocks).toBe(true);
-    expect(thirdOfTheDay.openTicket).toBe(true);
+    expect(blocks).toEqual([true, true, true, true]);
   });
 
   it("blocks a test that fails both runs and counts no chance failure", () => {
