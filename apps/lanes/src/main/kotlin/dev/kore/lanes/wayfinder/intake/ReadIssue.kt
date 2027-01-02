@@ -5,6 +5,7 @@ import dev.kore.lanes.flags.isOn
 import dev.kore.lanes.github.GitHubPort
 import dev.kore.lanes.github.GitHubResult
 import dev.kore.lanes.github.IssueView
+import dev.kore.lanes.api.ErrorBody
 import dev.kore.lanes.github.githubRefusalBody
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
@@ -58,6 +59,7 @@ class ReadIssueController(
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        if (!isOn(CLAIMS_FLAG, flags)) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOff())
         return when (val result = reader.read(issue)) {
             is GitHubResult.Done -> ResponseEntity.ok(result.value)
             is GitHubResult.Refused ->
@@ -69,10 +71,18 @@ class ReadIssueController(
     private fun statusOf(code: String): HttpStatus =
         if (code == "issue-not-found") HttpStatus.NOT_FOUND else HttpStatus.SERVICE_UNAVAILABLE
 
+    private fun claimsOff() =
+        ErrorBody(
+            code = "not-enabled",
+            message = "Lanes could not read the issue because the flag lanes-claims is off, so it asked GitHub for nothing.",
+            next = "Turn on the flag lanes-claims through `harness flag activate` after its proof is recorded. Then call this route again.",
+        )
+
     companion object {
         const val PATH = "/wayfinder/intake/{issue}"
         const val FLAG = WayfinderController.FLAG
         const val READ_SCOPE = WayfinderController.READ_SCOPE
+        const val CLAIMS_FLAG = "lanes-claims"
     }
 }
 

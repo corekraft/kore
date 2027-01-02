@@ -19,6 +19,7 @@ class ReadIssueTest {
     private val port = mock(GitHubPort::class.java)
     private val gate = mock(BearerGate::class.java)
     private val flagOn: FlagSource = { flagName -> flagName == "lanes-wayfinder" }
+    private val flagsOn: FlagSource = { flagName -> flagName == "lanes-wayfinder" || flagName == "lanes-claims" }
 
     @Test
     fun `an issue gives the login of its author`() {
@@ -62,11 +63,25 @@ class ReadIssueTest {
     }
 
     @Test
-    fun `answers 200 with the title, text, author login and account type when the gate admits the call`() {
+    fun `answers 503 with the code not-enabled and calls no port while the lanes-claims flag is off`() {
         given(gate.check("Bearer read-token", "read")).willReturn(GateVerdict.Admitted("caller"))
         given(port.issue(7)).willReturn(GitHubResult.Done(issueView(authorLogin = "junners")))
 
         val response = ReadIssueController(gate, flagOn, ReadIssue(port)).read(7, "Bearer read-token")
+
+        val error = response.body as ErrorBody
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(error.code).isEqualTo("not-enabled")
+        assertThat(error.message).contains("lanes-claims")
+        verifyNoInteractions(port)
+    }
+
+    @Test
+    fun `answers 200 with the title, text, author login and account type when the gate admits the call`() {
+        given(gate.check("Bearer read-token", "read")).willReturn(GateVerdict.Admitted("caller"))
+        given(port.issue(7)).willReturn(GitHubResult.Done(issueView(authorLogin = "junners")))
+
+        val response = ReadIssueController(gate, flagsOn, ReadIssue(port)).read(7, "Bearer read-token")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isEqualTo(
@@ -79,7 +94,7 @@ class ReadIssueTest {
         given(gate.check("Bearer read-token", "read")).willReturn(GateVerdict.Admitted("caller"))
         given(port.issue(99)).willReturn(GitHubResult.Refused("issue-not-found", "GitHub has no issue 99.", 99))
 
-        val response = ReadIssueController(gate, flagOn, ReadIssue(port)).read(99, "Bearer read-token")
+        val response = ReadIssueController(gate, flagsOn, ReadIssue(port)).read(99, "Bearer read-token")
 
         val error = response.body as ErrorBody
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
