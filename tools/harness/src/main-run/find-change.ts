@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import {
   type FailedTest,
@@ -17,6 +18,7 @@ export type FindChangeResult =
     };
 
 export interface WorktreeHost {
+  hasWorktree(path: string): boolean;
   addWorktree(sha: string, path: string): void;
   removeWorktree(path: string): void;
   runTest(path: string, command: readonly string[]): boolean;
@@ -74,17 +76,35 @@ export function worktreeTest(
   }
   return (sha) => {
     const path = join(scratchRoot, `suspect-${sha}`);
-    host.addWorktree(sha, path);
-    try {
-      return host.runTest(path, command);
-    } finally {
+    if (host.hasWorktree(path)) {
       host.removeWorktree(path);
     }
+    host.addWorktree(sha, path);
+    let outcome: { readonly passes: boolean } | { readonly error: unknown };
+    try {
+      outcome = { passes: host.runTest(path, command) };
+    } catch (error) {
+      outcome = { error };
+    }
+    try {
+      host.removeWorktree(path);
+    } catch (removeError) {
+      if (!("error" in outcome)) {
+        throw removeError;
+      }
+    }
+    if ("error" in outcome) {
+      throw outcome.error;
+    }
+    return outcome.passes;
   };
 }
 
 export function gitWorktreeHost(repoRoot: string): WorktreeHost {
   return {
+    hasWorktree(path) {
+      return existsSync(path);
+    },
     addWorktree(sha, path) {
       try {
         execFileSync("git", ["worktree", "add", "--detach", path, sha], {
@@ -98,10 +118,16 @@ export function gitWorktreeHost(repoRoot: string): WorktreeHost {
       }
     },
     removeWorktree(path) {
-      execFileSync("git", ["worktree", "remove", "--force", path], {
-        cwd: repoRoot,
-        stdio: "pipe",
-      });
+      try {
+        execFileSync("git", ["worktree", "remove", "--force", path], {
+          cwd: repoRoot,
+          stdio: "pipe",
+        });
+      } catch (error) {
+        throw new Error(
+          `Could not remove the worktree at \`${path}\`. ${errorText(error)} Remove it with \`git worktree remove --force ${path}\`.`,
+        );
+      }
     },
     runTest(path, command) {
       const [program = "", ...args] = command;
@@ -109,6 +135,11 @@ export function gitWorktreeHost(repoRoot: string): WorktreeHost {
       if (result.error !== undefined) {
         throw new Error(
           `The test command \`${command.join(" ")}\` could not start in \`${path}\`. Pass a command that runs on this host, such as \`mise run test-related <file>\`.`,
+        );
+      }
+      if (result.status === null) {
+        throw new Error(
+          `The test command \`${command.join(" ")}\` was stopped by signal ${result.signal ?? "none"} in \`${path}\`. A stopped run is not a red test. Run the group again.`,
         );
       }
       return result.status === 0;

@@ -29,6 +29,7 @@ function mockHost(testPasses: boolean) {
   return {
     addWorktree: vi.fn<WorktreeHost["addWorktree"]>(),
     removeWorktree: vi.fn<WorktreeHost["removeWorktree"]>(),
+    hasWorktree: vi.fn<WorktreeHost["hasWorktree"]>(() => false),
     runTest: vi.fn<WorktreeHost["runTest"]>(() => testPasses),
   };
 }
@@ -101,6 +102,42 @@ describe("the worktree runner", () => {
     expect(host.removeWorktree).toHaveBeenCalledTimes(ALL_SHAS.length);
   });
 
+  it("removes a worktree that a stopped run left at the same path, before it adds one", () => {
+    const host = mockHost(true);
+    host.hasWorktree.mockReturnValue(true);
+
+    worktreeTest(host, SCRATCH, COMMAND)("commit-1");
+
+    expect(host.removeWorktree.mock.invocationCallOrder[0]).toBeLessThan(
+      host.addWorktree.mock.invocationCallOrder[0] ?? Number.NaN,
+    );
+  });
+
+  it("keeps the test error when removing the worktree also fails", () => {
+    const host = mockHost(true);
+    host.runTest.mockImplementation(() => {
+      throw new Error("the test run broke");
+    });
+    host.removeWorktree.mockImplementation(() => {
+      throw new Error("the removal broke");
+    });
+
+    expect(() => worktreeTest(host, SCRATCH, COMMAND)("commit-1")).toThrow(
+      "the test run broke",
+    );
+  });
+
+  it("reports a removal error when the test passed but the worktree stayed", () => {
+    const host = mockHost(true);
+    host.removeWorktree.mockImplementation(() => {
+      throw new Error("the removal broke");
+    });
+
+    expect(() => worktreeTest(host, SCRATCH, COMMAND)("commit-1")).toThrow(
+      "the removal broke",
+    );
+  });
+
   it("refuses an empty test command, and says what to pass", () => {
     expect(() => worktreeTest(mockHost(true), SCRATCH, [])).toThrow(
       "The test command is empty. Pass the command that runs the failed test, such as `mise run test-related <file>`.",
@@ -121,6 +158,38 @@ describe("the git worktree host", () => {
       ),
     ).toThrow(
       "The test command `mise run test-related tools/harness/src/flow/index.spec.ts` could not start in `/repo/.kore/tmp/suspect-commit-1`.",
+    );
+  });
+
+  it("refuses a test run that a signal stopped, and names the signal", () => {
+    vi.mocked(spawnSync).mockReturnValue({
+      status: null,
+      signal: "SIGKILL",
+    } as never);
+
+    expect(() =>
+      gitWorktreeHost("/repo").runTest(
+        "/repo/.kore/tmp/suspect-commit-1",
+        COMMAND,
+      ),
+    ).toThrow(
+      "The test command `mise run test-related tools/harness/src/flow/index.spec.ts` was stopped by signal SIGKILL in `/repo/.kore/tmp/suspect-commit-1`.",
+    );
+  });
+
+  it("names the path and the fix when git cannot remove a worktree", () => {
+    vi.mocked(execFileSync).mockImplementation(() => {
+      throw Object.assign(new Error("git failed"), {
+        stderr: Buffer.from("fatal: is dirty\n"),
+      });
+    });
+
+    expect(() =>
+      gitWorktreeHost("/repo").removeWorktree(
+        "/repo/.kore/tmp/suspect-commit-9",
+      ),
+    ).toThrow(
+      "Could not remove the worktree at `/repo/.kore/tmp/suspect-commit-9`. fatal: is dirty Remove it with `git worktree remove --force /repo/.kore/tmp/suspect-commit-9`.",
     );
   });
 
