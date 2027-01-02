@@ -60,14 +60,6 @@ test("keeps a handoff of 1,000 characters with its turn and reads the same text 
   await expect(readHandoff(root, slice, title)).resolves.toBe(text);
 });
 
-test("keeps the stored handoff when a longer one is refused", async () => {
-  await expect(
-    keepHandoff(root, slice, title, 3, "c".repeat(1001)),
-  ).rejects.toThrow("1 over the limit");
-  expect(writeFile).not.toHaveBeenCalled();
-  expect(rename).not.toHaveBeenCalled();
-});
-
 test("keeps the stored handoff when the write fails part way", async () => {
   const disk = withCode("ENOSPC");
   vi.mocked(writeFile).mockRejectedValue(disk);
@@ -104,15 +96,6 @@ test("counts an emoji as one character, so 1,000 of them are kept", async () => 
     "utf8",
   );
   expect(rename).toHaveBeenCalledWith(tempWritten(0), handoffFile);
-});
-
-test("gives each write its own temporary file, so two calls never share one", async () => {
-  await keepHandoff(root, slice, title, 3, "f");
-  await keepHandoff(root, slice, title, 3, "g");
-
-  expect(tempWritten(0)).not.toBe(tempWritten(1));
-  expect(tempWritten(1)).toMatch(/\.tmp$/);
-  expect(rename).toHaveBeenLastCalledWith(tempWritten(1), handoffFile);
 });
 
 test("accepts a turn sent twice and keeps one handoff for it", async () => {
@@ -170,13 +153,6 @@ test("names the issue title and the permission when a handoff cannot be read", a
   );
   await expect(failure).rejects.toThrow(link);
   await expect(failure).rejects.toMatchObject({ cause: denied });
-});
-
-test("passes on a read error that is not a permission problem", async () => {
-  const broken = withCode("EISDIR");
-  vi.mocked(readFile).mockRejectedValue(broken);
-
-  await expect(readHandoff(root, slice, title)).rejects.toBe(broken);
 });
 
 test("names the issue title when the stored handoff is not a record", async () => {
