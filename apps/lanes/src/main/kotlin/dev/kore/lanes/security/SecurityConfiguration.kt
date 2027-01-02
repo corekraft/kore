@@ -60,6 +60,7 @@ class SecurityConfiguration {
                     "/claims/*/end",
                     NextClaimController.PATH,
                     "/lanes/*/record",
+                    "/wayfinder/slices/*/blockers",
                 )
             }
             .exceptionHandling {
@@ -95,6 +96,7 @@ class SecurityConfiguration {
                     "/claims/*/give-back",
                     "/claims/*/end",
                     "/lanes/*/record",
+                    "/wayfinder/slices/*/blockers",
                     LinkedIssuesController.PATH,
                     NextClaimController.PATH,
                     "/actuator/health",

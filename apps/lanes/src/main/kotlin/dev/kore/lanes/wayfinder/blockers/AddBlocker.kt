@@ -48,8 +48,8 @@ sealed interface LinksOutcome {
 class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeWriter) {
     fun add(slice: String, key: String, blocker: Any, version: Long, caller: String): AddOutcome {
         val log = changes.read(changes.lastVersion())
-        if (!isAccepted(slice, log)) return AddOutcome.Refused(unknownSlice(slice))
-        if (!isAccepted(blocker.toString(), log)) return AddOutcome.Refused(unknownSlice(blocker.toString()))
+        if (!isAccepted(slice, log)) return AddOutcome.Refused(unknownSlice(slice, "Lanes stored no blocker."))
+        if (!isAccepted(blocker.toString(), log)) return AddOutcome.Refused(unknownSlice(blocker.toString(), "Lanes stored no blocker."))
         return when (val answer = keyed.append(key, BLOCKER_ADDED, linkedMapOf("slice" to slice, "blocker" to blocker), caller, version)) {
             is KeyedAppend.Stored -> AddOutcome.Added(slice, blocker, answer.change.version)
             is KeyedAppend.Replayed -> AddOutcome.Added(slice, blocker, answer.change.version)
@@ -59,7 +59,7 @@ class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeW
 
     fun linksOf(slice: String): LinksOutcome {
         val log = changes.read(changes.lastVersion())
-        if (!isAccepted(slice, log)) return LinksOutcome.UnknownSlice(unknownSlice(slice))
+        if (!isAccepted(slice, log)) return LinksOutcome.UnknownSlice(unknownSlice(slice, "it has no blockers to show."))
         val blockers = log.filter { it.kind == BLOCKER_ADDED && it.body["slice"]?.toString() == slice }.mapNotNull { it.body["blocker"] }
         val waiting = log.filter { it.kind == BLOCKER_ADDED && it.body["blocker"]?.toString() == slice }.mapNotNull { it.body["slice"] }
         return LinksOutcome.Found(SliceLinks(slice, log.lastOrNull()?.version ?: 0L, blockers, waiting))
@@ -67,11 +67,11 @@ class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeW
 
     private fun isAccepted(slice: String, log: List<StoredChange>): Boolean = log.any { it.kind == SLICE_ACCEPTED && it.body["slice"]?.toString() == slice }
 
-    private fun unknownSlice(slice: String) =
+    private fun unknownSlice(slice: String, outcome: String) =
         ErrorBody(
             code = "unknown-slice",
-            message = "No slice `$slice` has an accepted change in the Wayfinder change log, so Lanes stored no blocker.",
-            next = "Send the id of an accepted slice, or accept the slice first, then call this route again. GET /wayfinder shows the version of the log.",
+            message = "No slice `$slice` has an accepted change in the Wayfinder change log, so $outcome",
+            next = "Send the id of an accepted slice, or accept the slice first, then try again. GET /wayfinder shows the version of the log.",
         )
 
     companion object {
@@ -113,7 +113,7 @@ fun parseAddBlocker(body: String?): AddBlockerRequest {
         }
     val versionNode = node.get("version")
     if (versionNode == null || !versionNode.isIntegralNumber || !versionNode.canConvertToLong() || versionNode.asLong() < 0) {
-        refuse("The body has no version. Send the field version as the version that GET /wayfinder/slices/{issue}/blockers returned.", NO_BODY_NEXT)
+        refuse("The field version is missing or is not a whole number of zero or more. Send the version that GET /wayfinder/slices/{issue}/blockers returned.", NO_BODY_NEXT)
     }
     return AddBlockerRequest(blocker, versionNode.asLong())
 }
@@ -211,11 +211,9 @@ class BlockersConfiguration {
     }
 
     private companion object {
-        val NO_DATABASE =
-            ErrorBody(
-                code = "not-enabled",
-                message = "No Lanes database is set, so the blockers of a slice have no storage. Set spring.datasource.url to the Lanes database.",
-                next = "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again.",
-            )
+        val NO_DATABASE = ErrorBody(
+            code = "not-enabled", message = "No Lanes database is set, so the blockers of a slice have no storage. Set spring.datasource.url to the Lanes database.",
+            next = "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again.",
+        )
     }
 }
