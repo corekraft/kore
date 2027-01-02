@@ -26,6 +26,27 @@ const checkoutBuildLock =
       waitMs: buildLockWaitMs,
     });
 
+async function refuseMovedCheckout(
+  runner: Runner,
+  root: string,
+  commit: string,
+) {
+  const git = async (args: string[]) =>
+    (await runner.run("git", args, { cwd: root })).stdout.trim();
+  const head = await git(["rev-parse", "HEAD"]);
+  if (head !== commit) {
+    throw new Error(
+      `HEAD is ${head}, not ${commit}, because the checkout changed while up waited for the build lock. Check out ${commit}, or run \`kore lanes-proof up\` again.`,
+    );
+  }
+  const status = await git(["status", "--porcelain"]);
+  if (status !== "") {
+    throw new Error(
+      `the checkout has changes made while up waited for the build lock: ${status.split("\n").join(", ")}. Commit or undo them, then run \`kore lanes-proof up\` again.`,
+    );
+  }
+}
+
 async function publishedAddress(
   run: (args: string[]) => Promise<{ stdout: string }>,
   hint: string,
@@ -93,13 +114,14 @@ export async function lanesProofUp(scope: LanesProofScope) {
     [
       "the image build",
       () =>
-        (scope.withBuildLock ?? checkoutBuildLock(root))(() =>
-          runner.run(
+        (scope.withBuildLock ?? checkoutBuildLock(root))(async () => {
+          await refuseMovedCheckout(runner, root, commit);
+          return runner.run(
             "./gradlew",
             ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
             { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
-          ),
-        ),
+          );
+        }),
     ],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],

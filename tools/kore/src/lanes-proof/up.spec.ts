@@ -33,6 +33,7 @@ function fakeRunner(
   dirty = "",
   code = 7,
   published = publishedPort,
+  later: { head?: string; status?: string } = {},
 ) {
   const calls: string[] = [];
   const run = async (
@@ -47,8 +48,20 @@ function fakeRunner(
       });
     }
     const answers: [boolean, string][] = [
-      [args.includes("--porcelain"), dirty],
-      [command === "git", `${commit}\n`],
+      [
+        args.includes("--porcelain"),
+        later.status !== undefined &&
+        calls.filter((call) => call.endsWith("status --porcelain")).length > 1
+          ? later.status
+          : dirty,
+      ],
+      [
+        command === "git",
+        later.head !== undefined &&
+        calls.filter((call) => call.endsWith("rev-parse HEAD")).length > 1
+          ? `${later.head}\n`
+          : `${commit}\n`,
+      ],
       [args.includes("port"), published],
     ];
     const stdout = answers.find(([match]) => match)?.[1] ?? "";
@@ -148,6 +161,27 @@ test("up waits for a build lock that another run holds, and builds after it is r
     clearTimeout(release);
     await rm(checkout, { recursive: true, force: true });
   }
+});
+
+test("up refuses a checkout whose HEAD moved while it waited for the build lock, and builds nothing", async () => {
+  const moved = "8a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
+  const { runner, calls } = fakeRunner(undefined, "", 7, publishedPort, {
+    head: moved,
+  });
+  await expect(start(runner)).rejects.toThrow(
+    `lanes-proof up stopped at the image build: HEAD is ${moved}, not ${commit}, because the checkout changed while up waited for the build lock. Check out ${commit}, or run \`kore lanes-proof up\` again.`,
+  );
+  expect(at(calls, "jibDockerBuild")).toBe(-1);
+});
+
+test("up refuses a checkout that gained an edit while it waited for the build lock, and builds nothing", async () => {
+  const { runner, calls } = fakeRunner(undefined, "", 7, publishedPort, {
+    status: " M src/a.ts",
+  });
+  await expect(start(runner)).rejects.toThrow(
+    "lanes-proof up stopped at the image build: the checkout has changes made while up waited for the build lock: M src/a.ts. Commit or undo them, then run `kore lanes-proof up` again.",
+  );
+  expect(at(calls, "jibDockerBuild")).toBe(-1);
 });
 
 test("up stops before Lanes starts when the migration fails, and names the step", async () => {
