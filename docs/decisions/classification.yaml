@@ -1877,6 +1877,11 @@
       "home": "platform",
       "why": "It changes the lane, envoy and lane-lead rules that bind every product, and names Wayfinder as the source of truth for accepted work.",
     },
+  "0517":
+    {
+      "home": "identity",
+      "why": "Decides that only the owner holds the Lanes scope open-lane, and that an agent uses it only through token exchange with a token that the owner gave it, which the identity domain owns.",
+    },
   "0519":
     {
       "home": "platform",
