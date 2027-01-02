@@ -53,6 +53,12 @@ A GitHub account whose complete issues Wayfinder accepts with no review. The
 trust comes from the account and never from a name in the text.
 _Avoid_: Member, sender, known author
 
+**Wayfinder reviewer**:
+The role that reads one outside issue and recommends one action for it, in a
+fixed JSON form. It has no tools and never calls Lanes. Code checks its answer
+and sends it on. It is not the principles review.
+_Avoid_: Reviewer, judge, triage agent
+
 **Turn**:
 The work of one new agent on one leaf, from its packet to the finish. The agent
 calls the finish after the merge, with a runtime proof and a handoff.
