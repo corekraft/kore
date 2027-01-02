@@ -203,6 +203,31 @@ test("fails the render for an agent client that names open-lane, and says only t
   );
 });
 
+test("fails the render for a test client that names open-lane with the flag off, so the refusal holds on and off", async () => {
+  await assert.rejects(
+    withClients([
+      {
+        name: "test-lanes-session",
+        clientId: "spiffe://cluster.local/ns/keycloak/sa/test-lanes-session",
+        credential: "federated-jwt",
+        displayName: "Test client for a Lanes session",
+        audience: "lanes",
+        suborg: "factory",
+        product: "lanes",
+        scopes: ["read", "open-lane"],
+      },
+    ], ["--set", "allowTestClients=true", "--set", "lanesServiceClient.issuer=https://kubernetes.default.svc.cluster.local"]),
+    /The agent client "test-lanes-session" names the scope "open-lane", which only the owner holds/,
+  );
+});
+
+test("the scope refusal lists the Lanes scopes an agent may name, and leaves open-lane out", async () => {
+  await assert.rejects(
+    withClients([{ ...laneClient, scopes: ["read", "delete-all"] }]),
+    /Use one of read, set-weight, write-request-state, admit, make-claim, order-queue, write-lane-record, read-lane-record\./,
+  );
+});
+
 test("fails the render for a lanes client that names no scope, and names the audience", async () => {
   await assert.rejects(
     withClients([{ ...laneClient, scopes: [] }]),

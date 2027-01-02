@@ -39,14 +39,17 @@
 {{- end }}
 {{- end }}
 {{- if and (eq $audience "lanes") (not .scopes) }}
-{{- fail (printf "The agent client %q names the audience %q but no scopes. Name the Lanes scopes the client takes in scopes. Use one of %s." .name $audience (join ", " $laneScopes)) }}
+{{- fail (printf "The agent client %q names the audience %q but no scopes. Name the Lanes scopes the client takes in scopes. Use one of %s." .name $audience (join ", " (without $laneScopes "open-lane"))) }}
 {{- end }}
 {{- if and .scopes (ne $audience "lanes") }}
 {{- fail (printf "The agent client %q names scopes, which need the audience lanes. Set audience to lanes, or remove scopes." .name) }}
 {{- end }}
 {{- range .scopes }}
+{{- if eq . "open-lane" }}
+{{- fail (printf "The agent client %q names the scope %q, which only the owner holds. Remove open-lane from scopes. An agent uses it only through token exchange, with a token that the owner gave it." $client.name .) }}
+{{- end }}
 {{- if not (has . $laneScopes) }}
-{{- fail (printf "The agent client %q names the scope %q, which is not a Lanes scope. Use one of %s." $client.name . (join ", " $laneScopes)) }}
+{{- fail (printf "The agent client %q names the scope %q, which is not a Lanes scope. Use one of %s." $client.name . (join ", " (without $laneScopes "open-lane"))) }}
 {{- end }}
 {{- end }}
 {{- if .product }}
@@ -233,9 +236,6 @@ spec:
       name: {{ .name }}
     defaultScopes:
       - basic
-{{- end }}
-{{- if has "open-lane" (default (list) .scopes) }}
-{{- fail (printf "The agent client %q names the scope %q, which only the owner holds. Remove open-lane from scopes. An agent uses it only through token exchange, with a token that the owner gave it." $client.name "open-lane") }}
 {{- end }}
 {{- if and .scopes (index ($.Values.features | default dict) "lanes-token-scopes") }}
 ---
