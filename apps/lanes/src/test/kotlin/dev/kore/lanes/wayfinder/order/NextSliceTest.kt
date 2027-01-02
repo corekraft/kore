@@ -16,7 +16,7 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.http.HttpStatus
 class NextSliceTest {
     private val changes = InMemoryChangeLog(Clock.systemUTC())
-    private val nextSlice = NextSlice(changes, listOf(LowestIssueFirst()))
+    private val nextSlice = NextSlice(changes, listOf(LowestIssueFirst(), UnblocksRule()))
     private val gate = mock(BearerGate::class.java)
 
     @Test
@@ -41,7 +41,7 @@ class NextSliceTest {
         assertThat(response.body).isEqualTo(
             NextSliceAnswer(
                 slice = "1",
-                reason = "No open slice blocks it, and it has the lowest number of the free slices.",
+                reason = "No open slice blocks it, and it has the lowest number among the free slices that unblock the most work.",
                 version = 2L,
             ),
         )
@@ -98,25 +98,68 @@ class NextSliceTest {
     }
 
     private fun controller(flagOn: Boolean, log: ChangeLog): NextSliceController =
-        NextSliceController(gate, { flagName -> flagOn && flagName == "lanes-wayfinder" }, NextSlice(log, listOf(LowestIssueFirst())))
+        NextSliceController(gate, { flagName -> flagOn && flagName == "lanes-wayfinder" }, NextSlice(log, listOf(LowestIssueFirst(), UnblocksRule())))
 
     @Test
-    fun `gives the reason about the free slices when a lower-numbered slice is blocked`() {
-        accept("1", blockers = listOf("3"))
-        accept("2")
-        accept("3")
+    fun `gives slice 5 when slice 5 holds two slices and slice 1 holds none`() {
+        accept("1")
+        accept("5")
+        accept("6", blockers = listOf("5"))
+        accept("7", blockers = listOf("5"))
 
-        assertThat(nextSlice.next(GOAL)?.reason)
-            .isEqualTo("No open slice blocks it, and it has the lowest number of the free slices.")
+        assertThat(nextSlice.next(GOAL)?.slice).isEqualTo("5")
     }
 
     @Test
-    fun `gives slice 2 when slice 1 is blocked and slice 2 is free`() {
+    fun `counts the slices that wait through another open slice, not only the ones that wait directly`() {
+        accept("2")
+        accept("9")
+        accept("10", blockers = listOf("9"))
+        accept("11", blockers = listOf("10"))
+        accept("12", blockers = listOf("2"))
+
+        assertThat(nextSlice.next(GOAL)?.slice).isEqualTo("9")
+    }
+
+    @Test
+    fun `does not count a slice that waits only through a finished slice`() {
+        accept("2")
+        accept("9")
+        accept("10", blockers = listOf("9"))
+        accept("11", blockers = listOf("10"))
+        finish("10")
+
+        assertThat(nextSlice.next(GOAL)?.slice).isEqualTo("2")
+    }
+
+    @Test
+    fun `gives the reason about the count when the waiting work decides the slice`() {
+        accept("1")
+        accept("5")
+        accept("6", blockers = listOf("5"))
+
+        assertThat(nextSlice.next(GOAL)?.reason)
+            .isEqualTo("No open slice blocks it, and 1 open slice waits for it, more than the next free slice.")
+    }
+
+    @Test
+    fun `gives the reason about the lowest number when the next free slice waits on as much work`() {
+        accept("2")
+        accept("5")
+        accept("6", blockers = listOf("2"))
+        accept("7", blockers = listOf("5"))
+
+        assertThat(nextSlice.next(GOAL)?.reason)
+            .isEqualTo("No open slice blocks it, and it has the lowest number among the free slices that unblock the most work.")
+    }
+
+    @Test
+    fun `gives slice 3 when it unblocks slice 1, though slice 2 is free and has a lower number than slice 3`() {
         accept("1", blockers = listOf("3"))
         accept("2")
         accept("3")
 
-        assertThat(nextSlice.next(GOAL)?.slice).isEqualTo("2")
+        assertThat(nextSlice.next(GOAL)?.slice).isEqualTo("3")
     }
 
     @Test
