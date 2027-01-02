@@ -119,7 +119,7 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
         ErrorBody(
             code = "start-raced",
             message = "Another change was stored while the start of `$slice` ran, so nothing was stored.",
-            next = "Call the start of `$slice` again with the same Idempotency-Key.",
+            next = "Read GET /wayfinder, then call the start of `$slice` again with the version it gives and the same Idempotency-Key.",
         )
 
     private fun Map<String, Any?>.isSlice(slice: String) = this["slice"]?.toString() == slice
