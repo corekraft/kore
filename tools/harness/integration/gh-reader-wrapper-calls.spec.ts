@@ -162,13 +162,20 @@ describe("the gh wrapper logs each call, and never its content", () => {
     expect(rows.map((row) => row[1])).toEqual(["login"]);
   });
 
-  it("writes no log while none is configured, and runs the call when the log cannot be written", () => {
+  it("writes no log while none is configured", () => {
     const where = fresh();
 
     expect(gh(where, read).status).toBe(0);
     expect(existsSync(join(where.root, "state"))).toBe(false);
-    const made = gh(where, read, { KORE_GH_CALL_LOG: "/dev/null/calls" });
+  });
+
+  it("runs the call when the log cannot be written, and names the log and the fix", () => {
+    const made = gh(fresh(), read, { KORE_GH_CALL_LOG: "/dev/null/calls" });
+
     expect(made.status).toBe(0);
-    expect(made.stderr).toBe("");
+    expect(made.stdout).toContain(`token=${READER_TOKEN}`);
+    expect(made.stderr.trim().split("\n")).toEqual([
+      expect.stringMatching(/call log \/dev\/null\/calls, .*KORE_GH_CALL_LOG/),
+    ]);
   });
 });

@@ -1882,4 +1882,9 @@
       "home": "platform",
       "why": "It names the one exception to the principle that a build on a workstation runs only in the local cluster, and it binds every release of every app.",
     },
+  "0520":
+    {
+      "home": "factory",
+      "why": "The gh wrapper in the agents role refuses the watch commands and logs each call, which are the factory's delivery and agent tooling.",
+    },
 }
