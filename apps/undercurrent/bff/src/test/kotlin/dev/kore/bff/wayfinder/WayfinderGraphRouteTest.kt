@@ -51,11 +51,44 @@ class WayfinderGraphRouteTest :
                 stored.shouldBeEmpty()
             }
 
-            it("refuses a request with no token with 401") {
+            it("refuses a request with no token with 401 and stores nothing") {
+                val stored = mutableListOf<Long>()
                 val route =
-                    WayfinderGraphRoute(CREDENTIAL) { version, _ -> PutResult.Stored(version) }
+                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                        stored += version
+                        PutResult.Stored(version)
+                    }
 
                 route.answer(true, null) { GRAPH.toByteArray() }.status shouldBe 401
+                stored.shouldBeEmpty()
+            }
+
+            it("refuses a body over 64 KiB with 413 and stores nothing") {
+                val stored = mutableListOf<Long>()
+                val route =
+                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                        stored += version
+                        PutResult.Stored(version)
+                    }
+
+                route
+                    .answer(true, "Bearer lanes-token") { ByteArray(64 * 1024 + 1) }
+                    .status shouldBe 413
+                stored.shouldBeEmpty()
+            }
+
+            it("refuses a body that is not JSON with 400 and stores nothing") {
+                val stored = mutableListOf<Long>()
+                val route =
+                    WayfinderGraphRoute(CREDENTIAL) { version, _ ->
+                        stored += version
+                        PutResult.Stored(version)
+                    }
+
+                route
+                    .answer(true, "Bearer lanes-token") { "not json".toByteArray() }
+                    .status shouldBe 400
+                stored.shouldBeEmpty()
             }
 
             it("refuses a token of another subject with 403 and stores nothing") {
@@ -105,7 +138,11 @@ class WayfinderGraphRouteTest :
                 val route =
                     WayfinderGraphRoute(CREDENTIAL) { _, _ -> PutResult.Unavailable("Down.") }
 
-                route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }.status shouldBe 503
+                val answer = route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }
+
+                answer.status shouldBe 503
+                answer.json shouldContain "Down."
+                answer.json shouldContain "\"fix\""
             }
         }
 

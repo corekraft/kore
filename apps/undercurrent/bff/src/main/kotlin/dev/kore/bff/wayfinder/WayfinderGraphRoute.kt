@@ -34,8 +34,9 @@ private const val STATUS_NOT_FOUND = 404
 private const val STATUS_PAYLOAD_TOO_LARGE = 413
 private const val STATUS_UNPROCESSABLE = 422
 private const val STATUS_UNAVAILABLE = 503
-private const val DATABASE_NOT_SET_UP =
-    "The records database is not set up for undercurrent. Set its settings, then send the graph again."
+private const val DATABASE_NOT_SET_UP = "The records database is not set up for undercurrent."
+private const val DATABASE_FIX =
+    "Set spring.datasource.url, spring.datasource.username and spring.datasource.password, then send the graph again."
 private val MAPPER = JsonMapper.builder().build()
 
 data class GraphAnswer(
@@ -204,7 +205,9 @@ class WayfinderGraphController(
                 ?: if (flagOn) {
                     GraphAnswer(
                         STATUS_UNAVAILABLE,
-                        MAPPER.writeValueAsString(mapOf("cause" to DATABASE_NOT_SET_UP)),
+                        MAPPER.writeValueAsString(
+                            mapOf("cause" to DATABASE_NOT_SET_UP, "fix" to DATABASE_FIX)
+                        ),
                     )
                 } else {
                     GraphAnswer(STATUS_NOT_FOUND)
