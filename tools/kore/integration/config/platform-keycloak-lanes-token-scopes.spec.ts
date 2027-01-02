@@ -22,6 +22,8 @@ const laneScopes = [
   "write-lane-record",
   "read-lane-record",
   "open-lane",
+  "accept-work",
+  "recommend",
 ];
 
 const laneFlagOn = ["--set", "features.lanes-token-scopes=true"];
@@ -74,6 +76,16 @@ const laneClient = {
   suborg: "factory",
   product: "undercurrent",
   scopes: ["read", "write-lane-record"],
+};
+
+const reviewerClient = {
+  name: "agent-lanes-reviewer",
+  clientId: "spiffe://kore.test/ns/lanes--nonprod/sa/reviewer",
+  credential: "client-secret",
+  displayName: "Reviewer lanes",
+  audience: "lanes",
+  suborg: "factory",
+  scopes: ["recommend"],
 };
 
 const billing = {
@@ -165,6 +177,14 @@ test("a lanes client with no product renders no kore_product claim", async () =>
   assert.deepEqual(claims, []);
 });
 
+test("with the flag on a reviewer client has recommend and not accept-work", async () => {
+  const on = objectsOf(
+    await withClients([reviewerClient], laneFlagOn),
+    "ClientOptionalScopes",
+  );
+  assert.deepEqual(on[0]!.spec.forProvider.optionalScopes, ["recommend"]);
+});
+
 test("with the flag on a lanes client gets its named scopes as optional scopes, and with the flag off none", async () => {
   const on = objectsOf(
     await withClients([laneClient], laneFlagOn),
@@ -224,14 +244,14 @@ test("fails the render for a test client that names open-lane with the flag off,
 test("the scope refusal lists the Lanes scopes an agent may name, and leaves open-lane out", async () => {
   await assert.rejects(
     withClients([{ ...laneClient, scopes: ["read", "delete-all"] }]),
-    /Use one of read, set-weight, write-request-state, admit, make-claim, order-queue, write-lane-record, read-lane-record\./,
+    /Use one of read, set-weight, write-request-state, admit, make-claim, order-queue, write-lane-record, read-lane-record, accept-work, recommend\./,
   );
 });
 
 test("fails the render for a lanes client that names no scope, and names the audience", async () => {
   await assert.rejects(
     withClients([{ ...laneClient, scopes: [] }]),
-    /The agent client "agent-lanes-undercurrent" names the audience "lanes" but no scopes\. Name the Lanes scopes the client takes in scopes\. Use one of read, set-weight, write-request-state, admit, make-claim, order-queue, write-lane-record, read-lane-record\./,
+    /The agent client "agent-lanes-undercurrent" names the audience "lanes" but no scopes\. Name the Lanes scopes the client takes in scopes\. Use one of read, set-weight, write-request-state, admit, make-claim, order-queue, write-lane-record, read-lane-record, accept-work, recommend\./,
   );
 });
 
