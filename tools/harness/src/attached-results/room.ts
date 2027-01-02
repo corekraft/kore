@@ -30,7 +30,7 @@ export interface Verdict {
 }
 
 export const machinePorts: RoomPorts = {
-  loadAverage: () => loadavg()[0] ?? 0,
+  loadAverage: () => loadavg()[0] ?? Number.POSITIVE_INFINITY,
   processors: () => cpus().length,
   freeBytes: () => freemem(),
 };

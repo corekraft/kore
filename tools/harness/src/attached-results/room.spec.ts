@@ -1,3 +1,4 @@
+import { loadavg } from "node:os";
 import { describe, expect, it, vi } from "vitest";
 import { NO_ROOM_EXIT, checkRoom, judgeRoom, machinePorts } from "./room.js";
 import type { RoomPorts } from "./room.js";
@@ -101,6 +102,15 @@ describe("checkRoom reads the machine through its ports", () => {
     expect(ports.loadAverage).toHaveBeenCalledExactlyOnceWith();
     expect(ports.processors).toHaveBeenCalledExactlyOnceWith();
     expect(ports.freeBytes).toHaveBeenCalledExactlyOnceWith();
+  });
+
+  it("gives no room when the machine gives no load reading", () => {
+    vi.mocked(loadavg).mockReturnValueOnce([]);
+
+    expect(checkRoom(machinePorts)).toMatchObject({
+      room: false,
+      exit: NO_ROOM_EXIT,
+    });
   });
 
   it("reads the 1-minute load, the processor count and the free memory of this machine", () => {
