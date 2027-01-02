@@ -55,25 +55,13 @@ function relayDeps(runner: Runner, initial?: string, serialize = false): { deps:
   let queue: Promise<unknown> = Promise.resolve();
   const deps: RelayDeps = {
     runner,
-    state: {
-      async read() {
-        return text;
-      },
-      async write(next) {
-        text = next;
-      },
-    },
+    state: { read: async () => text, write: async (next: string) => { text = next; } },
     locked: <T>(_name: string, work: () => Promise<T>): Promise<T> => {
-      if (!serialize) {
-        return work();
-      }
-      const run = queue.then(work);
+      const run = serialize ? queue.then(work) : work();
       queue = run.catch(() => undefined);
       return run;
     },
-    async readHandoff() {
-      return undefined;
-    },
+    readHandoff: async () => undefined,
   };
   return { deps, stored: () => text };
 }
@@ -131,24 +119,15 @@ describe("relayTick with pending starts", () => {
     expect(JSON.parse(stored() ?? "{}").turns).toMatchObject({ "10201": 1 });
   });
 
-  it("settles a pending start that hc shows live, and does not start that slice again", async () => {
-    const pending = JSON.stringify({ finishes: [], turns: {}, pending: { "10201": 1 } });
+  it("settles each pending start from hc ls: a live terminal is a turn, a missing one starts again", async () => {
+    const pending = JSON.stringify({ finishes: [], turns: {}, pending: { "10201": 1, "10203": 1 } });
     const fake = fakeRunner({ live: ["wayfinder-10201"] });
     const { deps, stored } = relayDeps(fake.runner, pending);
 
     const tick = await relayTick(input, deps);
 
-    expect(tick.started.map((start) => start.slice)).toEqual([10203]);
+    expect(tick.started).toEqual([{ slice: 10203, turn: 1, name: "wayfinder-10203" }]);
     expect(JSON.parse(stored() ?? "{}").turns).toMatchObject({ "10201": 1 });
-  });
-
-  it("drops a pending start that hc does not show, so that slice starts again", async () => {
-    const pending = JSON.stringify({ finishes: [], turns: {}, pending: { "10201": 1 } });
-    const { deps } = relayDeps(fakeRunner().runner, pending);
-
-    const tick = await relayTick(input, deps);
-
-    expect(tick.started).toContainEqual({ slice: 10201, turn: 1, name: "wayfinder-10201" });
   });
 
   it("refuses a run record that is not JSON, and starts nothing", async () => {

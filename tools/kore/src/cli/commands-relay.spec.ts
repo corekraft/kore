@@ -1,0 +1,15 @@
+import { expect, test, vi } from "vitest";
+import { parseArgs } from "./flags.js";
+import type { CommandContext } from "./context.js";
+import { relayCommand } from "./commands-relay.js";
+
+test("kore relay run refuses a missing goal, an unknown action and a bad limit before any call", async () => {
+  const run = vi.fn();
+  const context = (action: string, args: string[]) =>
+    ({ action, parsed: parseArgs(args), repository: { root: "/repo" }, runner: { run }, json: false }) as unknown as CommandContext;
+
+  await expect(relayCommand(context("run", ["--owner", "junners"]))).rejects.toThrow(/--goal <issue number>/);
+  await expect(relayCommand(context("list", ["--goal", "100", "--owner", "junners"]))).rejects.toThrow(/has one action, run/);
+  await expect(relayCommand(context("run", ["--goal", "100", "--owner", "junners", "--limit", "0"]))).rejects.toThrow(/--limit/);
+  expect(run).not.toHaveBeenCalled();
+});

@@ -57,13 +57,9 @@ interface Issue {
   state_reason?: string | null;
 }
 
-interface Terminal {
-  name?: string;
-}
+type Terminal = { name?: string };
 
-function sessionName(slice: number): string {
-  return `wayfinder-${slice}`;
-}
+const sessionName = (slice: number): string => `wayfinder-${slice}`;
 
 async function ghJson(deps: RelayDeps, endpoint: string): Promise<unknown> {
   try {
@@ -159,9 +155,7 @@ async function spawnTurn(deps: RelayDeps, input: RelayRunInput, slice: number, p
   );
 }
 
-async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
-  const record = parseRecord(await deps.state.read(), input.goal);
-  const live = await liveTerminals(deps);
+function settlePending(record: RunRecord, live: Terminal[]): void {
   const names = live.map((terminal) => terminal.name);
   for (const [key, turn] of Object.entries(record.pending)) {
     if (names.includes(sessionName(Number(key)))) {
@@ -169,44 +163,63 @@ async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
     }
     delete record.pending[key];
   }
-  const fresh = (await finishesOf(deps, input.goal)).filter((number) => !record.finishes.includes(number));
-  const gh = async (args: readonly string[]) => (await deps.runner.run("gh", args)).stdout;
-  const free = await nextSlices(input.goal, { owner: input.owner, gh });
-  const wanted = free.filter((slice) => record.turns[String(slice.number)] === undefined);
-  let count = live.length;
+}
+
+async function startOne(input: RelayRunInput, deps: RelayDeps, record: RunRecord, slice: Issue): Promise<TurnStart | string> {
+  const key = String(slice.number);
+  const turn = (record.turns[key] ?? 0) + 1;
+  const name = sessionName(slice.number);
+  record.pending[key] = turn;
+  await deps.state.write(JSON.stringify(record));
+  const packet = await packetFor(deps, input.goal, slice, turn);
+  if (await leftWorktree(deps, input, name)) {
+    delete record.pending[key];
+    return `Turn ${turn} of slice ${slice.number} did not start: the worktree .claude/worktrees/${name} is left from an earlier start. Run git worktree remove .claude/worktrees/${name}, then git branch -d ${name}. No turn is recorded, so the next tick tries it again.`;
+  }
+  try {
+    await spawnTurn(deps, input, slice.number, packet);
+  } catch (error) {
+    if (!(error instanceof CommandError)) {
+      throw error;
+    }
+    return `Turn ${turn} of slice ${slice.number} did not start: ${error.message}. Its intent stays recorded, so the next tick checks hc ls and records the turn if its terminal is live.`;
+  }
+  record.turns[key] = turn;
+  delete record.pending[key];
+  return { slice: slice.number, turn, name };
+}
+
+async function startWanted(input: RelayRunInput, deps: RelayDeps, record: RunRecord, wanted: Issue[], live: number): Promise<Pick<RelayTick, "started" | "refused" | "waiting">> {
   const started: TurnStart[] = [];
   const refused: string[] = [];
   const waiting: number[] = [];
+  let count = live;
   for (const slice of wanted) {
     if (count >= input.limit) {
       waiting.push(slice.number);
       continue;
     }
-    const key = String(slice.number);
-    const turn = (record.turns[key] ?? 0) + 1;
-    record.pending[key] = turn;
-    await deps.state.write(JSON.stringify(record));
-    const name = sessionName(slice.number);
-    const packet = await packetFor(deps, input.goal, slice, turn);
-    if (await leftWorktree(deps, input, name)) {
-      delete record.pending[key];
-      refused.push(`Turn ${turn} of slice ${slice.number} did not start: the worktree .claude/worktrees/${name} is left from an earlier start. Run git worktree remove .claude/worktrees/${name}, then git branch -d ${name}. No turn is recorded, so the next tick tries it again.`);
+    const result = await startOne(input, deps, record, slice);
+    if (typeof result === "string") {
+      refused.push(result);
     } else {
-      try {
-        await spawnTurn(deps, input, slice.number, packet);
-        count += 1;
-        record.turns[key] = turn;
-        delete record.pending[key];
-        started.push({ slice: slice.number, turn, name });
-      } catch (error) {
-        if (!(error instanceof CommandError)) {
-          throw error;
-        }
-        refused.push(`Turn ${turn} of slice ${slice.number} did not start: ${error.message}. Its intent stays recorded, so the next tick checks hc ls and records the turn if its terminal is live.`);
-      }
+      count += 1;
+      started.push(result);
     }
     await deps.state.write(JSON.stringify(record));
   }
+  return { started, refused, waiting };
+}
+
+async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
+  const record = parseRecord(await deps.state.read(), input.goal);
+  const live = await liveTerminals(deps);
+  settlePending(record, live);
+  const fresh = (await finishesOf(deps, input.goal)).filter((number) => !record.finishes.includes(number));
+  const gh = async (args: readonly string[]) => (await deps.runner.run("gh", args)).stdout;
+  const free = await nextSlices(input.goal, { owner: input.owner, gh });
+  const wanted = free.filter((slice) => record.turns[String(slice.number)] === undefined);
+  const { started, refused, waiting } = await startWanted(input, deps, record, wanted, live.length);
   record.finishes.push(...fresh);
   await deps.state.write(JSON.stringify(record));
   return { fresh, started, refused, waiting, live: live.length, limit: input.limit };
