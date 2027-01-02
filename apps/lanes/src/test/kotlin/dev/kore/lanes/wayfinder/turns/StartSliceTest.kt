@@ -15,7 +15,6 @@ import org.mockito.Mockito.mock
 import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.http.HttpStatus
 
-// Stands in for ChangeKeys.append: it stores the change only when the log still holds expectedVersion.
 private fun writeTo(changes: ChangeLog) = SliceWrite { _, kind, body, caller, expectedVersion ->
     if (changes.lastVersion() != expectedVersion) {
         KeyedAppend.Refused(ErrorBody(code = "version-stale", message = "m", next = "n"))

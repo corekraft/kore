@@ -35,8 +35,6 @@ sealed interface StartOutcome {
     data class Refused(val status: HttpStatus, val error: ErrorBody) : StartOutcome
 }
 
-// Writes one change with its key. ChangeKeys.append is the real one: it stores the change only when
-// the log still holds expectedVersion, inside a table lock.
 fun interface SliceWrite {
     fun append(key: String, kind: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend
 }
