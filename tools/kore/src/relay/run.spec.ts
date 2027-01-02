@@ -3,8 +3,7 @@ import type { Runner } from "../runtime/index.js";
 import { relayTick, type RelayDeps, type RelayRunInput } from "./run.js";
 
 const owner = "junners";
-const user = { login: owner, type: "User" };
-const sub = (number: number, state: string, reason?: string) => ({ number, title: `slice ${number}`, state, state_reason: reason, user });
+const sub = (number: number, state: string, reason?: string) => ({ number, title: `slice ${number}`, state, state_reason: reason, user: { login: owner, type: "User" } });
 const answers: Record<string, unknown> = {
   "issues/100/sub_issues": [sub(10200, "closed", "completed"), sub(10201, "open")],
   "issues/10201/dependencies/blocked_by": [{ number: 10200, title: "slice 10200", state: "closed" }],

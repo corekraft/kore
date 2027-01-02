@@ -59,7 +59,7 @@ export async function relayCommand(context: CommandContext): Promise<number> {
   }
   const root = context.repository.root;
   const state = fileState(join(root, ".kore", "state", "relay", `run-${goal}.json`));
-  await relayRun({ goal, owner, limit, repoRoot: root }, { runner: context.runner, state, readHandoff: (slice, title) => readHandoff(root, slice, title) }, (tick) => print(tick, context.json));
+  await relayRun({ goal, owner, limit, repoRoot: root }, { runner: context.runner, state, readHandoff: (slice, title) => readHandoff(root, slice, title) }, (tick) => print(tick, true));
   return 0;
 }
 

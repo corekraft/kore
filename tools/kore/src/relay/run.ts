@@ -92,7 +92,7 @@ async function packetFor(deps: RelayDeps, goal: number, slice: Issue, turn: numb
     goalBrief: goalIssue.body ?? "",
     slice: {
       title: sliceIssue.title,
-      text: `${sliceIssue.body ?? ""}\n\nThis is turn ${turn} of slice ${slice.number}. Pass ${turn} to keepHandoff.`,
+      text: `${sliceIssue.body ?? ""}\n\nThis is turn ${turn} of slice ${slice.number}.`,
     },
     blockers: handoffs,
   });
@@ -116,16 +116,22 @@ function parseRecord(text: string | undefined, goal: number): RunRecord {
   if (text === undefined) {
     return { finishes: [], turns: {} };
   }
-  let parsed: Partial<RunRecord> = {};
+  const parsed = parseJson(text);
+  if (parsed) {
+    return parsed;
+  }
+  throw new Error(`The run record .kore/state/relay/run-${goal}.json is not JSON with a finishes list and a turns object. Fix that file by hand, keeping each turn number, then run again.`);
+}
+
+function parseJson(text: string): RunRecord | undefined {
   try {
-    parsed = JSON.parse(text) as Partial<RunRecord>;
+    const parsed = JSON.parse(text) as Partial<RunRecord>;
+    return Array.isArray(parsed.finishes) && typeof parsed.turns === "object" && parsed.turns !== null
+      ? { finishes: parsed.finishes, turns: parsed.turns }
+      : undefined;
   } catch {
-    parsed = {};
+    return undefined;
   }
-  if (Array.isArray(parsed.finishes) && typeof parsed.turns === "object" && parsed.turns !== null) {
-    return { finishes: parsed.finishes, turns: parsed.turns };
-  }
-  throw new Error(`The run record of goal ${goal} has no finishes list or no turns object. Fix it by hand, keeping each turn number, then run again.`);
 }
 
 export async function relayTick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
@@ -133,7 +139,7 @@ export async function relayTick(input: RelayRunInput, deps: RelayDeps): Promise<
   const fresh = (await finishesOf(deps, input.goal)).filter((number) => !record.finishes.includes(number));
   const gh = async (args: readonly string[]) => (await deps.runner.run("gh", args)).stdout;
   const free = await nextSlices(input.goal, { owner: input.owner, gh });
-  const wanted = free.filter((slice) => fresh.length > 0 || record.turns[String(slice.number)] === undefined);
+  const wanted = free.filter((slice) => record.turns[String(slice.number)] === undefined);
   let live = await liveCount(deps);
   const started: TurnStart[] = [];
   const refused: string[] = [];
@@ -152,6 +158,7 @@ export async function relayTick(input: RelayRunInput, deps: RelayDeps): Promise<
     live += 1;
     record.turns[key] = turn;
     started.push({ slice: slice.number, turn, terminal: result.terminal });
+    await deps.state.write(JSON.stringify(record));
   }
   record.finishes.push(...fresh);
   await deps.state.write(JSON.stringify(record));
