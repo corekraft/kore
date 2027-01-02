@@ -1,12 +1,12 @@
 ---
 status: active
-summary: The build of five-minute merges, the first goal of the product Agent Factory. 90 small slices in 11 streams take a change from its push to main in less than five minutes, at 200 merges in one hour and at no cost.
+summary: The build of five-minute merges, the first goal of the product Agent Factory. 94 small slices in 11 streams take a change from its push to main in less than five minutes, at 200 merges in one hour and at no cost.
 last-verified: 2027-01-02
 ---
 
 # Build five-minute merges
 
-Status: the build starts when the user says start. The user accepted the prototype and the plan on 2027-01-02, and asked for slices with a limit of 600 lines. The product is [Agent Factory](../../docs/products/agent-factory/PRODUCT.md), and the domain is [Factory](../../docs/domains/factory/CHARTER.md). The goal completes the capability `five-minute-merges`.
+Status: the build starts when the user says start. The user accepted the prototype and the plan on 2027-01-02, and asked for slices with a limit of 600 lines. The product is [Agent Factory](../../docs/products/agent-factory/PRODUCT.md), and the domain is [Factory](../../docs/domains/factory/CHARTER.md). The goal completes the capability `five-minute-merges`. The behavior is in the [spec](https://github.com/corekraft/kore/issues/10181).
 
 ## 1. What we build
 
@@ -53,7 +53,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 
 ## 5. The streams
 
-18 slices need nothing and can start at once. The longest chain has 15 slices, and 5 of them are live steps.
+19 slices need nothing and can start at once. The longest chain has 15 slices, and 5 of them are live steps.
 
 ### Records: decisions
 
@@ -85,6 +85,11 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 250 lines.
    - Proof: the sum agrees with the log of one hour.
    - Needs: Print the time from push to merge.
+3. **Show the merge times in Undercurrent.** The report posts its numbers to the cockpit data of Agent Factory.
+   - Files: `tools/harness/src/merge-time/post.ts`.
+   - Size: about 300 lines.
+   - Proof: Undercurrent shows the same numbers as the report.
+   - Needs: Print the GitHub requests of each merge.
 
 ### Checks: shorter checks of a pull request
 
@@ -123,14 +128,19 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 400 lines.
    - Proof: a wrong link in another domain does not show, and a wrong link in this domain does.
    - Needs: nothing.
-8. **Skip the tests for a documents change.** The workflow runs only the document checks.
+8. **Stop the conflicts between new decision records.** A tool makes the index and the classification from the records, so two records change no shared line.
+   - Files: `tools/harness/src/kb/record-index.ts`.
+   - Size: about 400 lines.
+   - Proof: two branches with one new record each merge with no conflict.
+   - Needs: nothing.
+9. **Skip the tests for a documents change.** The workflow runs only the document checks.
    - Files: `.github/workflows/check.yml`.
    - Size: about 200 lines.
    - Proof: a documents change merges with no test job.
    - Needs these slices:
      - Run the other Kotlin apps in their own jobs.
      - Check only the changed domain of a documents change.
-9. **Run only the related integration tests on a pull request.** The plan picks the files, and the whole set stays for main.
+10. **Run only the related integration tests on a pull request.** The plan picks the files, and the whole set stays for main.
    - Files: `.github/workflows/integration.yml`.
    - Size: about 350 lines.
    - Proof: a change of one command starts only the tests that use it.
@@ -248,34 +258,40 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 300 lines.
    - Proof: the 222 stored findings sort with no unknown kind.
    - Needs: Record the rules for a merge.
-3. **Read the facts of one pull request.** One read gives the checks, the proof, the review and the state of main.
+3. **Find a weaker rule or a new right.** The check compares workflows and rulesets with main. A stricter rule passes. A weaker rule, a new right or a new secret waits for the user.
+   - Files: `tools/harness/src/merge-check/weaker.ts`.
+   - Size: about 400 lines.
+   - Proof: of two test changes, the new right waits and the stricter rule passes.
+   - Needs: Record the rules for a merge.
+4. **Read the facts of one pull request.** One read gives the checks, the proof, the review and the state of main.
    - Files: `tools/harness/src/merge-check/facts.ts`.
    - Size: about 400 lines.
    - Proof: the facts of ten merged changes agree with GitHub.
    - Needs these slices:
      - Name the sensitive paths.
      - Sort the review findings.
-4. **Decide a merge from the facts.** A pure function gives yes or the reasons.
+     - Find a weaker rule or a new right.
+5. **Decide a merge from the facts.** A pure function gives yes or the reasons.
    - Files: `tools/harness/src/merge-check/decide.ts`.
    - Size: about 350 lines.
    - Proof: the decisions of 20 merged changes print each reason.
    - Needs: Read the facts of one pull request.
-5. **Start the review at the push.** The Haiku review starts for each new commit, one time.
+6. **Start the review at the push.** The Haiku review starts for each new commit, one time.
    - Files: `tools/harness/src/merge-check/start-review.ts`.
    - Size: about 350 lines.
    - Proof: two pushes give two reviews, and the old one stops.
    - Needs: nothing.
-6. **Read the events of one pull request.** One stream gives each change of the checks.
+7. **Read the events of one pull request.** One stream gives each change of the checks.
    - Files: `tools/harness/src/merge-check/events.ts`.
    - Size: about 400 lines.
    - Proof: a change of a check arrives with no request in between.
    - Needs: nothing.
-7. **Keep one stream for each open pull request.** A lost stream starts again, and a merged pull request frees its stream.
+8. **Keep one stream for each open pull request.** A lost stream starts again, and a merged pull request frees its stream.
    - Files: `tools/harness/src/merge-check/streams.ts`.
    - Size: about 350 lines.
    - Proof: a stopped stream starts again and misses no state.
    - Needs: Read the events of one pull request.
-8. **Name each ready change in audit mode.** The process uses the decision and merges nothing.
+9. **Name each ready change in audit mode.** The process uses the decision and merges nothing.
    - Files: `tools/harness/src/merge-check/audit.ts`.
    - Size: about 400 lines.
    - Proof: audit mode names the same result as the judge for 20 changes.
@@ -284,22 +300,27 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
      - Start the review at the push.
      - Keep one stream for each open pull request.
      - Let merges continue for 15 minutes on a red main.
-9. **Merge each ready change.** The process calls the merge tool. The flag `factory-merge` stays off.
+10. **Merge each ready change.** The process calls the merge tool. The flag `factory-merge` stays off.
    - Files: `tools/harness/src/merge-check/run.ts`.
    - Size: about 300 lines.
    - Proof: with the flag on in a test, one scratch change merges.
    - Needs: Name each ready change in audit mode.
-10. **Run the merge process on the PR judge machine.** The role installs the process as a service.
+11. **Let only the user stop and start the merges.** A command stops all merges, starts them, or skips one gate. An agent gets a refusal.
+   - Files: `tools/harness/src/merge-check/stop.ts`.
+   - Size: about 350 lines.
+   - Proof: after a stop no change merges, and an agent cannot start the merges.
+   - Needs: Merge each ready change.
+12. **Run the merge process on the PR judge machine.** The role installs the process as a service.
    - Files: `infra/hosts/vps/roles/judge`.
    - Size: about 400 lines.
    - Proof: the service runs, and an agent terminal cannot reach the machine.
    - Needs: Merge each ready change.
-11. **Run the review on the PR judge machine.** The review and its key move there.
+13. **Run the review on the PR judge machine.** The review and its key move there.
    - Files: `infra/hosts/vps/roles/judge`.
    - Size: about 350 lines.
    - Proof: a review comes from that machine for a new push.
    - Needs: Run the merge process on the PR judge machine.
-12. **Remove the merge key from the machine of the agents.** The user gives the word first.
+14. **Remove the merge key from the machine of the agents.** The user gives the word first.
    - Files: `infra/hosts/vps/roles/agents`.
    - Size: about 200 lines.
    - Proof: an agent terminal cannot read the key.
@@ -538,6 +559,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 100 lines.
    - Proof: 50 merges have no wrong yes.
    - Needs these slices:
+     - Let only the user stop and start the merges.
      - Remove the merge key from the machine of the agents.
      - Skip a test job that has a passed result.
      - Turn on the group runs.
