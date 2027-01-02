@@ -77,6 +77,25 @@ class PacketTest {
     }
 
     @Test
+    fun `answers 200 with the three fields, and kind data on each handoff, for a token with make-claim`() {
+        given(gate.check(ownerToken, "make-claim")).willReturn(GateVerdict.Admitted("owner/lead"))
+        given(accepted.copyOf(10079)).willReturn(sliceWithBlockers(10077))
+        brief("Ship the packet of each slice.")
+        finish(10077)
+        keep(10077, "Blocker one is done.")
+
+        val response = controller().packet(ownerToken, 10079)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        val packet = response.body as Packet
+        assertThat(packet.goalBrief).isEqualTo("Ship the packet of each slice.")
+        assertThat(packet.slice.issue).isEqualTo(10079)
+        assertThat(packet.handoffs).containsExactly(
+            Handoff(slice = 10077, kind = "data", text = "Blocker one is done."),
+        )
+    }
+
+    @Test
     fun `answers 404 and asks no gate while the lanes-wayfinder flag is off`() {
         val controller = PacketController(gate, { false }, Packets(changes, accepted))
 
