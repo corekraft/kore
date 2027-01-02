@@ -45,7 +45,7 @@ export async function checkImageJar(
   const inBuild = hashOf(hashes, builtJar, `${builtDirectory}/app.jar`);
   if (inImage !== inBuild) {
     throw new Error(
-      `The image's ${imageJar} differs from ${builtDirectory}/app.jar: the image has sha256 ${inImage}, the build has sha256 ${inBuild}. Jib packed a jar other than the one the build made. Delete ${jibCache} before the next run.`,
+      `The image's ${imageJar} differs from ${builtDirectory}/app.jar: the image has sha256 ${inImage}, the build has sha256 ${inBuild}. Jib packed a jar other than the one the build made. Remove apps/lanes/build (the image, extra and jib-cache folders), then run the command again.`,
     );
   }
 }
