@@ -37,8 +37,26 @@ interface Pull {
   readonly comments: readonly Comment[];
 }
 
+interface IssueView {
+  readonly title: string;
+  readonly state: string;
+  readonly stateReason?: string | undefined;
+  readonly comments: readonly Comment[];
+}
+
+interface Draft {
+  readonly pull: Pull;
+  readonly proof: Comment;
+  readonly handoff: string;
+  readonly posted: boolean;
+}
+
 function issueLink(slice: number): string {
   return `https://github.com/${REPOSITORY}/issues/${slice}`;
+}
+
+function retryText(slice: number): string {
+  return `Nothing was posted or closed. Run kore relay done --slice ${slice} again after the fix.`;
 }
 
 async function gh(
@@ -99,31 +117,20 @@ function finishedFor(comment: Comment, head: string): boolean {
   );
 }
 
-export async function finishSlice(
-  input: FinishSliceInput,
+async function readIssue(
   runner: Runner,
-): Promise<FinishSliceResult> {
-  const { slice, repoRoot } = input;
-  if (!Number.isInteger(slice) || slice < 1) {
-    throw new Error(
-      `A slice is the whole number of its issue, not ${slice}. Pass the number in the issue's link.`,
-    );
-  }
-  const retry = `Nothing was posted or closed. Run kore relay done --slice ${slice} again after the fix.`;
-  const issue = parse(
-    await gh(
-      runner,
-      [
-        "issue",
-        "view",
-        String(slice),
-        "--json",
-        "title,state,stateReason,comments",
-      ],
-      repoRoot,
-      slice,
-      retry,
-    ),
+  slice: number,
+  repoRoot: string,
+): Promise<IssueView> {
+  const args = [
+    "issue",
+    "view",
+    String(slice),
+    "--json",
+    "title,state,stateReason,comments",
+  ];
+  const raw = parse(
+    await gh(runner, args, repoRoot, slice, retryText(slice)),
   ) as
     | {
         title?: unknown;
@@ -133,69 +140,85 @@ export async function finishSlice(
       }
     | undefined;
   if (
-    typeof issue?.title !== "string" ||
-    typeof issue.state !== "string" ||
-    !Array.isArray(issue.comments)
+    typeof raw?.title !== "string" ||
+    typeof raw.state !== "string" ||
+    !Array.isArray(raw.comments)
   ) {
     throw new Error(
       `gh printed no title, state or comments for ${issueLink(slice)}. Run gh issue view ${slice} --json title,state,stateReason,comments to see its output. Nothing was posted or closed.`,
     );
   }
-  const named = `"${issue.title}" (${issueLink(slice)})`;
-  const comments = issue.comments as Comment[];
+  const stateReason =
+    typeof raw.stateReason === "string" ? raw.stateReason : undefined;
+  return {
+    title: raw.title,
+    state: raw.state,
+    stateReason,
+    comments: raw.comments as Comment[],
+  };
+}
+
+async function readMergedPull(
+  runner: Runner,
+  slice: number,
+  repoRoot: string,
+): Promise<Pull | undefined> {
+  const args = [
+    "pr",
+    "list",
+    "--state",
+    "merged",
+    "--base",
+    "main",
+    "--search",
+    String(slice),
+    "--limit",
+    "50",
+    "--json",
+    "number,title,url,headRefOid,body,comments",
+  ];
   const pulls = parse(
-    await gh(
-      runner,
-      [
-        "pr",
-        "list",
-        "--state",
-        "merged",
-        "--base",
-        "main",
-        "--search",
-        String(slice),
-        "--limit",
-        "50",
-        "--json",
-        "number,title,url,headRefOid,body,comments",
-      ],
-      repoRoot,
-      slice,
-      retry,
-    ),
+    await gh(runner, args, repoRoot, slice, retryText(slice)),
   );
   if (!Array.isArray(pulls)) {
     throw new Error(
-      `gh printed no list of merged pull requests into main for ${named}. Run gh pr list --state merged --base main --search ${slice} to see its output. Nothing was posted or closed.`,
+      `gh printed no list of merged pull requests into main for ${issueLink(slice)}. Run gh pr list --state merged --base main --search ${slice} to see its output. Nothing was posted or closed.`,
     );
   }
-  const pull = (pulls as Pull[]).find((item) =>
+  return (pulls as Pull[]).find((item) =>
     item.body.split(/\r?\n/).some((line) => line.trim() === `Refs #${slice}`),
   );
-  const finished =
-    pull !== undefined &&
-    comments.some((comment) => finishedFor(comment, pull.headRefOid));
-  if (issue.state !== "OPEN") {
-    if (
-      pull &&
-      finished &&
-      issue.state === "CLOSED" &&
-      issue.stateReason === "COMPLETED"
-    ) {
-      return { finished: true, pr: pull.number, head: pull.headRefOid };
-    }
-    const how =
-      typeof issue.stateReason === "string"
-        ? ` as ${issue.stateReason.toLowerCase().replace("_", " ")}`
-        : "";
-    throw new Error(
-      `${named} is ${issue.state.toLowerCase()}${how}, not open. Nothing was posted or closed. Check it with gh issue view ${slice}.`,
-    );
-  }
-  const proof = pull && findProof(pull);
-  const handoff = await readHandoff(repoRoot, slice, issue.title);
+}
 
+function closedOutcome(
+  issue: IssueView,
+  slice: number,
+  pull: Pull | undefined,
+  posted: boolean,
+): FinishSliceResult {
+  if (
+    pull &&
+    posted &&
+    issue.state === "CLOSED" &&
+    issue.stateReason === "COMPLETED"
+  ) {
+    return { finished: true, pr: pull.number, head: pull.headRefOid };
+  }
+  const how = issue.stateReason
+    ? ` as ${issue.stateReason.toLowerCase().replace("_", " ")}`
+    : "";
+  throw new Error(
+    `"${issue.title}" (${issueLink(slice)}) is ${issue.state.toLowerCase()}${how}, not open. Nothing was posted or closed. Check it with gh issue view ${slice}.`,
+  );
+}
+
+function missingParts(
+  slice: number,
+  issue: IssueView,
+  pull: Pull | undefined,
+  proof: Comment | undefined,
+  handoff: string | undefined,
+): { missing: string[]; reasons: string[] } {
   const missing: string[] = [];
   const reasons: string[] = [];
   if (!pull) {
@@ -212,14 +235,20 @@ export async function finishSlice(
   if (handoff === undefined) {
     missing.push("handoff");
     reasons.push(
-      `No handoff is kept for ${named}. Keep the handoff of this turn, 1,000 characters at most, then run kore relay done --slice ${slice} again.`,
+      `No handoff is kept for "${issue.title}" (${issueLink(slice)}). Keep the handoff of this turn, 1,000 characters at most, then run kore relay done --slice ${slice} again.`,
     );
   }
-  if (!pull || !proof || handoff === undefined) {
-    return { finished: false, missing, reason: reasons.join(" ") };
-  }
+  return { missing, reasons };
+}
 
-  if (!finished) {
+async function publish(
+  runner: Runner,
+  slice: number,
+  repoRoot: string,
+  draft: Draft,
+): Promise<void> {
+  const { pull, proof, handoff, posted } = draft;
+  if (!posted) {
     const body = [
       `${FINISH_LINE} The merge, the runtime proof and the handoff were checked.`,
       "",
@@ -235,7 +264,7 @@ export async function finishSlice(
       ["issue", "comment", String(slice), "--body", body],
       repoRoot,
       slice,
-      retry,
+      retryText(slice),
     );
   }
   await gh(
@@ -245,5 +274,38 @@ export async function finishSlice(
     slice,
     `The comment is posted and the issue is still open. Run kore relay done --slice ${slice} again: it posts no second comment.`,
   );
+}
+
+export async function finishSlice(
+  input: FinishSliceInput,
+  runner: Runner,
+): Promise<FinishSliceResult> {
+  const { slice, repoRoot } = input;
+  if (!Number.isInteger(slice) || slice < 1) {
+    throw new Error(
+      `A slice is the whole number of its issue, not ${slice}. Pass the number in the issue's link.`,
+    );
+  }
+  const issue = await readIssue(runner, slice, repoRoot);
+  const pull = await readMergedPull(runner, slice, repoRoot);
+  const posted =
+    pull !== undefined &&
+    issue.comments.some((comment) => finishedFor(comment, pull.headRefOid));
+  if (issue.state !== "OPEN") {
+    return closedOutcome(issue, slice, pull, posted);
+  }
+  const proof = pull && findProof(pull);
+  const handoff = await readHandoff(repoRoot, slice, issue.title);
+  if (!pull || !proof || handoff === undefined) {
+    const { missing, reasons } = missingParts(
+      slice,
+      issue,
+      pull,
+      proof,
+      handoff,
+    );
+    return { finished: false, missing, reason: reasons.join(" ") };
+  }
+  await publish(runner, slice, repoRoot, { pull, proof, handoff, posted });
   return { finished: true, pr: pull.number, head: pull.headRefOid };
 }
