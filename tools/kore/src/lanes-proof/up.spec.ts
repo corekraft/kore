@@ -1,13 +1,32 @@
 import { readFileSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
+import {
+  lanesProofCommand,
+  lanesProofDown,
+  lanesProofUp,
+  takeHostLock,
+} from "./up.js";
 import { lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
 const pause = async () => {};
-const start = (runner: Runner) => lanesProofUp({ root, runner, pause });
+const noLock = async () => async () => {};
+const start = (runner: Runner) =>
+  lanesProofUp({ root, runner, pause, lock: noLock });
+const recordingLock = (calls: string[]) => async () => {
+  calls.push("host-lock:take");
+  return async () => {
+    calls.push("host-lock:release");
+  };
+};
+const refusingLock = async (): Promise<() => Promise<void>> => {
+  throw new Error("lanes-proof up is already running");
+};
 
 const composeDir = `${root}/tools/kore/src/lanes-proof`;
 const older = "8a1b2c3d4e5f60718293a4b5c6d7e8f901234567";
@@ -138,6 +157,46 @@ test("down refuses when the project has containers of another commit, and remove
   );
   expect(at(calls, "down --volumes")).toBe(-1);
   expect(at(calls, "image rm")).toBe(-1);
+});
+
+test("up takes the host lock before its first step, and releases it after the health check", async () => {
+  const { runner, calls } = fakeRunner();
+  await lanesProofUp({ root, runner, pause, lock: recordingLock(calls) });
+  expect(calls[0]).toBe("host-lock:take");
+  expect(calls.at(-1)).toBe("host-lock:release");
+  expect(at(calls, "down --volumes")).toBeGreaterThan(0);
+});
+
+test("up releases the host lock when it refuses a checkout with changes", async () => {
+  const { runner, calls } = fakeRunner(undefined, " M src/a.ts");
+  await expect(
+    lanesProofUp({ root, runner, pause, lock: recordingLock(calls) }),
+  ).rejects.toThrow("differ from HEAD");
+  expect(calls.at(-1)).toBe("host-lock:release");
+});
+
+test("up is refused while another up holds the host lock, and runs no command", async () => {
+  const { runner, calls } = fakeRunner();
+  await expect(
+    lanesProofUp({ root, runner, pause, lock: refusingLock }),
+  ).rejects.toThrow("lanes-proof up is already running");
+  expect(calls).toEqual([]);
+});
+
+test("the host lock is taken by one up at a time: a second take names the lock file and is refused, and a release frees it", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "lanes-proof-lock-"));
+  const path = join(dir, "kore-lanes-proof.lock");
+  try {
+    const release = await takeHostLock(path);
+    await expect(takeHostLock(path)).rejects.toThrow(
+      `lanes-proof up is already running, or a run stopped without releasing its lock: ${path} exists. Wait for the running up to finish; if none is running, remove ${path} and run \`kore lanes-proof up\` again.`,
+    );
+    await release();
+    const again = await takeHostLock(path);
+    await again();
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 });
 
 test("the Lanes datasource is the database that the migration fills", () => {
