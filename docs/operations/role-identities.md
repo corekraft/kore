@@ -131,11 +131,11 @@ If the reader cannot mint, a routed call prints `gh-reader: ...` on stderr and
 runs on the current login. The token command of the flag change shows the
 cause: [add the gh-reader token command behind the gh-reader-wrapper flag](https://github.com/corekraft/kore/pull/5106).
 
-The wrapper refuses `gh run watch` and `gh pr checks --watch` with exit 64, for each
+While the `gh-call-guard` flag is on, the wrapper refuses `gh run watch` and `gh pr checks --watch` with exit 64, for each
 login. One watch polls every few seconds and can use the hourly limit that all agents
 share. The message names the command to use instead.
 
-The wrapper writes one line for each call to
+With the same flag, the wrapper writes one line for each call to
 `~/.local/state/kore/gh-calls/<date>.tsv`: the time, the login it used (`reader`,
 `login` or `refused`), the session, the role and the command words. It writes no
 argument value and no answer. To count the calls of one day by login and command, run

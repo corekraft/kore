@@ -1,4 +1,5 @@
 : "${KORE_GH_READER:={{ 'on' if agents_gh_reader_enabled | bool else 'off' }}}"
 : "${KORE_GH_REAL:={{ agents_gh_real }}}"
 : "${KORE_GH_READER_MINT:={{ agents_gh_reader_mint }}}"
+: "${KORE_GH_CALL_GUARD:={{ 'on' if agents_gh_call_guard_enabled | bool else 'off' }}}"
 : "${KORE_GH_CALL_LOG:={{ agents_gh_call_log }}}"

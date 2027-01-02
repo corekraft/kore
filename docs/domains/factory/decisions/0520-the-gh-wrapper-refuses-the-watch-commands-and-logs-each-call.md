@@ -21,8 +21,9 @@ On the same day one caller had no `node` on its PATH. Its mint ended with exit 1
 
 ## Decision
 
-- **The wrapper refuses the watch commands.** `gh run watch` and `gh pr checks --watch` end with exit 64 and a message that names the command to use. The refusal is for each login and each repository. `KORE_GH_READER=off` does not turn it off.
-- **The refusal has no audit stage.** The owner decided this on 2027-01-02. One watch can stop the reads of all agents, and each of the two commands has a replacement.
+- **One flag holds the new behaviour.** The harness flag `gh-call-guard` is off in the local overlay when it lands. While it is off or not set, the wrapper runs the watch commands, writes no log and holds each failure, as before. The flag needs `gh-reader-wrapper`. A converge renders it into `~/.config/kore/gh-reader.conf`.
+- **The wrapper refuses the watch commands.** `gh run watch` and `gh pr checks --watch` end with exit 64 and a message that names the command to use. The refusal is for each login and each repository. `KORE_GH_READER=off` does not turn it off. `harness pr checks` reads the origin of the current checkout, so the message says to run it from a checkout of the repository that holds the pull request.
+- **The refusal has no audit stage.** When the flag turns on, the wrapper refuses at once. The owner decided this on 2027-01-02. One watch can stop the reads of all agents, and each of the two commands has a replacement.
 - **A loop of `gh` and `sleep` is not refused.** The call log shows such a loop as many equal calls of one session.
 - **The wrapper logs each call.** One line holds the time, the login (`reader`, `login` or `refused`), the session, the role and the command words. It holds no argument value and no answer. The role sets the directory, with one file for each day. When the wrapper cannot write the line, it prints one message and runs the call.
 - **A mint that could not start is not held.** Exit 126 and 127 are the fault of one caller. That caller uses the current login, and the next caller mints. Each other failure is held for 60 seconds as before.

@@ -11,8 +11,9 @@ import {
 } from "./gh-reader-wrapper-support.js";
 
 const boxes: Box[] = [];
-const fresh = (mode: "on" | "off" = "on"): Box => {
+const fresh = (mode: "on" | "off" = "on", guard: "on" | "off" = "on"): Box => {
   const made = box(mode);
+  made.env["KORE_GH_CALL_GUARD"] = guard;
   boxes.push(made);
   return made;
 };
@@ -52,6 +53,9 @@ describe("the gh wrapper refuses a command that polls GitHub every few seconds",
     expect(made.status).toBe(64);
     expect(made.stdout).toBe("");
     expect(made.stderr).toContain("harness pr checks <pr> --wait");
+    expect(made.stderr).toContain(
+      "from a checkout of the repository that holds the pull request",
+    );
   });
 
   it("refuses it while the reader is off, and with a preset token", () => {
@@ -69,6 +73,34 @@ describe("the gh wrapper refuses a command that polls GitHub every few seconds",
   ])("runs gh %s %s %s", (...args) => {
     expect(gh(fresh(), args).status).toBe(0);
   });
+});
+
+describe("the gh wrapper while gh-call-guard is off or not set", () => {
+  const unset = (): Box => {
+    const where = fresh();
+    delete where.env["KORE_GH_CALL_GUARD"];
+    return where;
+  };
+
+  it.each([
+    ["off", () => fresh("on", "off")],
+    ["not set", unset],
+  ])(
+    "runs the watch commands, logs nothing and holds each failure: %s",
+    (_case, make) => {
+      const where = make();
+      const log = { KORE_GH_CALL_LOG: join(where.root, "state") };
+
+      expect(gh(where, ["run", "watch", "9", ...KORE], log).status).toBe(0);
+      expect(gh(where, ["pr", "checks", "1", "--watch"], log).status).toBe(0);
+      expect(existsSync(join(where.root, "state"))).toBe(false);
+
+      const failing = make();
+      gh(failing, read, { FAKE_MINT_EXIT: "127" });
+      gh(failing, read);
+      expect(mints(failing)).toBe(1);
+    },
+  );
 });
 
 describe("the gh wrapper and a mint that could not start", () => {

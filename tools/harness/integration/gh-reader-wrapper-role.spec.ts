@@ -61,6 +61,12 @@ describe("the agents role delivers the gh wrapper", () => {
     );
     expect(read("defaults/main.yaml")).toContain("harness.mjs gh-reader token");
     expect(read("templates/gh-reader.conf.j2")).toContain(
+      "KORE_GH_CALL_GUARD:={{ 'on' if agents_gh_call_guard_enabled | bool else 'off' }}",
+    );
+    expect(read("defaults/main.yaml")).toMatch(
+      /^agents_gh_call_guard_enabled: .*features\['gh-call-guard'\] \| default\(false\)/m,
+    );
+    expect(read("templates/gh-reader.conf.j2")).toContain(
       "KORE_GH_CALL_LOG:={{ agents_gh_call_log }}",
     );
     expect(read("defaults/main.yaml")).toMatch(

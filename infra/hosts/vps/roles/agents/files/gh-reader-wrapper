@@ -35,6 +35,10 @@ read_words() {
 }
 read_words "$@"
 
+guards_calls() {
+  [ "${KORE_GH_CALL_GUARD:-off}" = on ]
+}
+
 call_label() {
   local part label="" path
   if [ "${words[0]:-}" != api ]; then
@@ -57,7 +61,7 @@ call_label() {
 }
 
 log_call() {
-  [ -n "${KORE_GH_CALL_LOG:-}" ] || return 0
+  guards_calls && [ -n "${KORE_GH_CALL_LOG:-}" ] || return 0
   local stamp label session=${CLAUDE_CODE_SESSION_ID:-${HC_TERMINAL_ID:-}}
   label=$(call_label)
   label=${label//[[:cntrl:]]/}
@@ -72,6 +76,7 @@ log_call() {
 }
 
 refuse_watch() {
+  guards_calls || return 0
   log_call refused
   echo "$1" >&2
   exit 64
@@ -79,13 +84,13 @@ refuse_watch() {
 
 case "${words[*]}" in
   "run watch")
-    refuse_watch 'gh run watch is refused: it polls GitHub every 3 seconds, and one watch can use the 5,000 calls an hour that every agent shares. This is not the result of the run. For the checks of a pull request, run `harness pr checks <pr> --wait`. For another run, run `until [ "$(gh run view <id> --json status --jq .status)" = completed ]; do sleep 60; done` in the background, then read the run once.'
+    refuse_watch 'gh run watch is refused: it polls GitHub every 3 seconds, and one watch can use the 5,000 calls an hour that every agent shares. This is not the result of the run. For the checks of a pull request, run `harness pr checks <pr> --wait` from a checkout of its repository. For another run, run `until [ "$(gh run view <id> --json status --jq .status)" = completed ]; do sleep 60; done` in the background, then read the run once.'
     ;;
   "pr checks")
     for argument in "${args[@]}"; do
       case "$argument" in
         --watch | --watch=true)
-          refuse_watch 'gh pr checks --watch is refused: it polls GitHub every 10 seconds for each agent that waits. This is not the result of the checks. Run `harness pr checks <pr> --wait`, which reads the cache that all agents share.'
+          refuse_watch 'gh pr checks --watch is refused: it polls GitHub every 10 seconds for each agent that waits. This is not the result of the checks. Run `harness pr checks <pr> --wait`, which reads the cache that all agents share. Run it from a checkout of the repository that holds the pull request, because it reads the origin of that checkout.'
           ;;
       esac
     done
@@ -372,7 +377,7 @@ mint_token() {
   local code
   token=$($MINT_COMMAND 2>/dev/null)
   code=$?
-  case "$code" in
+  case "$(guards_calls && echo "$code")" in
     126 | 127)
       fall_back "could not start the command that mints the kore-reader token (exit $code). Check that the PATH of this caller has what KORE_GH_READER_MINT runs, or converge the agents role."
       ;;
