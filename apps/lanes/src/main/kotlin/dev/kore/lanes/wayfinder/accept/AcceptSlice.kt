@@ -73,7 +73,8 @@ class AcceptSlice(private val rules: AcceptRules, private val writes: AcceptWrit
         return when (val appended = writes.append(key, KIND, body, caller, call.version)) {
             is KeyedAppend.Stored -> AcceptOutcome.Stored(AcceptReceipt(slice.issue, appended.change.version))
             is KeyedAppend.Replayed -> AcceptOutcome.Stored(AcceptReceipt(slice.issue, appended.change.version))
-            is KeyedAppend.Refused -> AcceptOutcome.Refused(statusOf(appended.error), appended.error)
+            is KeyedAppend.Refused ->
+                AcceptOutcome.Refused(if (appended.error.code == "version-stale") HttpStatus.CONFLICT else HttpStatus.BAD_REQUEST, appended.error)
         }
     }
 
@@ -84,14 +85,10 @@ class AcceptSlice(private val rules: AcceptRules, private val writes: AcceptWrit
                 val body = stored.body
                 AcceptedSlice(
                     issue, body["goal"] as String, body["title"] as String, body["text"] as String,
-                    (body["files"] as List<*>).map { it as String },
-                    (body["blockers"] as List<*>).map { (it as Number).toInt() },
+                    (body["files"] as List<*>).map { it as String }, (body["blockers"] as List<*>).map { (it as Number).toInt() },
                     body["by"] as String, stored.version,
                 )
             }
-
-    private fun statusOf(error: ErrorBody): HttpStatus =
-        if (error.code == "version-stale") HttpStatus.CONFLICT else HttpStatus.BAD_REQUEST
 
     companion object {
         const val KIND = "slice-accepted"
@@ -139,13 +136,7 @@ class AcceptSliceController(
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
         return try {
             slices.copyOf(issue)?.let { ResponseEntity.ok(it) }
-                ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(
-                    ErrorBody(
-                        "not-found",
-                        "No slice of issue $issue was accepted, so Lanes holds no copy of its text.",
-                        "Accept the slice with POST $PATH, or check the issue number, then call this route again.",
-                    ),
-                )
+                ?: ResponseEntity.status(HttpStatus.NOT_FOUND).body(ErrorBody("not-found", "No slice of issue $issue was accepted, so Lanes holds no copy of its text.", "Accept the slice with POST $PATH, or check the issue number, then call this route again."))
         } catch (unavailable: ChangeLogUnavailable) {
             ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(unavailable.error)
         }

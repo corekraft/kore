@@ -121,6 +121,18 @@ class AcceptSliceTest {
     }
 
     @Test
+    fun `answers 400 with the code key-reused when the same key carries another slice`() {
+        admitOwner()
+        val controller = controller()
+        controller.accept(ownerToken, key, sliceBody(version = 0))
+
+        val response = controller.accept(ownerToken, key, sliceBody(title = "Another title", version = 0))
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).code).isEqualTo("key-reused")
+    }
+
+    @Test
     fun `answers 503 with the code not-enabled when no Lanes database is set`() {
         admitOwner()
 
@@ -145,17 +157,20 @@ class AcceptSliceTest {
 }
 
 private class FakeAcceptWrites(private val log: InMemoryChangeLog) : AcceptWrites {
-    private val stored = mutableMapOf<String, StoredChange>()
+    private val sent = mutableMapOf<String, Pair<List<Any?>, StoredChange>>()
 
     override fun lastVersion(): Long = log.lastVersion()
 
     override fun read(upToVersion: Long): List<StoredChange> = log.read(upToVersion)
 
     override fun append(key: String, kind: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend {
-        stored[key]?.let { return KeyedAppend.Replayed(it) }
-        if (log.lastVersion() != expectedVersion) {
-            return KeyedAppend.Refused(ErrorBody("version-stale", "The log moved past version $expectedVersion.", "Send the call again."))
+        val fingerprint = listOf(kind, body, caller, expectedVersion)
+        sent[key]?.let { (previous, change) ->
+            return if (previous == fingerprint) KeyedAppend.Replayed(change) else KeyedAppend.Refused(ErrorBody("key-reused", "The key was used for another change.", "Send the change with a new key."))
         }
-        return KeyedAppend.Stored(log.append(kind, body, caller).also { stored[key] = it })
+        if (log.lastVersion() != expectedVersion) return KeyedAppend.Refused(ErrorBody("version-stale", "Stale.", "Read GET /wayfinder, then send the call with the new version."))
+        val change = log.append(kind, body, caller)
+        sent[key] = fingerprint to change
+        return KeyedAppend.Stored(change)
     }
 }
