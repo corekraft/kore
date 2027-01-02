@@ -14,91 +14,6 @@ permissions:
   contents: read
 
 jobs:
-  fast:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - name: Refuse a dispatch on a branch that check does not run on
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          DEFAULT_BRANCH: main
-          RELEASE_BRANCH: release-please--branches--main
-        run: |
-          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
-            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
-            exit 1
-          fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Resolve the range of the change
-        id: range
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
-          PR_BASE: ${{ github.event.pull_request.base.sha }}
-          PR_HEAD: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE: ${{ github.event.before }}
-        run: bash .github/scripts/resolve-check-range.sh
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
-        with:
-          install: true
-          install_args: node npm opa gator helm promtool opentofu ast-grep age
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Build harness bundle
-        run: mise run harness-build
-      - name: Typecheck, lint and related unit tests
-        env:
-          BASE_SHA: ${{ steps.range.outputs.base }}
-          HEAD_SHA: ${{ steps.range.outputs.head }}
-          KORE_CI_CHECK: "true"
-        run: |
-          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
-          if [ -z "$files" ]; then
-            echo "No changed files: the fast set has nothing to check."
-            exit 0
-          fi
-          printf '%s\n' "$files" | xargs -d '\n' mise run test-related
-      - name: Type-aware lint of each changed package
-        env:
-          BASE_SHA: ${{ steps.range.outputs.base }}
-          HEAD_SHA: ${{ steps.range.outputs.head }}
-        run: |
-          on="$(node --input-type=module -e 'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))')"
-          if [ "$on" != "true" ]; then
-            echo "type-aware-lint-in-ci is off: check runs no type-aware lint here."
-            exit 0
-          fi
-          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
-          if printf '%s\n' "$files" | grep -q "^tools/kore/"; then
-            npm --prefix tools/kore run lint:ci
-          fi
-          if printf '%s\n' "$files" | grep -q "^tools/harness/"; then
-            npm --prefix tools/harness run lint
-          fi
-      - name: Audit unit spec mocks
-        env:
-          BASE_SHA: ${{ steps.range.outputs.base }}
-          HEAD_SHA: ${{ steps.range.outputs.head }}
-        run: mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"
-      - name: Audit code comments
-        run: mise run lint:comments
-      - name: Check YAML collection style
-        run: mise run lint:yaml-flow
-      - name: Check YAML scalar style
-        run: mise run lint:yaml-scalars
-
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -151,9 +66,11 @@ jobs:
 
   changes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     permissions:
       contents: read
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
     outputs:
       flag_service: ${{ steps.filter.outputs.flag_service }}
       barrel_rule: ${{ steps.filter.outputs.barrel_rule }}
@@ -302,6 +219,57 @@ jobs:
             base_image_node_version=true
           fi
           echo "base_image_node_version=$base_image_node_version" >> "$GITHUB_OUTPUT"
+      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
+        with:
+          install: true
+          install_args: node npm opa gator helm promtool opentofu ast-grep age
+          cache: true
+      - name: Install CLI dependencies
+        run: npm ci --prefix tools/kore
+      - name: Install harness dependencies
+        run: npm ci --prefix tools/harness
+      - name: Build harness bundle
+        run: mise run harness-build
+      - name: Typecheck, lint and related unit tests
+        env:
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+          KORE_CI_CHECK: "true"
+        run: |
+          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
+          if [ -z "$files" ]; then
+            echo "No changed files: the fast set has nothing to check."
+            exit 0
+          fi
+          printf '%s\n' "$files" | xargs -d '\n' mise run test-related
+      - name: Type-aware lint of each changed package
+        env:
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+        run: |
+          on="$(node --input-type=module -e 'import { readTypeAwareLintInCi } from "./tools/kore/.husky/type-aware-lint-flag.mjs"; process.stdout.write(String(readTypeAwareLintInCi(process.cwd())))')"
+          if [ "$on" != "true" ]; then
+            echo "type-aware-lint-in-ci is off: check runs no type-aware lint here."
+            exit 0
+          fi
+          files="$(git diff --name-only --diff-filter=ACMR "$BASE_SHA" "$HEAD_SHA")"
+          if printf '%s\n' "$files" | grep -q "^tools/kore/"; then
+            npm --prefix tools/kore run lint:ci
+          fi
+          if printf '%s\n' "$files" | grep -q "^tools/harness/"; then
+            npm --prefix tools/harness run lint
+          fi
+      - name: Audit unit spec mocks
+        env:
+          BASE_SHA: ${{ steps.range.outputs.base }}
+          HEAD_SHA: ${{ steps.range.outputs.head }}
+        run: mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"
+      - name: Audit code comments
+        run: mise run lint:comments
+      - name: Check YAML collection style
+        run: mise run lint:yaml-flow
+      - name: Check YAML scalar style
+        run: mise run lint:yaml-scalars
 
   release-images-build:
     needs: changes
@@ -989,7 +957,6 @@ jobs:
 
   check:
     needs:
-      - fast
       - scan
       - changes
       - release-images-build
