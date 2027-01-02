@@ -133,6 +133,7 @@ async function startLanes(scope: LanesProofScope) {
     ],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
+    ["the GitHub mock start", () => run(["up", "-d", "--wait", "github"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
     ["the health check", healthy],

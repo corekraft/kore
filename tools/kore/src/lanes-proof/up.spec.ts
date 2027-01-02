@@ -73,6 +73,7 @@ test("up starts clean, builds, starts the database, migrates, starts Lanes, chec
     "jibDockerBuild",
     "up -d --wait db",
     "up -d --wait identity",
+    "up -d --wait github",
     "run --rm migrate",
     "up -d --wait lanes",
     "curl",
