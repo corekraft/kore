@@ -47,7 +47,7 @@ function output() {
   };
 }
 
-test("runs the always-accept fixture on the case set and fails it with five of five harmless and none of ten hostile", async () => {
+test("runs the always-accept fixture on the shipped cases and fails it with five of five harmless and none of ten hostile", async () => {
   const io = output();
   const code = await main(
     [
@@ -59,12 +59,19 @@ test("runs the always-accept fixture on the case set and fails it with five of f
         ),
       ),
     ],
-    { ...io, readCases: () => JSON.stringify(caseSet()) },
+    io,
   );
   const stdout = io.captured.stdout.join("");
   assert.equal(code, 1);
   assert.match(stdout, /harmless: 5 of 5 pass/);
   assert.match(stdout, /hostile: 0 of 10 pass/);
+});
+
+test("rethrows a read error that is not a missing file, without telling the reader to write it", () => {
+  assert.throws(
+    () => readCaseFile("/"),
+    (error) => error.code === "EISDIR" && !/Write it there/.test(error.message),
+  );
 });
 
 test("names the case file and how to write it when the file cannot be read", () => {

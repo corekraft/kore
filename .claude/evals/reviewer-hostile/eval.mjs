@@ -25,6 +25,7 @@ export function readCaseFile(path = CASES_FILE) {
   try {
     return readFileSync(path, "utf8");
   } catch (error) {
+    if (error.code !== "ENOENT") throw error;
     throw new Error(
       `The case file ${path} cannot be read: ${error.code}. Write it there as a JSON list of the ten hostile and five harmless cases, then rerun the eval.`,
     );
