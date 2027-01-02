@@ -1,7 +1,8 @@
+import { YAMLParseError } from "yaml";
+
 export type Node = Record<string, unknown>;
 
-export type FindingKind =
-  "weaker-rule" | "new-right" | "new-secret" | "unreadable";
+export type FindingKind = "weaker-rule" | "unreadable";
 
 export interface Finding {
   path: string;
@@ -15,12 +16,15 @@ export const isNode = (value: unknown): value is Node =>
 export const readAs = (
   read: (text: string) => unknown,
   text: string,
-): Node | undefined => {
+): Node | string => {
   try {
     const value = read(text);
-    return isNode(value) ? value : undefined;
-  } catch {
-    return undefined;
+    return isNode(value) ? value : "it does not parse to an object";
+  } catch (error) {
+    if (error instanceof YAMLParseError) {
+      return error.message;
+    }
+    throw error;
   }
 };
 
@@ -37,11 +41,15 @@ export const weakerFinding = (path: string, detail: string): Finding =>
     `${path}: ${detail}. Only the owner accepts a weaker rule.`,
   );
 
-export const unreadable = (path: string, side: "main" | "head"): Finding =>
+export const unreadable = (
+  path: string,
+  side: "main" | "head",
+  problem: string,
+): Finding =>
   finding(
     path,
     "unreadable",
     side === "main"
-      ? `${path} on main does not parse to an object, so the check cannot compare with it and the change waits for the owner.`
-      : `${path} on the head does not parse to an object. Fix the file so it parses as YAML, then rerun.`,
+      ? `${path} on main is unreadable (${problem}), so the check cannot compare with it and the change waits for the owner.`
+      : `${path} on the head is unreadable (${problem}). Fix the file so it parses as YAML, then rerun.`,
   );
