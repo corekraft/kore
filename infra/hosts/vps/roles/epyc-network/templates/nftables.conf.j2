@@ -27,6 +27,8 @@ table inet kore_epyc {
     iifname "{{ vm.bridge }}" udp dport { 53, 67 } accept
     iifname "{{ vm.bridge }}" tcp dport 53 accept
 {% endfor %}
+    iifname "{{ epyc_network_judge_bridge }}" udp dport { 53, 67 } accept
+    iifname "{{ epyc_network_judge_bridge }}" tcp dport 53 accept
 
 {% if epyc_network_public_ports_flag | bool %}
     iifname "{{ public_interface }}" tcp dport { 80, 443 } accept
@@ -49,6 +51,7 @@ table inet kore_epyc {
 
     ct state established,related accept
     ct state invalid drop
+    oifname "{{ epyc_network_judge_bridge }}" ct state new drop
 
 {% for vm in epyc_vms %}
     iifname "tailscale0" oifname "{{ vm.bridge }}" ip daddr {{ vm.address }} tcp dport 22 ct status dnat accept
@@ -64,5 +67,6 @@ table inet kore_epyc {
 {% for vm in epyc_vms %}
     iifname "{{ vm.bridge }}" oifname != { {% for other in epyc_vms %}"{{ other.bridge }}"{{ ", " if not loop.last else "" }}{% endfor %} } accept
 {% endfor %}
+    iifname "{{ epyc_network_judge_bridge }}" oifname != { {% for vm in epyc_vms %}"{{ vm.bridge }}", {% endfor %}"{{ epyc_network_judge_bridge }}", "tailscale0" } accept
   }
 }
