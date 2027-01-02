@@ -97,7 +97,7 @@ class OpenLaneController(
         @RequestBody(required = false) body: Map<String, Any?>?,
     ): ResponseEntity<*> {
         if (!isOn(WayfinderController.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
-        val verdict = gate.check(authorization, ORDER_QUEUE_SCOPE)
+        val verdict = gate.check(authorization, OPEN_LANE_SCOPE)
         if (verdict is GateVerdict.Refused) return refuse(verdict.status, verdict.error)
         val caller = (verdict as GateVerdict.Admitted).identity
         if (key.isNullOrBlank() || key.length > MAX_KEY_LENGTH) return refuse(HttpStatus.BAD_REQUEST, noKey())
@@ -106,7 +106,7 @@ class OpenLaneController(
         ChangeKinds.refusalOf(LANE_OPENED, sent)?.let { return refuse(HttpStatus.BAD_REQUEST, it) }
         val product = request.getValue("product").toString()
         val goal = request.getValue("goal").toString()
-        if (!SLUG.matches(product)) return refuse(HttpStatus.BAD_REQUEST, badProduct(product))
+        if (!SLUG.matches(product)) return refuse(HttpStatus.BAD_REQUEST, badProduct(product, "Send the product as a slug in the JSON body, for example `{\"product\":\"alpha\"}`."))
         return try {
             answerOpen(LaneHistory(changes.read(Long.MAX_VALUE)), product, goal, key, caller)
         } catch (unavailable: ChangeLogUnavailable) {
@@ -142,7 +142,7 @@ class OpenLaneController(
         if (!isOn(WayfinderController.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, WayfinderController.READ_SCOPE)
         if (verdict is GateVerdict.Refused) return refuse(verdict.status, verdict.error)
-        if (product == null || !SLUG.matches(product)) return refuse(HttpStatus.BAD_REQUEST, badProduct(product))
+        if (product == null || !SLUG.matches(product)) return refuse(HttpStatus.BAD_REQUEST, badProduct(product, "Send the product as a query parameter, for example `$PATH?product=alpha`."))
         return try {
             ResponseEntity.ok(LaneHistory(changes.read(Long.MAX_VALUE)).open().filter { it.product == product }.map { it.answer() })
         } catch (unavailable: ChangeLogUnavailable) {
@@ -154,7 +154,7 @@ class OpenLaneController(
 
     private fun noKey() = ErrorBody("bad-request", "The call has no Idempotency-Key header, or its value is longer than $MAX_KEY_LENGTH characters. Lanes opened no lane.", "Send the header Idempotency-Key with a new key of 1 to $MAX_KEY_LENGTH characters for each new lane.")
 
-    private fun badProduct(product: String?) = ErrorBody("bad-request", if (product == null) "The call names no product, so Lanes opened or listed no lane." else "The product `$product` is not a slug.", "Send the product as a slug of lower-case letters, digits and hyphens, for example `$PATH?product=alpha`.")
+    private fun badProduct(product: String?, fix: String) = ErrorBody("bad-request", if (product == null) "The call names no product, so Lanes opened or listed no lane." else "The product `$product` is not a slug.", "Use a slug of lower-case letters, digits and hyphens. $fix")
 
     private fun keyReused(key: String) = ErrorBody("key-reused", "The Idempotency-Key `$key` was already used to open a lane for another product or goal. Lanes opened no lane.", "Send a new Idempotency-Key for a new lane, or the same product and goal as the first call.")
 
@@ -164,7 +164,7 @@ class OpenLaneController(
 
     private fun goalComplete(goal: String) = ErrorBody("goal-complete", "The goal `$goal` is complete, so Lanes opened no lane for it.", "Choose a goal that is not complete, then send the call again.")
 
-    private fun goalHasLane(goal: String, lane: String) = ErrorBody("goal-has-lane", "The goal `$goal` already has the open lane `$lane`, so Lanes opened no lane.", "Wait until the lane `$lane` is closed, or choose another goal, then send the call again with a new Idempotency-Key.")
+    private fun goalHasLane(goal: String, lane: String) = ErrorBody("goal-has-lane", "The goal `$goal` already has the open lane `$lane`, so Lanes opened no lane.", "Wait for the open lane `$lane` to close, then send the call again with a new Idempotency-Key.")
 
     private fun productHasLane(product: String, lane: String) = ErrorBody("product-has-lane", "The product `$product` already has the open lane `$lane`. A product has one open lane for now.", "Use the open lane `$lane`, or wait until it closes, then send the call again.")
 
@@ -173,7 +173,7 @@ class OpenLaneController(
     companion object {
         const val PATH = "/wayfinder/lanes"
         const val IDEMPOTENCY_KEY = "Idempotency-Key"
-        const val ORDER_QUEUE_SCOPE = "order-queue"
+        const val OPEN_LANE_SCOPE = "open-lane"
         private const val MAX_KEY_LENGTH = 64
         private val SLUG = Regex("[a-z0-9]+(-[a-z0-9]+)*")
     }

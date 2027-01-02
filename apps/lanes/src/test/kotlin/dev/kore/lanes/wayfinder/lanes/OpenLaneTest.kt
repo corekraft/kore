@@ -51,7 +51,7 @@ class OpenLaneTest {
 
     @Test
     fun `shows the lane with its locked goal after the lane opens`() {
-        admit("order-queue")
+        admit("open-lane")
         admit("read")
 
         val opened = open()
@@ -78,18 +78,19 @@ class OpenLaneTest {
     }
 
     @Test
-    fun `answers 400 with the code bad-request to a list whose product is not a slug`() {
+    fun `answers 400 with the code bad-request to a product that is not a slug, and names the JSON fix on an open`() {
         admit("read")
-
+        admit("open-lane")
         val response = controller().lanes("Bearer token", "Alpha One")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(errorOf(response.body).code).isEqualTo("bad-request")
+        assertThat(errorOf(open(mapOf("product" to "Alpha One", "goal" to "goal-1")).body).next).contains("\"product\":\"alpha\"").doesNotContain("?product=")
     }
 
     @Test
     fun `answers 400 with the code missing-field and names the goal when the open has no goal`() {
-        admit("order-queue")
+        admit("open-lane")
 
         val response = open(mapOf("product" to "alpha"))
 
@@ -100,8 +101,8 @@ class OpenLaneTest {
     }
 
     @Test
-    fun `refuses the opening with 403 and stores no lane when the token lacks order-queue`() {
-        given(gate.check("Bearer token", "order-queue"))
+    fun `refuses the opening with 403 and stores no lane when the token lacks open-lane`() {
+        given(gate.check("Bearer token", "open-lane"))
             .willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "no scope", "send a token with it")))
 
         assertThat(open().statusCode).isEqualTo(HttpStatus.FORBIDDEN)
@@ -110,7 +111,7 @@ class OpenLaneTest {
 
     @Test
     fun `refuses a goal that the change log does not hold with the code goal-unknown`() {
-        admit("order-queue")
+        admit("open-lane")
 
         val response = open(mapOf("product" to "alpha", "goal" to "goal-9"))
 
@@ -121,7 +122,7 @@ class OpenLaneTest {
 
     @Test
     fun `refuses a goal that belongs to another product with the code goal-other-product and names its product`() {
-        admit("order-queue")
+        admit("open-lane")
 
         val response = open(mapOf("product" to "beta", "goal" to "goal-1"), key = "key-2")
 
@@ -133,7 +134,7 @@ class OpenLaneTest {
 
     @Test
     fun `refuses a complete goal with the code goal-complete and stores no lane`() {
-        admit("order-queue")
+        admit("open-lane")
         changes.append("goal-completed", mapOf("goal" to "goal-1"), "caller")
 
         val response = open()
@@ -144,20 +145,21 @@ class OpenLaneTest {
     }
 
     @Test
-    fun `refuses a goal that another open lane of its product has with the code goal-has-lane`() {
-        admit("order-queue")
+    fun `refuses a goal that another open lane of its product has with the code goal-has-lane, and says to wait for it`() {
+        admit("open-lane")
         open()
 
         val response = open(key = "key-2")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(errorOf(response.body).code).isEqualTo("goal-has-lane")
+        assertThat(errorOf(response.body).next).contains("Wait for the open lane").doesNotContain("another goal")
         assertThat(lanesStored()).isEqualTo(1)
     }
 
     @Test
     fun `refuses a second open lane for a product with the code product-has-lane and names no owner`() {
-        admit("order-queue")
+        admit("open-lane")
         open()
 
         val response = open(mapOf("product" to "alpha", "goal" to "goal-2"), key = "key-2")
@@ -171,7 +173,7 @@ class OpenLaneTest {
 
     @Test
     fun `answers the same lane for the same Idempotency-Key and body and stores no second lane`() {
-        admit("order-queue")
+        admit("open-lane")
         val first = open()
 
         assertThat(open().body).isEqualTo(first.body)
@@ -180,7 +182,7 @@ class OpenLaneTest {
 
     @Test
     fun `answers an old open with its first lane and stores no second lane after the lane closed`() {
-        admit("order-queue")
+        admit("open-lane")
         admit("read")
         val first = open().body as LaneAnswer
         changes.append("lane-closed", mapOf("lane" to first.lane), "caller")
@@ -192,7 +194,7 @@ class OpenLaneTest {
 
     @Test
     fun `refuses a reused Idempotency-Key for another goal with the code key-reused`() {
-        admit("order-queue")
+        admit("open-lane")
         open()
 
         val response = open(mapOf("product" to "alpha", "goal" to "goal-2"), key = "key-1")
@@ -204,17 +206,18 @@ class OpenLaneTest {
 
     @Test
     fun `refuses a write with no Idempotency-Key header and names the header`() {
-        admit("order-queue")
+        admit("open-lane")
 
         val response = open(key = null)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(errorOf(response.body).message).contains("Idempotency-Key")
+        assertThat(lanesStored()).isEqualTo(0)
     }
 
     @Test
     fun `refuses the open when another change lands first and stores no second lane`() {
-        admit("order-queue")
+        admit("open-lane")
         val racing = controller(writes = versionCheckedWrites(beforeWrite = { goalCreated("goal-3") }))
 
         val response = racing.open("Bearer token", "key-1", body)
@@ -226,7 +229,7 @@ class OpenLaneTest {
 
     @Test
     fun `hides a closed lane and lets its goal open a new lane`() {
-        admit("order-queue")
+        admit("open-lane")
         admit("read")
         val lane = (open().body as LaneAnswer).lane
         changes.append("lane-closed", mapOf("lane" to lane), "caller")
@@ -237,7 +240,7 @@ class OpenLaneTest {
 
     @Test
     fun `answers 503 with the code not-enabled while no Lanes database is set`() {
-        admit("order-queue")
+        admit("open-lane")
 
         val response = controller(log = NoDatabaseChangeLog()).open("Bearer token", "key-1", body)
 

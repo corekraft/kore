@@ -25,18 +25,18 @@ class OpenLaneRouteTest {
     @Autowired
     private lateinit var authorizer: FakeAuthorizer
 
-    private val orderToken = listOf("lanes", "order-queue").joinToString("-")
+    private val orderToken = listOf("lanes", "open-lane").joinToString("-")
     private val readToken = listOf("lanes", "read").joinToString("-")
 
     @BeforeEach
     fun grantTheTokensOfEachTest() {
         authorizer.clear()
-        authorizer.grant(orderToken, "caller", setOf("order-queue"))
+        authorizer.grant(orderToken, "caller", setOf("open-lane"))
         authorizer.grant(readToken, "caller", setOf("read"))
     }
 
     @Test
-    fun `answers 503 with the code not-enabled to an open that holds the order-queue scope while no Lanes database is set`() {
+    fun `answers 503 with the code not-enabled to an open that holds the open-lane scope while no Lanes database is set`() {
         val response = send("POST", orderToken, """{"product":"alpha","goal":"goal-1"}""")
 
         assertThat(response.statusCode()).isEqualTo(503)
@@ -61,8 +61,7 @@ class OpenLaneRouteTest {
 
     private fun send(method: String, token: String, body: String?, query: String = ""): HttpResponse<String> {
         val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
-        val request =
-            HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes$query"))
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes$query"))
                 .header("Authorization", "Bearer $token")
                 .header("Idempotency-Key", "key-1")
                 .header("Content-Type", "application/json")
