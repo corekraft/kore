@@ -77,7 +77,7 @@ async function makeWorktree(
     );
   } catch (error) {
     return {
-      error: `git could not make the worktree ${folder} on branch ${branch}: ${reason(error)}. No terminal started. Remove a stale worktree with git worktree remove ${folder}, and a stale branch with git branch -D ${branch}, then start the slice again.`,
+      error: `git could not make the worktree ${folder} on branch ${branch}: ${reason(error)}. No terminal started. Check git worktree list and git branch --list ${branch}, then resolve it by hand before starting the slice again.`,
     };
   }
   return { name, folder, branch };
@@ -113,16 +113,16 @@ async function launchTurn(
     ({ stdout } = await runner.run("hc", args));
   } catch (error) {
     return {
-      error: `hc did not start ${name}: ${reason(error)}. The worktree ${folder} and branch ${branch} are kept. Check that hc ls works, then start the slice again, or remove them with git worktree remove ${folder}.`,
+      error: `hc did not start ${name}: ${reason(error)}. The worktree ${folder} and branch ${branch} are kept. Check that hc ls works. Then remove them by hand, with git worktree remove ${folder} and git branch --list ${branch}, before starting the slice again.`,
     };
   }
-  const id = parseObject(stdout)?.id;
-  if (typeof id !== "string") {
+  const address = parseObject(stdout)?.address;
+  if (typeof address !== "string") {
     return {
-      error: `hc started ${name} but printed no terminal id. Run hc ls --label kore-slice=${slice} to see whether it is live, and stop it before a second start.`,
+      error: `hc started ${name} but printed no terminal address. Run hc ls --label kore-slice=${slice} to see whether it is live, and stop it before a second start.`,
     };
   }
-  return { terminal: id, ...placed };
+  return { terminal: address, ...placed };
 }
 
 export async function startTurn(

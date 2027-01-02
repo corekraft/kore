@@ -27,7 +27,7 @@ function hcAnswer(call: Call, listed = '{"terminals":[]}'): string {
   if (call.command === "git") {
     return "";
   }
-  return call.args[0] === "ls" ? listed : '{"id":"t7"}';
+  return call.args[0] === "ls" ? listed : '{"address":"t7","state":"live"}';
 }
 
 const FOLDER = "/repo/.claude/worktrees/wayfinder-10045";
@@ -105,7 +105,7 @@ describe("startTurn decides whether a slice may start", () => {
 });
 
 describe("startTurn reports each failure it meets", () => {
-  it("keeps hc off when git cannot make the worktree, and names the folder to remove", async () => {
+  it("keeps hc off when git cannot make the worktree, and says what to check", async () => {
     const { runner, calls } = fakeRunner((call) => {
       if (call.command === "git") {
         throw new Error(`fatal: '${FOLDER}' already exists`);
@@ -116,7 +116,7 @@ describe("startTurn reports each failure it meets", () => {
     const result = await startTurn(INPUT, runner);
 
     expect(result).toEqual({
-      error: expect.stringContaining(`git worktree remove ${FOLDER}`),
+      error: expect.stringContaining("Check git worktree list"),
     });
     expect(calls.map((call) => call.command)).toEqual(["hc", "git"]);
   });
