@@ -62,6 +62,7 @@ class SecurityConfiguration {
                     NextClaimController.PATH,
                     OpenLaneController.PATH,
                     "/lanes/*/record",
+                    "/wayfinder/slices",
                 )
             }
             .exceptionHandling {
@@ -79,6 +80,9 @@ class SecurityConfiguration {
                     ProbeController.PATH,
                     WayfinderController.PATH,
                     OpenLaneController.PATH,
+                    "/wayfinder/goals/*/next",
+                    "/wayfinder/slices",
+                    "/wayfinder/slices/*",
                     "/weights",
                     "/weights/*",
                     "/slots",
