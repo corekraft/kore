@@ -7,7 +7,7 @@ last-verified: 2027-01-02
 
 # ADR 0517: Only the owner holds the scope open-lane
 
-Source: [`infra/plans/29-wayfinder.md`](../../../../infra/plans/29-wayfinder.md)
+Source: [Build Wayfinder: the trusted, ordered work of each lane](../../../../infra/plans/29-wayfinder.md)
 
 Refines: [The realm platform gives a caller of Lanes its scopes and names the product of a client](0435-the-realm-platform-gives-a-caller-of-lanes-its-scopes-and-names-the-product-of-a-client.md)
 
@@ -24,5 +24,5 @@ Refines: [The realm platform gives a caller of Lanes its scopes and names the pr
 
 ## Consequences
 
-- The list of Lanes scopes in 0435 has nine scopes, not eight.
+- The list of Lanes scopes in [The realm platform gives a caller of Lanes its scopes and names the product of a client](0435-the-realm-platform-gives-a-caller-of-lanes-its-scopes-and-names-the-product-of-a-client.md) has nine scopes, not eight.
 - No agent can use `open-lane` until the later Identity slices add the sign-in and the token exchange.
