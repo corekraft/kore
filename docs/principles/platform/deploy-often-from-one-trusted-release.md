@@ -36,4 +36,9 @@ Only protected release automation makes a release and writes the release lock.
 A build on a workstation runs only in its local cluster and never changes the
 release lock. _Audited: `image-digest`._
 
+The one exception is the proof run of `kore lanes-proof`. It builds an image on
+a workstation and runs it in Docker Compose. That image is never pushed and
+never changes the release lock
+([The Docker Compose proof run is a recorded exception to the workstation build rule](../../decisions/0519-the-docker-compose-proof-run-is-a-recorded-exception-to-the-workstation-build-rule.md)).
+
 Part of the [Platform principles](README.md).
