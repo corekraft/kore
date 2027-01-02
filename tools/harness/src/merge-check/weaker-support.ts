@@ -2,7 +2,8 @@ import { YAMLParseError } from "yaml";
 
 export type Node = Record<string, unknown>;
 
-export type FindingKind = "weaker-rule" | "unreadable";
+export type FindingKind =
+  "weaker-rule" | "new-right" | "new-secret" | "unreadable";
 
 export interface Finding {
   path: string;
