@@ -69,6 +69,10 @@
       {
         "patterns": [
           {
+            "group": ["**/ci-plan/**", "!**/ci-plan/index.js"],
+            "message": "import from the ci-plan barrel (ci-plan/index.js), not one of its files"
+          },
+          {
             "group": ["**/approve/**", "!**/approve/index.js"],
             "message": "import from the approve barrel (approve/index.js), not one of its files"
           },
@@ -288,6 +292,10 @@
           "error",
           {
             "patterns": [
+              {
+                "group": ["**/ci-plan/**", "!**/ci-plan/index.js"],
+                "message": "import from the ci-plan barrel (ci-plan/index.js), not one of its files"
+              },
               {
                 "group": ["**/approve/**", "!**/approve/index.js"],
                 "message": "import from the approve barrel (approve/index.js), not one of its files"
