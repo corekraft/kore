@@ -1,6 +1,10 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import type { Runner } from "../runtime/index.js";
+import {
+  hostRoot,
+  withEnvironmentLock,
+  type Runner,
+} from "../runtime/index.js";
 import { newRunName, runNamePattern } from "./run-name.js";
 
 const compose = "docker-cli-plugin-docker-compose";
@@ -13,9 +17,15 @@ export interface LanesProofScope {
   root: string;
   runner: Runner;
   pause?: (ms: number) => Promise<void>;
+  withBuildLock?: <T>(operation: () => Promise<T>) => Promise<T>;
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+const buildLockWaitMs = 60 * 60_000;
+const withHostBuildLock = <T>(operation: () => Promise<T>) =>
+  withEnvironmentLock(hostRoot(), "lanes-proof-build", operation, {
+    waitMs: buildLockWaitMs,
+  });
 
 async function untilHealthy(scope: LanesProofScope, url: string, logs: string) {
   for (let tries = 1; ; tries += 1) {
@@ -77,10 +87,12 @@ export async function lanesProofUp(scope: LanesProofScope) {
     [
       "the image build",
       () =>
-        runner.run(
-          "./gradlew",
-          ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
-          { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
+        (scope.withBuildLock ?? withHostBuildLock)(() =>
+          runner.run(
+            "./gradlew",
+            ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
+            { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
+          ),
         ),
     ],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],

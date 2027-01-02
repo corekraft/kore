@@ -7,7 +7,19 @@ import { lanesProofJdbcUrl } from "./up.js";
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
 const pause = async () => {};
-const start = (runner: Runner) => lanesProofUp({ root, runner, pause });
+const noBuildLock = <T>(operation: () => Promise<T>) => operation();
+const start = (runner: Runner) =>
+  lanesProofUp({ root, runner, pause, withBuildLock: noBuildLock });
+const recordingBuildLock =
+  (calls: string[]) =>
+  async <T>(operation: () => Promise<T>): Promise<T> => {
+    calls.push("build-lock:take");
+    try {
+      return await operation();
+    } finally {
+      calls.push("build-lock:release");
+    }
+  };
 const runName = "lanes-proof-3f9a1c2d4e5f-a1b2c3";
 const compose = "docker-cli-plugin-docker-compose";
 const composeDir = `${root}/tools/kore/src/lanes-proof`;
@@ -71,6 +83,22 @@ test("up starts one run, builds, starts the database, migrates, starts Lanes, re
   expect(
     composeCalls.every((line) => line.includes(` -p ${started.run} `)),
   ).toBe(true);
+});
+
+test("up holds the build lock around the image build only, so runs build one at a time", async () => {
+  const { runner, calls } = fakeRunner();
+  await lanesProofUp({
+    root,
+    runner,
+    pause,
+    withBuildLock: recordingBuildLock(calls),
+  });
+  const take = at(calls, "build-lock:take");
+  const build = at(calls, "jibDockerBuild");
+  const release = at(calls, "build-lock:release");
+  expect(take).toBeLessThan(build);
+  expect(build).toBeLessThan(release);
+  expect(release).toBeLessThan(at(calls, "up -d --wait db"));
 });
 
 test("up stops before Lanes starts when the migration fails, and names the step", async () => {
