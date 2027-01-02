@@ -46,8 +46,9 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
         val log = changes.read(version)
         log.firstOrNull { it.kind == SLICE_STARTED && it.body.isSlice(slice) && it.body[KEY] == key && it.caller == caller }
             ?.let { return replayed(slice, it) }
-        val accepted = log.lastOrNull { it.kind == SLICE_ACCEPTED && it.body.isSlice(slice) }
-        val text = accepted?.body?.get(TEXT) as? String ?: return refused(notAccepted(slice))
+        val accepted = log.lastOrNull { it.kind == SLICE_ACCEPTED && it.body.isSlice(slice) } ?: return refused(notAccepted(slice))
+        val text = accepted.body[TEXT] as? String ?: return refused(notAccepted(slice))
+        if (accepted.body["blockers"] !is List<*>) return refused(blockersUnreadable(slice))
         log.firstOrNull { it.kind == SLICE_STARTED && it.body.isSlice(slice) }
             ?.let { return refused(alreadyStarted(slice, it.version)) }
         val blockers = openBlockers(log, slice)
@@ -83,6 +84,13 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
             code = "slice-not-accepted",
             message = "The slice `$slice` has no accepted text in the change log, so Wayfinder has no text to start it with. Nothing was stored.",
             next = "Have the owner or the product envoy accept the slice `$slice`, then call the start of `$slice` again.",
+        )
+
+    private fun blockersUnreadable(slice: String) =
+        ErrorBody(
+            code = "blockers-unreadable",
+            message = "The accepted text of `$slice` has no list of blockers, so Wayfinder cannot tell whether the slice is blocked. Nothing was stored.",
+            next = "Accept the slice `$slice` again with its blockers as a list, then call the start of `$slice` again.",
         )
 
     private fun alreadyStarted(slice: String, version: Long) =

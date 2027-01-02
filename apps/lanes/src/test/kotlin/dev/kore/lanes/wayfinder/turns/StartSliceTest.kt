@@ -139,6 +139,17 @@ class StartSliceTest {
         val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("slice-not-accepted")
+        assertThat(startedChanges()).isEmpty()
+    }
+
+    @Test
+    fun `refuses a slice whose accepted blockers are not a list and stores no slice-started`() {
+        changes.append("slice-accepted", mapOf("slice" to "define-kinds", "text" to "the text", "blockers" to "write-example"), "owner")
+
+        val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
+
+        assertThat(outcome.error.code).isEqualTo("blockers-unreadable")
+        assertThat(startedChanges()).isEmpty()
     }
 
     @Test
@@ -214,7 +225,7 @@ class StartSliceControllerTest {
     @Test
     fun `answers 201 with the text and the version of a new start`() {
         val controller = StartSliceController(gate, { flagName -> flagName == "lanes-wayfinder" }, SliceStarts(changes, writeTo(changes)))
-        changes.append("slice-accepted", mapOf("slice" to "define-kinds", "text" to "the text"), "owner")
+        changes.append("slice-accepted", mapOf("slice" to "define-kinds", "text" to "the text", "blockers" to emptyList<String>()), "owner")
         given(gate.check("Bearer any-token", "make-claim")).willReturn(GateVerdict.Admitted("agent"))
 
         val response = controller.start("define-kinds", "Bearer any-token", "key-1")
