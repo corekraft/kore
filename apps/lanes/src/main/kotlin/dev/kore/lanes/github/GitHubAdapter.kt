@@ -261,7 +261,15 @@ class GitHubAdapter(
             subIssueCount = issue.path("sub_issues_summary").path("total").asInt(0),
             openBlockers =
                 blockers.filter { it.path("state").asText() == "open" }.map { it.path("number").asInt() },
+            title = textOrEmpty(issue.path("title")),
+            text = textOrEmpty(issue.path("body")),
+            authorLogin = textOrNull(issue.path("user").path("login")),
+            authorType = textOrNull(issue.path("user").path("type")),
         )
+
+    private fun textOrEmpty(node: JsonNode): String = textOrNull(node) ?: ""
+
+    private fun textOrNull(node: JsonNode): String? = if (node.isTextual) node.asText() else null
 
     private fun fieldsOf(issue: JsonNode, arrayName: String, field: String): List<String> {
         val values = mutableListOf<String>()

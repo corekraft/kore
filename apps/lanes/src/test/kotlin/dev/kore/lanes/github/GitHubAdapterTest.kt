@@ -133,6 +133,70 @@ class GitHubAdapterTest {
     }
 
     @Test
+    fun `reads the title, text, author login and account type that GitHub holds for an issue`() {
+        val server =
+            serveIssue(
+                21,
+                """{"number":21,"title":"Read one issue","body":"Test issue 21.","state":"open","labels":[],"assignees":[],"user":{"login":"junners","type":"User"}}""",
+            )
+        try {
+            val result = adapterOn(server).issue(21)
+
+            assertThat(result)
+                .isEqualTo(
+                    GitHubResult.Done(
+                        IssueView(
+                            number = 21,
+                            state = IssueState.OPEN,
+                            labels = emptyList(),
+                            assignees = emptyList(),
+                            subIssueCount = 0,
+                            openBlockers = emptyList(),
+                            title = "Read one issue",
+                            text = "Test issue 21.",
+                            authorLogin = "junners",
+                            authorType = "User",
+                        ),
+                    ),
+                )
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `reads an empty text and no author for an issue with a null body and no user`() {
+        val server =
+            serveIssue(
+                22,
+                """{"number":22,"title":"Empty issue","body":null,"state":"open","labels":[],"assignees":[]}""",
+            )
+        try {
+            val result = adapterOn(server).issue(22)
+
+            assertThat(result)
+                .isEqualTo(
+                    GitHubResult.Done(
+                        IssueView(
+                            number = 22,
+                            state = IssueState.OPEN,
+                            labels = emptyList(),
+                            assignees = emptyList(),
+                            subIssueCount = 0,
+                            openBlockers = emptyList(),
+                            title = "Empty issue",
+                            text = "",
+                            authorLogin = null,
+                            authorType = null,
+                        ),
+                    ),
+                )
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
     fun `refuses not-enabled and makes no request to GitHub while lanes-claims is off`() {
         GitHubStub().use { stub ->
             val flagOff: FlagSource = { false }
@@ -167,6 +231,26 @@ class GitHubAdapterTest {
             assertThat(stub.requests).isEmpty()
         }
     }
+
+    private fun serveIssue(number: Int, issueJson: String): HttpServer {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/repos/corekraft/kore/issues/$number") { exchange ->
+            val body = if (exchange.requestURI.path.endsWith("blocked_by")) "[]" else issueJson
+            val bytes = body.toByteArray()
+            exchange.sendResponseHeaders(200, bytes.size.toLong())
+            exchange.responseBody.use { it.write(bytes) }
+        }
+        server.start()
+        return server
+    }
+
+    private fun adapterOn(server: HttpServer) =
+        GitHubAdapter(
+            baseUrl = "http://127.0.0.1:${server.address.port}",
+            repository = "corekraft/kore",
+            credential = credential,
+            flagSource = flagOn,
+        )
 
     private companion object {
         const val NEVER_ANSWER_MILLIS = 5_000L

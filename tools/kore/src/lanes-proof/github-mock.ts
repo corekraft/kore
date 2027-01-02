@@ -22,7 +22,8 @@ export interface Answer {
   body: string;
 }
 
-const issuePath = /^\/repos\/([^/]+)\/([^/]+)\/issues\/(\d+)(\/dependencies\/blocked_by)?$/;
+const issuePath =
+  /^\/repos\/([^/]+)\/([^/]+)\/issues\/(\d+)(\/dependencies\/blocked_by)?$/;
 
 const missingField = (issue: TestIssue, field: string) =>
   new Error(
@@ -85,6 +86,9 @@ const notFound = (): Answer =>
     status: "404",
   });
 
+const accountTypeOf = (login: string): "Bot" | "User" =>
+  login.endsWith("[bot]") ? "Bot" : "User";
+
 function issueView(data: TestIssues, issue: TestIssue) {
   return {
     number: issue.number,
@@ -92,7 +96,7 @@ function issueView(data: TestIssues, issue: TestIssue) {
     body: issue.body,
     state: "open",
     html_url: `https://github.com/${data.repository}/issues/${issue.number}`,
-    user: { login: issue.author },
+    user: { login: issue.author, type: accountTypeOf(issue.author) },
     labels: issue.labels.map((name) => ({ name })),
   };
 }
@@ -113,7 +117,9 @@ export function answerOf(data: TestIssues, path: string): Answer {
   if (`${owner}/${repo}` !== data.repository) {
     return notFound();
   }
-  const issue = data.issues.find((candidate) => candidate.number === Number(number));
+  const issue = data.issues.find(
+    (candidate) => candidate.number === Number(number),
+  );
   if (issue === undefined) {
     return notFound();
   }

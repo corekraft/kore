@@ -33,6 +33,10 @@ data class IssueView(
     val assignees: List<String>,
     val subIssueCount: Int,
     val openBlockers: List<Int>,
+    val title: String = "",
+    val text: String = "",
+    val authorLogin: String? = null,
+    val authorType: String? = null,
 )
 
 sealed interface GitHubResult<out T> {
