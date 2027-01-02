@@ -20,7 +20,7 @@ export interface Slice {
   title: string;
 }
 
-interface Author {
+export interface Author {
   login: string;
   type: string;
 }
@@ -64,7 +64,7 @@ export async function nextSlices(
   return free;
 }
 
-function isTrusted(author: Author, owner: string): boolean {
+export function isTrusted(author: Author, owner: string): boolean {
   if (author.type === "User") {
     return author.login.toLowerCase() === owner.toLowerCase();
   }

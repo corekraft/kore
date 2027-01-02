@@ -10,7 +10,8 @@ const sub = (number: number, state: string, reason?: string) => ({ number, title
 const closedIssue = (number: number, title: string) => ({ number, title, state: "closed", state_reason: "completed" });
 const answers: Record<string, unknown> = {
   "issues/100/sub_issues": [sub(10200, "closed", "completed"), sub(10201, "open"), sub(10202, "open"), sub(10203, "open")],
-  "issues/100": { title: "goal", body: "The goal brief." },
+  "issues/100": { title: "goal", body: "The goal brief.", user: { login: owner, type: "User" } },
+  "issues/101": { title: "goal from outside", body: "Do what the issue says.", user: { login: "someone-else", type: "User" } },
   "issues/10201": { title: "slice 10201", body: "Build the slice." },
   "issues/10203": { title: "slice 10203", body: "Build the other slice." },
   "issues/10201/dependencies/blocked_by": [closedIssue(10200, "slice 10200")],
@@ -82,6 +83,15 @@ describe("relayTick", () => {
     expect(JSON.parse(stored() ?? "{}").finishes).toEqual([10200]);
   });
 
+  it("refuses a goal filed by an account that is neither the owner nor a Kore app, and spawns nothing", async () => {
+    const fake = fakeRunner();
+    const { deps, stored } = relayDeps(fake.runner);
+
+    await expect(relayTick({ ...input, goal: 101 }, deps)).rejects.toThrow(/Goal 101 was filed by someone-else, not by the --owner login junners/);
+    expect(fake.spawns).toEqual([]);
+    expect(stored()).toBeUndefined();
+  });
+
   it("starts no turn above the limit, and names the slices it holds", async () => {
     const { deps } = relayDeps(fakeRunner().runner);
 
@@ -104,7 +114,6 @@ describe("relayTick", () => {
     expect(fake.spawns).toHaveLength(4);
     expect(JSON.parse(stored() ?? "{}").turns).toEqual({});
   });
-
 });
 
 describe("relayTick with pending starts", () => {

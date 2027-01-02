@@ -2,7 +2,7 @@ import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
 import { dirname, join } from "node:path";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { nextSlices } from "./next-slices.js";
+import { isTrusted, nextSlices } from "./next-slices.js";
 import { buildPacket } from "./packet.js";
 
 export const DEFAULT_LIMIT = 8;
@@ -55,9 +55,10 @@ interface Issue {
   body?: string | null;
   state?: string;
   state_reason?: string | null;
+  user?: { login: string; type: string };
 }
 
-type Terminal = { name?: string };
+type Terminal = { name?: string; state?: string };
 
 const sessionName = (slice: number): string => `wayfinder-${slice}`;
 
@@ -66,21 +67,14 @@ async function ghJson(deps: RelayDeps, endpoint: string): Promise<unknown> {
     return JSON.parse((await deps.runner.run("gh", ["api", endpoint])).stdout);
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `Could not read ${endpoint}: ${reason}. Run \`gh api ${endpoint}\` to see the answer, fix that cause, then run again.`,
-      { cause: error },
-    );
+    throw new Error(`Could not read ${endpoint}: ${reason}. Run \`gh api ${endpoint}\` to see the answer, fix that cause, then run again.`, { cause: error });
   }
 }
 
 async function finishesOf(deps: RelayDeps, goal: number): Promise<number[]> {
   const list = await ghJson(deps, `${ISSUES}/${goal}/sub_issues?per_page=100`);
-  if (!Array.isArray(list)) {
-    throw new Error(`The slices of goal ${goal} are not a list. Run gh api ${ISSUES}/${goal}/sub_issues to see the answer, then run again.`);
-  }
-  return (list as Issue[])
-    .filter((slice) => slice.state === "closed" && slice.state_reason === "completed")
-    .map((slice) => slice.number);
+  if (!Array.isArray(list)) { throw new Error(`The slices of goal ${goal} are not a list. Run gh api ${ISSUES}/${goal}/sub_issues to see the answer, then run again.`); }
+  return (list as Issue[]).filter((slice) => slice.state === "closed" && slice.state_reason === "completed").map((slice) => slice.number);
 }
 
 async function packetFor(deps: RelayDeps, goal: number, slice: Issue, turn: number): Promise<string> {
@@ -97,10 +91,7 @@ async function packetFor(deps: RelayDeps, goal: number, slice: Issue, turn: numb
   );
   return buildPacket({
     goalBrief: goalIssue.body ?? "",
-    slice: {
-      title: sliceIssue.title,
-      text: `${sliceIssue.body ?? ""}\n\nThis is turn ${turn} of slice ${slice.number}.`,
-    },
+    slice: { title: sliceIssue.title, text: `${sliceIssue.body ?? ""}\n\nThis is turn ${turn} of slice ${slice.number}.` },
     blockers: handoffs,
   });
 }
@@ -108,10 +99,8 @@ async function packetFor(deps: RelayDeps, goal: number, slice: Issue, turn: numb
 async function liveTerminals(deps: RelayDeps): Promise<Terminal[]> {
   try {
     const { stdout } = await deps.runner.run("hc", ["ls", "--json"]);
-    const listed = (JSON.parse(stdout) as { terminals?: (Terminal & { state?: string })[] }).terminals;
-    if (!Array.isArray(listed)) {
-      throw new Error("the answer has no terminals list");
-    }
+    const listed = (JSON.parse(stdout) as { terminals?: Terminal[] }).terminals;
+    if (!Array.isArray(listed)) { throw new Error("the answer has no terminals list"); }
     return listed.filter((terminal) => terminal.state === "live");
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -123,23 +112,16 @@ function parseRecord(text: string | undefined, goal: number): RunRecord {
   if (text === undefined) {
     return { finishes: [], turns: {}, pending: {} };
   }
-  const parsed = parseJson(text);
-  if (parsed) {
-    return parsed;
-  }
-  throw new Error(`The run record .kore/state/relay/run-${goal}.json is not JSON with a finishes list and a turns object. Fix that file by hand, keeping each turn number, then run again.`);
-}
-
-function parseJson(text: string): RunRecord | undefined {
+  let parsed: Partial<RunRecord> = {};
   try {
-    const parsed = JSON.parse(text) as Partial<RunRecord>;
-    if (!Array.isArray(parsed.finishes) || typeof parsed.turns !== "object" || parsed.turns === null) {
-      return undefined;
-    }
-    return { finishes: parsed.finishes, turns: parsed.turns, pending: parsed.pending ?? {} };
+    parsed = JSON.parse(text) as Partial<RunRecord>;
   } catch {
-    return undefined;
+    parsed = {};
   }
+  if (!Array.isArray(parsed.finishes) || typeof parsed.turns !== "object" || parsed.turns === null) {
+    throw new Error(`The run record .kore/state/relay/run-${goal}.json is not JSON with a finishes list and a turns object. Fix that file by hand, keeping each turn number, then run again.`);
+  }
+  return { finishes: parsed.finishes, turns: parsed.turns, pending: parsed.pending ?? {} };
 }
 
 async function leftWorktree(deps: RelayDeps, input: RelayRunInput, name: string): Promise<boolean> {
@@ -148,11 +130,8 @@ async function leftWorktree(deps: RelayDeps, input: RelayRunInput, name: string)
 }
 
 async function spawnTurn(deps: RelayDeps, input: RelayRunInput, slice: number, packet: string): Promise<void> {
-  await deps.runner.run(
-    "node",
-    ["skills/bin/harness.mjs", "session", "spawn", "--role", "writer", "--model", RELAY_MODEL, "--name", sessionName(slice), "--worktree", "--idea", String(slice), "--brief", packet],
-    { cwd: input.repoRoot },
-  );
+  const args = ["skills/bin/harness.mjs", "session", "spawn", "--role", "writer", "--model", RELAY_MODEL, "--name", sessionName(slice), "--worktree", "--idea", String(slice), "--brief", packet];
+  await deps.runner.run("node", args, { cwd: input.repoRoot });
 }
 
 function settlePending(record: RunRecord, live: Terminal[]): void {
@@ -165,7 +144,7 @@ function settlePending(record: RunRecord, live: Terminal[]): void {
   }
 }
 
-async function startOne(input: RelayRunInput, deps: RelayDeps, record: RunRecord, slice: Issue): Promise<TurnStart | string> {
+async function startSlice(input: RelayRunInput, deps: RelayDeps, record: RunRecord, slice: Issue): Promise<TurnStart | string> {
   const key = String(slice.number);
   const turn = (record.turns[key] ?? 0) + 1;
   const name = sessionName(slice.number);
@@ -179,9 +158,7 @@ async function startOne(input: RelayRunInput, deps: RelayDeps, record: RunRecord
   try {
     await spawnTurn(deps, input, slice.number, packet);
   } catch (error) {
-    if (!(error instanceof CommandError)) {
-      throw error;
-    }
+    if (!(error instanceof CommandError)) { throw error; }
     return `Turn ${turn} of slice ${slice.number} did not start: ${error.message}. Its intent stays recorded, so the next tick checks hc ls and records the turn if its terminal is live.`;
   }
   record.turns[key] = turn;
@@ -199,10 +176,8 @@ async function startWanted(input: RelayRunInput, deps: RelayDeps, record: RunRec
       waiting.push(slice.number);
       continue;
     }
-    const result = await startOne(input, deps, record, slice);
-    if (typeof result === "string") {
-      refused.push(result);
-    } else {
+    const result = await startSlice(input, deps, record, slice);
+    if (typeof result === "string") { refused.push(result); } else {
       count += 1;
       started.push(result);
     }
@@ -212,6 +187,8 @@ async function startWanted(input: RelayRunInput, deps: RelayDeps, record: RunRec
 }
 
 async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
+  const author = ((await ghJson(deps, `${ISSUES}/${input.goal}`)) as Issue).user ?? { login: "", type: "" };
+  if (!isTrusted(author, input.owner)) { throw new Error(`Goal ${input.goal} was filed by ${author.login || "no account"}, not by the --owner login ${input.owner} or a Kore app, so no turn starts for it. Pass the owner's login with --owner, or file the goal from an account the owner trusts, then run again.`); }
   const record = parseRecord(await deps.state.read(), input.goal);
   const live = await liveTerminals(deps);
   settlePending(record, live);
@@ -238,17 +215,14 @@ export async function relayRun(input: RelayRunInput, deps: RelayDeps, report: (t
 
 export function fileState(path: string): StateFile {
   return {
-    async read() {
-      try {
-        return await readFile(path, "utf8");
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    read: async () =>
+      readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => {
+        if (error.code === "ENOENT") {
           return undefined;
         }
         throw error;
-      }
-    },
-    async write(text) {
+      }),
+    write: async (text) => {
       await mkdir(dirname(path), { recursive: true });
       const temp = `${path}.${randomUUID()}.tmp`;
       await writeFile(temp, text, "utf8");

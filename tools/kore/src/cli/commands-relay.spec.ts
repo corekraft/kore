@@ -1,7 +1,7 @@
 import { expect, test, vi } from "vitest";
 import { parseArgs } from "./flags.js";
 import type { CommandContext } from "./context.js";
-import { relayCommand } from "./commands-relay.js";
+import { mainCheckoutOf, relayCommand } from "./commands-relay.js";
 
 test("kore relay run refuses a missing goal, an unknown action and a bad limit before any call", async () => {
   const run = vi.fn();
@@ -12,4 +12,10 @@ test("kore relay run refuses a missing goal, an unknown action and a bad limit b
   await expect(relayCommand(context("list", ["--goal", "100", "--owner", "junners"]))).rejects.toThrow(/has one action, run/);
   await expect(relayCommand(context("run", ["--goal", "100", "--owner", "junners", "--limit", "0"]))).rejects.toThrow(/--limit/);
   expect(run).not.toHaveBeenCalled();
+});
+
+test("kore relay finds the main checkout as its run root from a worktree, so every worktree shares one run record", async () => {
+  const run = vi.fn(async () => ({ stdout: "/repo/.git\n", stderr: "", code: 0 }));
+  await expect(mainCheckoutOf({ run } as never, "/repo/.claude/worktrees/relay-next-turns")).resolves.toBe("/repo");
+  expect(run).toHaveBeenCalledWith("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: "/repo/.claude/worktrees/relay-next-turns" });
 });
