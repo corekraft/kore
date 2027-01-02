@@ -18,6 +18,8 @@ const proof = (commit: string) => ({
 });
 const pull = (comments = [proof(HEAD)]) => ({
   number: 10310,
+  title: "Part of the relay",
+  url: "https://github.com/corekraft/kore/pull/10310",
   headRefOid: HEAD,
   body: `Summary.\n\nRefs #${SLICE}\n`,
   comments,

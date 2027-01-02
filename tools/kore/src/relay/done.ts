@@ -79,10 +79,41 @@ async function gh(
 
 function parse(text: string): unknown {
   try {
-    return JSON.parse(text) as unknown;
+    const value: unknown = JSON.parse(text);
+    return value;
   } catch {
     return undefined;
   }
+}
+
+function isIssue(value: unknown): value is IssueView {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "title" in value &&
+    typeof value.title === "string" &&
+    "state" in value &&
+    typeof value.state === "string"
+  );
+}
+
+function isPull(value: unknown): value is Pull {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "number" in value &&
+    typeof value.number === "number" &&
+    "title" in value &&
+    typeof value.title === "string" &&
+    "url" in value &&
+    typeof value.url === "string" &&
+    "headRefOid" in value &&
+    typeof value.headRefOid === "string" &&
+    "body" in value &&
+    typeof value.body === "string" &&
+    "comments" in value &&
+    Array.isArray(value.comments)
+  );
 }
 
 function trusted(comment: Comment): boolean {
@@ -111,15 +142,15 @@ async function readIssue(
   repoRoot: string,
 ): Promise<IssueView> {
   const args = ["issue", "view", String(slice), "--json", "title,state"];
-  const raw = parse(
+  const issue = parse(
     await gh(runner, args, repoRoot, slice, retryText(slice)),
-  ) as { title?: unknown; state?: unknown } | undefined;
-  if (typeof raw?.title !== "string" || typeof raw.state !== "string") {
+  );
+  if (!isIssue(issue)) {
     throw new Error(
       `gh printed no title or state for ${issueLink(slice)}. Run gh issue view ${slice} --json title,state to see its output. Nothing was posted or closed.`,
     );
   }
-  return { title: raw.title, state: raw.state };
+  return issue;
 }
 
 async function readMergedPull(
@@ -144,12 +175,12 @@ async function readMergedPull(
   const pulls = parse(
     await gh(runner, args, repoRoot, slice, retryText(slice)),
   );
-  if (!Array.isArray(pulls)) {
+  if (!Array.isArray(pulls) || !pulls.every(isPull)) {
     throw new Error(
       `gh printed no list of merged pull requests into main for ${issueLink(slice)}. Run gh pr list --state merged --base main --search ${slice} to see its output. Nothing was posted or closed.`,
     );
   }
-  return (pulls as Pull[]).find((item) =>
+  return pulls.find((item) =>
     item.body.split(/\r?\n/).some((line) => line.trim() === `Refs #${slice}`),
   );
 }
