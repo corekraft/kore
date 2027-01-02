@@ -9,6 +9,7 @@ import dev.kore.bff.liveness.LIVENESS_PATH
 import dev.kore.bff.registration.REGISTRATION_PATH
 import dev.kore.bff.session.SessionLimitFilter
 import dev.kore.bff.session.askForRecentSignIn
+import dev.kore.bff.wayfinder.WAYFINDER_PATH
 import jakarta.servlet.http.HttpServletRequest
 import jakarta.servlet.http.HttpServletResponse
 import java.time.Clock
@@ -129,7 +130,7 @@ class SecurityConfiguration {
     companion object {
         const val REGISTRATION_ID = "golden-path"
         val BEARER_PATHS: List<String> =
-            listOf(INGEST_PATH, LANE_PATH, FACTORY_PATH, REGISTRATION_PATH)
+            listOf(INGEST_PATH, LANE_PATH, FACTORY_PATH, REGISTRATION_PATH, WAYFINDER_PATH)
     }
 
     private object NoClientRegistrations : ClientRegistrationRepository {

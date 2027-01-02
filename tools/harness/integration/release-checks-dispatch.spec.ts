@@ -40,7 +40,6 @@ const workflow = (file: string): Workflow =>
 
 const JOB_NAMES: Record<string, string[]> = {
   "check.yml": [
-    "fast",
     "scan",
     "changes",
     "release-images-build",

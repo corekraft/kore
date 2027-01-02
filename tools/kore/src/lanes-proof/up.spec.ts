@@ -3,10 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
-import { withEnvironmentLock } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUp } from "./up.js";
-import { lanesProofJdbcUrl } from "./up.js";
+import { withEnvironmentLock, type Runner, type RunResult } from "../runtime/index.js";
+import { lanesProofCommand } from "./command.js";
+import { lanesProofDown } from "./down.js";
+import { lanesProofToken } from "./token.js";
+import { lanesProofJdbcUrl, lanesProofUp } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";

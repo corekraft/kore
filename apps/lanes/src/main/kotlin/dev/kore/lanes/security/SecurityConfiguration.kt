@@ -7,6 +7,7 @@ import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
 import dev.kore.lanes.wayfinder.WayfinderController
+import dev.kore.lanes.wayfinder.lanes.OpenLaneController
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -60,7 +61,9 @@ class SecurityConfiguration {
                     "/claims/*/end",
                     "/wayfinder/slices/*/start",
                     NextClaimController.PATH,
+                    OpenLaneController.PATH,
                     "/lanes/*/record",
+                    "/wayfinder/slices",
                 )
             }
             .exceptionHandling {
@@ -77,6 +80,10 @@ class SecurityConfiguration {
                     "/health",
                     ProbeController.PATH,
                     WayfinderController.PATH,
+                    OpenLaneController.PATH,
+                    "/wayfinder/goals/*/next",
+                    "/wayfinder/slices",
+                    "/wayfinder/slices/*",
                     "/weights",
                     "/weights/*",
                     "/slots",
