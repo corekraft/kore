@@ -98,17 +98,33 @@ describe("reading the call log", () => {
     );
   });
 
-  it("names the log setting and the flag when the directory cannot be read", async () => {
+  it("names the directory, the cause and the check when the directory cannot be read", async () => {
+    const missing = Object.assign(
+      new Error("ENOENT: no such file or directory, scandir '/missing'"),
+      { code: "ENOENT" },
+    );
     const fs: Pick<FileSystem, "readdir" | "readFile"> = {
       readdir: async () => {
-        throw new Error("ENOENT: no such file or directory");
+        throw missing;
       },
       readFile: async () => "",
     };
     const failure = readCallLog(fs, "/missing");
     await expect(failure).rejects.toBeInstanceOf(CallLogError);
     await expect(failure).rejects.toThrow(
-      "cannot read the call log at `/missing`: ENOENT: no such file or directory. Set KORE_GH_CALL_LOG to the directory that the gh wrapper writes, or pass --log <dir>, then rerun `harness merge-time requests`.",
+      "cannot read the call log at `/missing`: ENOENT: no such file or directory, scandir '/missing'. Check that the directory exists and is readable, and that it is the directory that the gh wrapper writes its call log to.",
     );
+  });
+
+  it("passes on an error that is not a file error, so a fault in the reader is not hidden", async () => {
+    const fs: Pick<FileSystem, "readdir" | "readFile"> = {
+      readdir: async () => {
+        throw new TypeError("a fault in the reader");
+      },
+      readFile: async () => "",
+    };
+    const failure = readCallLog(fs, "/log");
+    await expect(failure).rejects.toBeInstanceOf(TypeError);
+    await expect(failure).rejects.toThrow("a fault in the reader");
   });
 });

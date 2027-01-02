@@ -6,8 +6,15 @@ const DAY_FILE = /^\d{4}-\d{2}-\d{2}\.tsv$/;
 const FIELDS = 5;
 const REQUEST_OUTCOMES = new Set(["reader", "login"]);
 const REFUSED_OUTCOME = "refused";
+const FILE_ERROR_CODES = new Set([
+  "ENOENT",
+  "ENOTDIR",
+  "EACCES",
+  "EPERM",
+  "EISDIR",
+]);
 const FIX =
-  "Set KORE_GH_CALL_LOG to the directory that the gh wrapper writes, or pass --log <dir>, then rerun `harness merge-time requests`.";
+  "Check that the directory exists and is readable, and that it is the directory that the gh wrapper writes its call log to.";
 
 export class CallLogError extends Error {}
 
@@ -83,26 +90,43 @@ export function requestReport(
   };
 }
 
+function isFileError(error: unknown): error is NodeJS.ErrnoException {
+  return (
+    error instanceof Error &&
+    FILE_ERROR_CODES.has(String((error as NodeJS.ErrnoException).code))
+  );
+}
+
+async function readingFiles<T>(
+  dir: string,
+  step: () => Promise<T>,
+): Promise<T> {
+  try {
+    return await step();
+  } catch (error) {
+    if (!isFileError(error)) {
+      throw error;
+    }
+    throw new CallLogError(
+      `cannot read the call log at \`${dir}\`: ${error.message}. ${FIX}`,
+    );
+  }
+}
+
 export async function readCallLog(
   fs: Pick<FileSystem, "readdir" | "readFile">,
   dir: string,
 ): Promise<CallLogRead> {
+  const names = await readingFiles(dir, () => fs.readdir(dir));
   const times: number[] = [];
   let malformed = 0;
-  try {
-    const days = (await fs.readdir(dir)).filter((name) => DAY_FILE.test(name));
-    for (const day of days.sort()) {
-      const parsed = parseCallLog(await fs.readFile(join(dir, day)));
-      for (const at of parsed.times) {
-        times.push(at);
-      }
-      malformed += parsed.malformed;
+  for (const day of names.filter((name) => DAY_FILE.test(name)).sort()) {
+    const text = await readingFiles(dir, () => fs.readFile(join(dir, day)));
+    const parsed = parseCallLog(text);
+    for (const at of parsed.times) {
+      times.push(at);
     }
-  } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
-    throw new CallLogError(
-      `cannot read the call log at \`${dir}\`: ${cause}. ${FIX}`,
-    );
+    malformed += parsed.malformed;
   }
   return { times, malformed };
 }
