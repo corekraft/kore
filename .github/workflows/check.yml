@@ -610,42 +610,6 @@ jobs:
       - name: Run the credential provider tests
         run: mise run test-credential-provider
 
-  barrel-rule:
-    needs: changes
-    if: needs.changes.outputs.barrel_rule == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      MISE_TASK_RUN_AUTO_INSTALL: "false"
-    steps:
-      - name: Refuse a dispatch on a branch that check does not run on
-        env:
-          EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          DEFAULT_BRANCH: main
-          RELEASE_BRANCH: release-please--branches--main
-        run: |
-          if [ "$EVENT_NAME" = workflow_dispatch ] && [ "$REF_NAME" != "$DEFAULT_BRANCH" ] && [ "$REF_NAME" != "$RELEASE_BRANCH" ]; then
-            echo "::error::check runs on a dispatch only on $DEFAULT_BRANCH and on $RELEASE_BRANCH, and this dispatch is on $REF_NAME. Dispatch check on one of those two branches, or open a pull request from $REF_NAME so its pull_request run posts the check." >&2
-            exit 1
-          fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          persist-credentials: false
-      - uses: jdx/mise-action@b44d12e7d0d8ee7461bb893e1b1993500433185b
-        with:
-          install: true
-          install_args: node npm
-          cache: true
-      - name: Install CLI dependencies
-        run: npm ci --prefix tools/kore
-      - name: Install harness dependencies
-        run: npm ci --prefix tools/harness
-      - name: Run the barrel-rule test of the CLI and the harness
-        run: mise run test-barrel-rule
-
   validate-catalogs:
     needs: changes
     if: needs.changes.outputs.validate_catalogs == 'true'
@@ -682,7 +646,7 @@ jobs:
 
   static-checks:
     needs: changes
-    if: needs.changes.outputs.tools_static == 'true' || needs.changes.outputs.hooks_static == 'true' || needs.changes.outputs.policy_static == 'true' || needs.changes.outputs.tofu_static == 'true'
+    if: needs.changes.outputs.tools_static == 'true' || needs.changes.outputs.hooks_static == 'true' || needs.changes.outputs.policy_static == 'true' || needs.changes.outputs.tofu_static == 'true' || needs.changes.outputs.barrel_rule == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -713,6 +677,7 @@ jobs:
       - name: Install CLI dependencies
         run: npm ci --prefix tools/kore
       - name: Install harness dependencies
+        id: install-harness
         run: npm ci --prefix tools/harness
       - name: Build harness bundle
         run: mise run harness-build
@@ -749,6 +714,9 @@ jobs:
       - name: Validate OpenTofu stacks
         if: needs.changes.outputs.tofu_static == 'true'
         run: mise run validate-tofu
+      - name: Run the barrel-rule test of the CLI and the harness
+        if: ${{ !cancelled() && steps.install-harness.outcome == 'success' && needs.changes.outputs.barrel_rule == 'true' }}
+        run: mise run test-barrel-rule
 
   base-image-node-version:
     needs: changes
@@ -1028,7 +996,6 @@ jobs:
       - flag-service
       - flag-service-agent
       - flag-service-flagger
-      - barrel-rule
       - validate-catalogs
       - undercurrent
       - static-checks

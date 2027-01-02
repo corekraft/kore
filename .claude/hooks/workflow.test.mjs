@@ -250,7 +250,6 @@ const checkNeeds = new RegExp(
     "flag-service",
     "flag-service-agent",
     "flag-service-flagger",
-    "barrel-rule",
     "validate-catalogs",
     "undercurrent",
     "static-checks",
@@ -602,12 +601,10 @@ test("check.yml runs the fast set, the scans and the release image build only", 
     "mise run test-flagger",
     "mise run test-credential-provider",
     "npm ci --prefix tools/kore",
-    "npm ci --prefix tools/harness",
-    "mise run test-barrel-rule",
-    "npm ci --prefix tools/kore",
     "mise run validate",
     ...installSteps,
     ...staticCheckSteps.map((step) => step.run),
+    "mise run test-barrel-rule",
     ...installSteps,
     "mise run test-kore-shard",
     ...installSteps,
@@ -735,21 +732,34 @@ test("a dispatch never posts a passing check on an ordinary branch", () => {
   }
 });
 
-test("the barrel-rule test runs in the PR check, and check waits for it, when a PR changes a directory under src", () => {
+test("the PR check runs the barrel-rule test in the static-checks job, with no job of its own, when a PR changes a directory under src", () => {
   assert.match(
     check(),
     /^ {6}barrel_rule: \$\{\{ steps\.filter\.outputs\.barrel_rule \}\}$/m,
   );
-  const job =
-    check()
-      .split(/^ {2}(?=[\w-]+:\n)/m)
-      .find((block) => block.startsWith("barrel-rule:\n")) ?? "";
+  assert.equal(
+    checkJob("barrel-rule"),
+    "",
+    "check.yml has a barrel-rule job; the barrel-rule test belongs in the static-checks job",
+  );
+  const job = checkJob("static-checks");
   assert.match(job, /^ {4}needs: changes$/m);
   assert.match(
     job,
-    /^ {4}if: needs\.changes\.outputs\.barrel_rule == 'true'$/m,
+    /^ {4}if: .*needs\.changes\.outputs\.barrel_rule == 'true'$/m,
   );
-  assert.match(job, /^ {8}run: mise run test-barrel-rule$/m);
+  assert.ok(
+    job.includes(
+      "      - name: Run the barrel-rule test of the CLI and the harness\n        if: ${{ !cancelled() && steps.install-harness.outcome == 'success' && needs.changes.outputs.barrel_rule == 'true' }}\n        run: mise run test-barrel-rule\n",
+    ),
+    "static-checks has no barrel-rule step that runs after a failed static step",
+  );
+  assert.ok(
+    job.includes(
+      "      - name: Install harness dependencies\n        id: install-harness\n        run: npm ci --prefix tools/harness\n",
+    ),
+    "static-checks has no install-harness step with the id that the barrel-rule step reads",
+  );
   assert.match(check(), checkNeeds);
 });
 
@@ -822,7 +832,13 @@ test("the static checks of full.yml run in the PR check, each one only when a PR
   const outputsOr = Object.keys(staticFilters)
     .map((output) => `needs\\.changes\\.outputs\\.${output} == 'true'`)
     .join(" \\|\\| ");
-  assert.match(job, new RegExp(`^ {4}if: ${outputsOr}$`, "m"));
+  assert.match(
+    job,
+    new RegExp(
+      `^ {4}if: ${outputsOr} \\|\\| needs\\.changes\\.outputs\\.barrel_rule == 'true'$`,
+      "m",
+    ),
+  );
   assert.match(job, /^ {4}timeout-minutes: 15$/m);
   assert.match(job, /^ {4}permissions:\n {6}contents: read\n/m);
   assert.match(job, /^ {6}MISE_TASK_RUN_AUTO_INSTALL: "false"$/m);
@@ -1213,7 +1229,7 @@ test("the knowledge-base job runs kb-check on every pull request with its own re
   assert.match(job, /^ {10}install_args: node npm$/m);
   assert.deepEqual(
     job.match(/^ {6}- uses: .+$/gm),
-    checkJob("barrel-rule").match(/^ {6}- uses: .+$/gm),
+    checkJob("static-checks").match(/^ {6}- uses: .+$/gm),
   );
   const runs = [...job.matchAll(/^ {8}run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [...installSteps, "mise run test-docs-readers"]);
@@ -1429,7 +1445,7 @@ test("the workflows never call a model", () => {
 
 test("mise tasks cannot install tools beyond the ones each job installed", () => {
   for (const [text, count] of [
-    [check(), 14],
+    [check(), 13],
     [full(), 8],
   ]) {
     const jobs = text
