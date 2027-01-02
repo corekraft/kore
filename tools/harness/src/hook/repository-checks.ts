@@ -105,6 +105,8 @@ const kbCheckHelp: CommandHelp = {
       "Exit 1 when there is any finding, a skill is over budget or invalid, or the skill audit cannot run. A fault exits 1 either way.",
     "list-unowned":
       "Print one warning line for each tracked file no charter owns, after the summary warning that counts them by top-level directory. Without it the unowned files are the summary alone.",
+    domain:
+      "Print and count only the document findings in one domain: the folder under docs/domains with this name, such as `cli`. Each link still resolves against every file. A name with no folder fails before any output. Warnings, staleness, the flag and skill audits and the git checks print as before.",
   },
   examples: [
     {
@@ -121,6 +123,11 @@ const kbCheckHelp: CommandHelp = {
       command: "harness hook kb-check --list-unowned",
       shows:
         "the same report, with a warning line for each file no charter owns",
+    },
+    {
+      command: "harness hook kb-check --domain cli",
+      shows:
+        "only the document findings in docs/domains/cli, with their count; exit 0 in warn mode",
     },
   ],
   exits: [
@@ -148,11 +155,13 @@ export const kbCheckHook = hookCommand(
   ({ deps, options }) =>
     kbCheck(options["strict"] === true, deps, {
       listUnowned: options["list-unowned"] === true,
+      domain:
+        typeof options["domain"] === "string" ? options["domain"] : undefined,
     }),
   {
     payload: false,
     faultCode: 1,
-    flags: { "list-unowned": "boolean" },
+    flags: { "list-unowned": "boolean", domain: "string" },
     help: kbCheckHelp,
   },
 );

@@ -78,6 +78,24 @@ describe("kbCheck: how it runs the knowledge check", () => {
     );
   });
 
+  it("passes --domain and its name to the check only when a domain is given", async () => {
+    await kbCheck(true, deps, { domain: "cli" });
+    await kbCheck(false, deps);
+
+    expect(run).toHaveBeenNthCalledWith(
+      1,
+      ["--strict", "--domain", "cli"],
+      expect.anything(),
+      expect.any(Function),
+    );
+    expect(run).toHaveBeenNthCalledWith(
+      2,
+      [],
+      expect.anything(),
+      expect.any(Function),
+    );
+  });
+
   it("returns the check's exit code and prints each line it logs on its own line", async () => {
     vi.mocked(run).mockImplementation(async (_argv, _kb, log) => {
       log("first finding");
