@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import type { BaselineReader } from "./baseline.js";
+import type { BaselineReader, ChangedFile } from "./baseline.js";
 
 export interface GitBaselineOptions {
   cwd: string;
@@ -15,6 +15,25 @@ function stderrOf(error: unknown): string {
   return stderr === undefined ? String(error) : String(stderr).trim();
 }
 
+function changedFileOf(line: string): ChangedFile {
+  const [status = "", first, second] = line.split("\t");
+  if (first === undefined) {
+    throw new Error(
+      `git diff gave a line that the list check cannot read: \`${line}\`. Report it to the harness owner.`,
+    );
+  }
+  if (status.startsWith("R") && second !== undefined) {
+    return { headPath: second, mainPath: first };
+  }
+  if (status === "A") {
+    return { headPath: first, mainPath: undefined };
+  }
+  if (status === "D") {
+    return { headPath: undefined, mainPath: first };
+  }
+  return { headPath: first, mainPath: first };
+}
+
 export function gitBaselineReader(options: GitBaselineOptions): BaselineReader {
   const git = (args: string[]): string => {
     try {
@@ -28,7 +47,7 @@ export function gitBaselineReader(options: GitBaselineOptions): BaselineReader {
         throw error;
       }
       throw new Error(
-        `git ${args.join(" ")} failed in ${options.cwd}: ${stderrOf(error)}. Fetch ${options.base} in that checkout, then rerun the check.`,
+        `git ${args.join(" ")} failed in ${options.cwd}: ${stderrOf(error)}. Make sure git can resolve ${options.base} and ${options.head} in that checkout, fetch the one it lacks, then rerun the check.`,
       );
     }
   };
@@ -44,10 +63,11 @@ export function gitBaselineReader(options: GitBaselineOptions): BaselineReader {
     return listed.trim() === "" ? undefined : git(["show", `${ref}:${path}`]);
   };
   return {
-    changedPaths: () =>
-      git(["diff", "--name-only", `${options.base}...${options.head}`])
+    changedFiles: () =>
+      git(["diff", "--name-status", "-M", `${options.base}...${options.head}`])
         .split("\n")
-        .filter((path) => path !== ""),
+        .filter((line) => line !== "")
+        .map(changedFileOf),
     readMain: (path) => readAt(options.base, path),
     readHead: (path) => readAt(options.head, path),
   };

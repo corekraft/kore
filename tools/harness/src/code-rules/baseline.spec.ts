@@ -5,17 +5,18 @@ import {
   describeBaselineFinding,
   isBaselineList,
   type BaselineReader,
+  type ChangedFile,
 } from "./baseline.js";
 
 interface Files {
-  changed: string[];
+  changed: ChangedFile[];
   main: Record<string, string>;
   head: Record<string, string>;
 }
 
 function readerOf(files: Files): BaselineReader {
   return {
-    changedPaths: () => files.changed,
+    changedFiles: () => files.changed,
     readMain: (path) => files.main[path],
     readHead: (path) => files.head[path],
   };
@@ -26,11 +27,15 @@ const lanesList = "<ID>ComplexMethod:Plan.kt:Plan.run</ID>";
 const otherFinding = "<ID>LongMethod:Plan.kt:Plan.load</ID>";
 const newFinding = "<ID>MagicNumber:Plan.kt:Plan.load</ID>";
 
+function modified(path: string): ChangedFile {
+  return { headPath: path, mainPath: path };
+}
+
 describe("a list of old findings only shrinks", () => {
   it("fails a head that adds one line to a list of old findings", () => {
     const findings = checkBaselineLists(
       readerOf({
-        changed: [lanesMain],
+        changed: [modified(lanesMain)],
         main: { [lanesMain]: `${lanesList}\n${otherFinding}\n` },
         head: { [lanesMain]: `${lanesList}\n${otherFinding}\n${newFinding}\n` },
       }),
@@ -43,7 +48,7 @@ describe("a list of old findings only shrinks", () => {
     const knip = "tools/harness/knip-list.json";
     const findings = checkBaselineLists(
       readerOf({
-        changed: [lanesMain, knip],
+        changed: [modified(lanesMain), modified(knip)],
         main: { [lanesMain]: "a\n", [knip]: "b\n" },
         head: { [lanesMain]: "a\nc\n", [knip]: "b\nd\n" },
       }),
@@ -54,13 +59,44 @@ describe("a list of old findings only shrinks", () => {
       { path: knip, addedLines: ["d"] },
     ]);
   });
+
+  it("fails a list that is renamed and gains a line, compared with its old path", () => {
+    const renamed = "apps/lanes/detekt-baseline-renamed.xml";
+    const findings = checkBaselineLists(
+      readerOf({
+        changed: [{ headPath: renamed, mainPath: lanesMain }],
+        main: { [lanesMain]: `${lanesList}\n` },
+        head: { [renamed]: `${lanesList}\n${newFinding}\n` },
+      }),
+    );
+
+    expect(findings).toEqual([{ path: renamed, addedLines: [newFinding] }]);
+  });
+
+  it("fails a new list in a change that also deletes a list", () => {
+    const created = "apps/agent-runtime/detekt-baseline-main.xml";
+    const findings = checkBaselineLists(
+      readerOf({
+        changed: [
+          { headPath: created, mainPath: undefined },
+          { headPath: undefined, mainPath: lanesMain },
+        ],
+        main: { [lanesMain]: `${lanesList}\n` },
+        head: { [created]: `${lanesList}\n${newFinding}\n` },
+      }),
+    );
+
+    expect(findings).toEqual([
+      { path: created, addedLines: [lanesList, newFinding] },
+    ]);
+  });
 });
 
 describe("a head that shrinks a list or leaves it alone", () => {
   it("passes a head that removes one line from a list", () => {
     const findings = checkBaselineLists(
       readerOf({
-        changed: [lanesMain],
+        changed: [modified(lanesMain)],
         main: { [lanesMain]: `${lanesList}\n${otherFinding}\n` },
         head: { [lanesMain]: `${lanesList}\n` },
       }),
@@ -72,9 +108,22 @@ describe("a head that shrinks a list or leaves it alone", () => {
   it("passes a head that deletes a list", () => {
     const findings = checkBaselineLists(
       readerOf({
-        changed: [lanesMain],
+        changed: [{ headPath: undefined, mainPath: lanesMain }],
         main: { [lanesMain]: `${lanesList}\n` },
         head: {},
+      }),
+    );
+
+    expect(findings).toEqual([]);
+  });
+
+  it("passes a list that is renamed and loses a line", () => {
+    const renamed = "apps/lanes/detekt-baseline-renamed.xml";
+    const findings = checkBaselineLists(
+      readerOf({
+        changed: [{ headPath: renamed, mainPath: lanesMain }],
+        main: { [lanesMain]: `${lanesList}\n${otherFinding}\n` },
+        head: { [renamed]: `${lanesList}\n` },
       }),
     );
 
@@ -84,7 +133,7 @@ describe("a head that shrinks a list or leaves it alone", () => {
   it("does not compare a list that main does not have yet", () => {
     const findings = checkBaselineLists(
       readerOf({
-        changed: [lanesMain],
+        changed: [{ headPath: lanesMain, mainPath: undefined }],
         main: {},
         head: { [lanesMain]: `${lanesList}\n${otherFinding}\n` },
       }),
@@ -96,7 +145,7 @@ describe("a head that shrinks a list or leaves it alone", () => {
   it("passes a head that only reorders the lines of a list", () => {
     const findings = checkBaselineLists(
       readerOf({
-        changed: [lanesMain],
+        changed: [modified(lanesMain)],
         main: { [lanesMain]: `${lanesList}\n${otherFinding}\n` },
         head: { [lanesMain]: `${otherFinding}\n${lanesList}\n` },
       }),
@@ -108,7 +157,7 @@ describe("a head that shrinks a list or leaves it alone", () => {
   it("ignores a file that is not a list, even when it grows", () => {
     const findings = checkBaselineLists(
       readerOf({
-        changed: ["docs/index.md"],
+        changed: [modified("docs/index.md")],
         main: { "docs/index.md": "one\n" },
         head: { "docs/index.md": "one\ntwo\n" },
       }),

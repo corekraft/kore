@@ -3,8 +3,13 @@ export interface BaselineFinding {
   addedLines: string[];
 }
 
+export interface ChangedFile {
+  headPath: string | undefined;
+  mainPath: string | undefined;
+}
+
 export interface BaselineReader {
-  changedPaths(): string[];
+  changedFiles(): ChangedFile[];
   readMain(path: string): string | undefined;
   readHead(path: string): string | undefined;
 }
@@ -39,17 +44,44 @@ export function addedLines(mainText: string, headText: string): string[] {
   return added;
 }
 
+function deletesAList(files: ChangedFile[]): boolean {
+  return files.some(
+    (file) =>
+      file.headPath === undefined &&
+      file.mainPath !== undefined &&
+      isBaselineList(file.mainPath),
+  );
+}
+
 export function checkBaselineLists(reader: BaselineReader): BaselineFinding[] {
+  const files = reader.changedFiles();
+  const shrinking = deletesAList(files);
   const findings: BaselineFinding[] = [];
-  for (const path of reader.changedPaths().filter(isBaselineList).sort()) {
-    const mainText = reader.readMain(path);
-    const headText = reader.readHead(path);
-    if (mainText === undefined || headText === undefined) {
+  const lists = files
+    .filter((file) => file.headPath !== undefined)
+    .filter((file) => isBaselineList(file.headPath ?? ""))
+    .sort((a, b) => (a.headPath ?? "").localeCompare(b.headPath ?? ""));
+  for (const { headPath, mainPath } of lists) {
+    if (headPath === undefined) {
+      continue;
+    }
+    const headText = reader.readHead(headPath);
+    if (headText === undefined) {
+      continue;
+    }
+    if (mainPath === undefined) {
+      if (shrinking) {
+        findings.push({ path: headPath, addedLines: addedLines("", headText) });
+      }
+      continue;
+    }
+    const mainText = reader.readMain(mainPath);
+    if (mainText === undefined) {
       continue;
     }
     const added = addedLines(mainText, headText);
     if (added.length > 0) {
-      findings.push({ path, addedLines: added });
+      findings.push({ path: headPath, addedLines: added });
     }
   }
   return findings;
