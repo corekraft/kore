@@ -162,6 +162,22 @@ describe("attachResult: a record that GitHub already holds is not posted twice",
     expect(postsOf(again.run)).toHaveLength(0);
   });
 
+  it("returns the link of the same record that another session attached, and posts nothing", async () => {
+    const first = portsWith();
+    await attachResult(first.ports, PR, PASSED);
+    const sent = bodyOf(first.run);
+    const other = portsWith(
+      POSTED,
+      { KORE_ROLE: "ticket-writer", KORE_AGENT: "ticket-10215-writer" },
+      listingOf({ body: sent, url: EXISTING_URL }),
+    );
+
+    await expect(attachResult(other.ports, PR, PASSED)).resolves.toBe(
+      EXISTING_URL,
+    );
+    expect(postsOf(other.run)).toHaveLength(0);
+  });
+
   it("posts the record when the listed comments hold other text", async () => {
     const { ports, run } = portsWith(
       POSTED,

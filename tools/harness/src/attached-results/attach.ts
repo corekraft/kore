@@ -1,5 +1,5 @@
 import { CommandError, type Runner } from "../runtime/index.js";
-import { signedBody } from "../sender/index.js";
+import { signedBody, withoutSender } from "../sender/index.js";
 import type { AttachedResult } from "./record.js";
 
 export interface AttachPorts {
@@ -74,7 +74,7 @@ function commentsOf(stdout: string, pr: number): ListedComment[] {
 async function postedLinkOf(
   ports: AttachPorts,
   pr: number,
-  body: string,
+  text: string,
 ): Promise<string | undefined> {
   const listed = await ports.runner.run(
     "gh",
@@ -86,8 +86,9 @@ async function postedLinkOf(
       `gh could not read the comments on PR #${pr}, so nothing is posted: ${reasonOf(listed.stderr)}. Check \`gh auth status\` and the pull request number, then attach the result again.`,
     );
   }
-  return commentsOf(listed.stdout, pr).find((comment) => comment.body === body)
-    ?.url;
+  return commentsOf(listed.stdout, pr).find(
+    (comment) => withoutSender(comment.body) === text,
+  )?.url;
 }
 
 export async function attachResult(
@@ -97,11 +98,12 @@ export async function attachResult(
 ): Promise<string> {
   refuseUnlessPullRequest(pr);
   refuseUnlessFullCommit(result.commit);
-  const signed = signedBody(ports.env, COMMAND, bodyOf(result));
+  const text = bodyOf(result);
+  const signed = signedBody(ports.env, COMMAND, text);
   if ("error" in signed) {
     throw new CommandError(signed.error);
   }
-  const posted = await postedLinkOf(ports, pr, signed.body);
+  const posted = await postedLinkOf(ports, pr, text);
   if (posted !== undefined) {
     return posted;
   }
