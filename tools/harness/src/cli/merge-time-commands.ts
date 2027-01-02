@@ -11,6 +11,7 @@ import {
   type Command,
   type CommandContext,
 } from "../runtime/index.js";
+import { JudgeError } from "../judge/index.js";
 import { repoOf } from "./judge-shared.js";
 import { mergeTimeHelp } from "./merge-time-help.js";
 
@@ -96,7 +97,7 @@ async function runReport(context: CommandContext): Promise<number> {
     );
     return 0;
   } catch (error) {
-    if (error instanceof ReadError) {
+    if (error instanceof ReadError || error instanceof JudgeError) {
       return failWith(context, error.message, FAILURE);
     }
     throw error;

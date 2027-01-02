@@ -2,13 +2,13 @@ import type { CommandHelp } from "../runtime/index.js";
 
 export const mergeTimeHelp: CommandHelp = {
   purpose:
-    "Prints the time from push to merge of the latest merged pull requests: the middle value, and the slowest of 9 in 10. The push is read as the earliest start of a check run on the last commit of the pull request, and the merge is GitHub's merge time. It reads GitHub through gh and changes nothing.",
+    "Prints the time from push to merge of the most recently updated merged pull requests: the middle value, and the slowest of 9 in 10. The push is read as the earliest start of a check run on the last commit of the pull request, and the merge is GitHub's merge time. It reads GitHub through gh and changes nothing.",
   when: "When you need to know how long a change takes from its push to its merge.",
   whenNot:
     "When you need the time of one pull request: read its checks with pr checks.",
   flags: {
     limit:
-      "How many of the latest merged pull requests to read, from 1 to 100; the default is 50.",
+      "How many of the most recently updated merged pull requests to read, from 1 to 100; the default is 50.",
     repo: "The repository whose merges are read, as owner/name; the default is the origin repository.",
   },
   examples: [

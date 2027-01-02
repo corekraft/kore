@@ -4,6 +4,7 @@ import {
   readMergeTimes,
   type MergeTimeRead,
 } from "../merge-time/index.js";
+import { JudgeError } from "../judge/index.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { repoOf } from "./judge-shared.js";
 import { mergeTimeReportCommand } from "./merge-time-commands.js";
@@ -89,7 +90,20 @@ describe("harness merge-time report refusals", () => {
     );
   });
 
-  it("exits 1 and names a pull request to check when every merge is skipped", async () => {
+  it("prints a repository that cannot be read as a JSON error and exits 1", async () => {
+    vi.mocked(repoOf).mockRejectedValueOnce(
+      new JudgeError("no repository is set for this checkout"),
+    );
+    const { context, stdout, stderr } = contextOf(undefined, {}, true);
+    expect(await mergeTimeReportCommand.run(context)).toBe(1);
+    expect(readMergeTimes).not.toHaveBeenCalled();
+    expect(stdout).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      `${JSON.stringify({ error: "no repository is set for this checkout" })}\nno repository is set for this checkout\n`,
+    );
+  });
+
+  it("says how to check a skipped pull request when every merge is skipped", async () => {
     vi.mocked(readMergeTimes).mockResolvedValue(readOf([], 2));
     const { context, stderr } = contextOf(undefined);
     expect(await mergeTimeReportCommand.run(context)).toBe(1);
