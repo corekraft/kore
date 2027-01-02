@@ -29,7 +29,9 @@ async function render(set: string[] = []): Promise<string> {
 const enabled = ["--set", "cliClient.enabled=true"];
 
 const clientDocuments = (rendered: string): string[] =>
-  rendered.split(/^---$/m).filter((part) => /^kind: Client$/m.test(part));
+  rendered
+    .split(/^---$/m)
+    .filter((part) => /^kind: Client$/m.test(part) && !/^  name: kore-lanes-person$/m.test(part));
 
 const fieldOf = (document: string, field: string): string | undefined =>
   new RegExp(`^[ \\t]+${field}: (.+)$`, "m").exec(document)?.[1]?.trim();

@@ -56,10 +56,65 @@ const gateObjects = (rendered: string): RenderedObject[] =>
     object.metadata.name.startsWith("lanes-owner"),
   );
 
+const personClientOf = (rendered: string): RenderedObject | undefined =>
+  objectsOf(rendered, "Client").find(
+    (object) => object.spec.forProvider.clientId === "kore-lanes-person",
+  );
+
 const refName = (value: unknown): unknown => (value as { name: unknown }).name;
 
 test("with the flag off the render holds no owner role, role mapping or owner assignment", async () => {
   assert.deepEqual(gateObjects(await render()), []);
+});
+
+test("with the flag off the render holds the client kore-lanes-person disabled, with no audience mapper and no optional scope", async () => {
+  const rendered = await render();
+  assert.equal(personClientOf(rendered)!.spec.forProvider.enabled, false);
+  assert.deepEqual(
+    objectsOf(rendered, "AudienceProtocolMapper").filter(
+      (object) =>
+        refName(object.spec.forProvider.clientIdRef) === "kore-lanes-person",
+    ),
+    [],
+  );
+  assert.deepEqual(objectsOf(rendered, "ClientOptionalScopes"), []);
+});
+
+test("with the flag on and lanesPersonClient.disabled set the client renders enabled false", async () => {
+  const rendered = await render([
+    ...gateFlagOn,
+    "--set",
+    "lanesPersonClient.disabled=true",
+  ]);
+  assert.equal(personClientOf(rendered)!.spec.forProvider.enabled, false);
+});
+
+test("with the flag on the client renders enabled true", async () => {
+  assert.equal(
+    personClientOf(await render(gateFlagOn))!.spec.forProvider.enabled,
+    true,
+  );
+});
+
+test("with the flag on the render holds no optional scope open-lane, so this change grants no realm user that scope", async () => {
+  assert.deepEqual(
+    objectsOf(await render(gateFlagOn), "ClientOptionalScopes"),
+    [],
+  );
+  assert.deepEqual(
+    objectsOf(
+      await render([...gateFlagOn, "--set", "lanesPersonClient.disabled=true"]),
+      "ClientOptionalScopes",
+    ),
+    [],
+  );
+});
+
+test("the schema refuses the removed value roleMapperReady, so no value in the chart opens the scope by hand", async () => {
+  await assert.rejects(
+    render([...gateFlagOn, "--set", "lanesPersonClient.roleMapperReady=true"]),
+    /roleMapperReady/,
+  );
 });
 
 test("with the flag on and the owner user id empty the render fails and names the value to set", async () => {
@@ -100,14 +155,57 @@ test("with the flag on and lanes-token-scopes off the render fails and names tha
   );
 });
 
-test("with the flag on the gate renders the realm role lanes-owner and no Keycloak client", async () => {
-  const rendered = await render(gateFlagOn);
-  const [role] = objectsOf(rendered, "Role");
+test("with the flag on the gate renders the realm role lanes-owner in the platform realm", async () => {
+  const [role] = objectsOf(await render(gateFlagOn), "Role");
   assert.deepEqual(
     [role!.spec.forProvider.name, role!.spec.forProvider.realmId],
     ["lanes-owner", "platform"],
   );
-  assert.deepEqual(objectsOf(rendered, "Client"), []);
+});
+
+test("with the flag on the render holds one public Client kore-lanes-person that takes the device grant only, with no secret", async () => {
+  const [client] = objectsOf(await render(gateFlagOn), "Client").filter(
+    (object) => object.spec.forProvider.clientId === "kore-lanes-person",
+  );
+  const forProvider = client!.spec.forProvider;
+  assert.equal(forProvider.clientSecretSecretRef, undefined);
+  assert.deepEqual(
+    {
+      realmId: forProvider.realmId,
+      accessType: forProvider.accessType,
+      oauth2DeviceAuthorizationGrantEnabled:
+        forProvider.oauth2DeviceAuthorizationGrantEnabled,
+      standardFlowEnabled: forProvider.standardFlowEnabled,
+      implicitFlowEnabled: forProvider.implicitFlowEnabled,
+      directAccessGrantsEnabled: forProvider.directAccessGrantsEnabled,
+      serviceAccountsEnabled: forProvider.serviceAccountsEnabled,
+      standardTokenExchangeEnabled: forProvider.standardTokenExchangeEnabled,
+      fullScopeAllowed: forProvider.fullScopeAllowed,
+      accessTokenLifespan: forProvider.accessTokenLifespan,
+    },
+    {
+      realmId: "platform",
+      accessType: "PUBLIC",
+      oauth2DeviceAuthorizationGrantEnabled: true,
+      standardFlowEnabled: false,
+      implicitFlowEnabled: false,
+      directAccessGrantsEnabled: false,
+      serviceAccountsEnabled: false,
+      standardTokenExchangeEnabled: false,
+      fullScopeAllowed: false,
+      accessTokenLifespan: "300",
+    },
+  );
+});
+
+test("the person client takes the audience lanes and names no optional scope", async () => {
+  const rendered = await render(gateFlagOn);
+  const [audience] = objectsOf(rendered, "AudienceProtocolMapper").filter(
+    (object) =>
+      refName(object.spec.forProvider.clientIdRef) === "kore-lanes-person",
+  );
+  assert.equal(audience!.spec.forProvider.includedCustomAudience, "lanes");
+  assert.deepEqual(objectsOf(rendered, "ClientOptionalScopes"), []);
 });
 
 test("the render maps the role lanes-owner to the scope open-lane", async () => {
