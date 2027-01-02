@@ -77,7 +77,7 @@ async function makeWorktree(
     );
   } catch (error) {
     return {
-      error: `git could not make the worktree ${folder} on branch ${branch}: ${reason(error)}. No terminal started. Check git worktree list and git branch --list ${branch}, then resolve it by hand before starting the slice again.`,
+      error: `git could not make the worktree ${folder} on branch ${branch}: ${reason(error)}. No terminal started. Check git worktree list. Remove a stale worktree with git worktree remove ${folder}, and a stale branch with git branch -d ${branch}, which refuses unmerged work. Then start the slice again.`,
     };
   }
   return { name, folder, branch };
@@ -113,13 +113,13 @@ async function launchTurn(
     ({ stdout } = await runner.run("hc", args));
   } catch (error) {
     return {
-      error: `hc did not start ${name}: ${reason(error)}. The worktree ${folder} and branch ${branch} are kept. Check hc ls --label kore-slice=${slice} for a live terminal first, since a timed-out hc run may have started one. Then remove the worktree and branch by hand, with git worktree remove ${folder} and git branch --list ${branch}, before starting the slice again.`,
+      error: `hc did not start ${name}: ${reason(error)}. The worktree ${folder} and branch ${branch} are kept. Check hc ls --label kore-slice=${slice} for a live terminal first, since a timed-out hc run may have started one. Then remove the worktree with git worktree remove ${folder}, and the branch with git branch -d ${branch}, which refuses unmerged work, before starting the slice again.`,
     };
   }
   const address = parseObject(stdout)?.address;
   if (typeof address !== "string") {
     return {
-      error: `hc started ${name} but printed no terminal address. Run hc ls --label kore-slice=${slice} to see whether it is live, and stop it before a second start. The worktree ${folder} and branch ${branch} are kept.`,
+      error: `hc started ${name} but printed no terminal address. Run hc ls --label kore-slice=${slice} to see whether it is live, and stop it before a second start. The worktree ${folder} and branch ${branch} are kept. Before a new start, remove them with git worktree remove ${folder} and git branch -d ${branch}.`,
     };
   }
   return { terminal: address, ...placed };
