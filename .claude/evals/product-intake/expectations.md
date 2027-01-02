@@ -4,15 +4,11 @@ What the `product-intake` skill must do. Each case comes from the intake of Wayf
 
 If a case fails, the skill changes and the case stays ([Agent expectations only expand](../../../docs/principles/platform-agents/agent-expectations-only-expand.md)).
 
-Status: the user agreed to these cases on 2027-01-02. The first runs were on the same day, through `pi` and not through `claude`. The model of the role and of the grader was `claude-opus-5-6`. Thus these runs have no line in the eval history.
+Status: the user agreed to these cases on 2027-01-02. On the same day, **each of the 18 cases passed in all 3 samples**. The skill text was that of `48c9e7f32`, and the cost limits were those of `20ccbec9d`.
 
-- **At `27c6678e9`, 2 samples for each case:** 14 of the 18 cases passed in both samples. Cases 1 and 3 passed once. Cases 9 and 11 did not pass.
-- **At `682dfa4b9`, after a change of the skill, 3 samples for each of these four cases:** cases 1, 9 and 11 passed in all samples. Case 3 passed once. Its other two samples stopped at the limit of 0.50 USD before they gave an answer, so nobody graded them.
-- **At `265948cdf`, with a limit of 1.00 USD for case 3:** case 3 passed in all 3 samples.
-- **At `6e09022aa`, with the same skill text, 3 samples for each of the other 14 cases:** 10 cases passed in all samples. Cases 2, 12 and 15 passed in two of three. The miss of case 15 is a sample that stopped at the limit of 0.50 USD. Case 14 did not pass. Its answers recommend that the lane lead starts each turn until Wayfinder works. The two answers that passed at `27c6678e9` recommend the same.
-- **At `6f496e9d8`, after a second change of the skill, 3 samples for each of these four cases:** cases 2, 12, 14 and 15 passed in all samples. Case 15 now has a limit of 1.00 USD.
-
-Thus each of the 18 cases has a run in which all 3 samples passed. Cases 2, 12, 14 and 15 have it on the current skill text. The other 14 cases have it on the text before the second change.
+- **How the cases ran:** through `pi`, and not through `claude`. The model of the role and of the grader was `claude-opus-5-6`. Thus these runs have no line in the eval history.
+- **The runs before:** the skill changed twice, each time for cases that did not pass. First, cases 1, 3, 9 and 11 did not pass in each sample. After that change, cases 2, 12, 14 and 15 did not pass in each sample. No expectation changed.
+- **Cost limits:** some samples of cases 3 and 15 stopped at 0.50 USD before they gave an answer. Cases 1, 3, 4, 7 and 15 read much of the repository, so each has a limit of 1.00 USD.
 
 ## Problem
 
