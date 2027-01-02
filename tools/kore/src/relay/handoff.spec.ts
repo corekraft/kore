@@ -97,6 +97,34 @@ test("names the issue title, the cause and the link when the slice lock is not f
   expect(writeFile).not.toHaveBeenCalled();
 });
 
+test("names the handoff, its link and the instruction in the wait and recovery messages", async () => {
+  const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+  vi.mocked(withEnvironmentLock).mockImplementation(
+    async (_root, _name, work, options) => {
+      options?.onWait?.("waiting for relay-handoff-10046");
+      options?.onRecover?.("recovered a stale lock");
+      return await work();
+    },
+  );
+
+  let written = "";
+  try {
+    await keepHandoff(root, slice, title, 3, "kept");
+    written = stderr.mock.calls.map(([text]) => String(text)).join("");
+  } finally {
+    stderr.mockRestore();
+  }
+
+  expect(written).toContain(
+    `The handoff of "${title}" waits for its lock. waiting for relay-handoff-10046. ${link}`,
+  );
+  expect(written).toContain(`Recovered the lock of "${title}"`);
+  expect(written).toContain(
+    "Read the stored handoff before you keep a new one.",
+  );
+  expect(written).toContain(link);
+});
+
 test("passes a system error from the slice lock through unchanged", async () => {
   const denied = withCode("EACCES");
   vi.mocked(withEnvironmentLock).mockRejectedValueOnce(denied);
