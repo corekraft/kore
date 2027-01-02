@@ -197,6 +197,8 @@ describe("a weaker workflow waits for the owner", () => {
     ["removes a step", ["fast", "check"], ["fast"]],
     ["reorders its steps", ["a", "b"], ["b", "a"]],
     ["removes one of two identical steps", ["a", "a"], ["a"]],
+    ["inserts a step before its steps", ["a", "b"], ["check", "a", "b"]],
+    ["inserts a step between its steps", ["a", "b"], ["a", "check", "b"]],
   ])("waits when a job %s", async (_, before, after) => {
     const head = workflow(after.map(step));
     expect(await says(workflow(before.map(step)), head)).toContain(

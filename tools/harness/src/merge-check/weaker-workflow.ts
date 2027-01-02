@@ -183,13 +183,7 @@ const stepsOf = (job: Node): unknown[] =>
   Array.isArray(job["steps"]) ? job["steps"] : [];
 
 function keepsSteps(was: unknown[], now: unknown[]): boolean {
-  let next = 0;
-  for (const step of now) {
-    if (next < was.length && same(step, was[next])) {
-      next += 1;
-    }
-  }
-  return next === was.length;
+  return was.every((step, i) => same(step, now[i]));
 }
 
 function jobWeakenings(path: string, was: Node, now: Node): Finding[] {
