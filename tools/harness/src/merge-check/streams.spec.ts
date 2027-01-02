@@ -9,6 +9,7 @@ import {
 const PR = 10180;
 const OTHER_PR = 10181;
 const MERGED_PR = 10182;
+const NEW_PR = 10183;
 
 interface FakeStream extends StreamHandle {
   pr: number;
@@ -255,5 +256,44 @@ describe("KeepStreams does nothing new while the flag is off", () => {
     expect(streamsOf(world, PR)[0]?.alive()).toBe(false);
     expect(streamsOf(world, OTHER_PR)[0]?.alive()).toBe(false);
     expect(world.issued).toHaveLength(2);
+  });
+});
+
+describe("KeepStreams keeps going past a pull request that fails", () => {
+  it("gives the other open pull request its stream and its state read when one read keeps failing", async () => {
+    const world = fakeWorld({ open: [PR, OTHER_PR] });
+    world.failingReads.add(PR);
+
+    await expect(new KeepStreams(world.ports).run()).rejects.toThrow(
+      `pull request ${PR}`,
+    );
+
+    expect(streamsOf(world, OTHER_PR)).toHaveLength(1);
+    expect(world.reads).toEqual([OTHER_PR]);
+  });
+
+  it("frees the other closed streams and opens the new pull request when one stop fails", async () => {
+    const world = fakeWorld({ open: [PR, OTHER_PR, MERGED_PR] });
+    const keeper = new KeepStreams(world.ports);
+    await keeper.run();
+    world.open = [PR, NEW_PR];
+    world.failingStops.add(MERGED_PR);
+
+    await expect(keeper.run()).rejects.toThrow(`pull request ${MERGED_PR}`);
+
+    expect(world.stopped).toEqual([OTHER_PR, MERGED_PR]);
+    expect(streamsOf(world, NEW_PR)).toHaveLength(1);
+
+    const result = await keeper.run();
+
+    expect(result).toEqual<KeepStreamsResult>({
+      skipped: false,
+      started: [],
+      restarted: [],
+      reread: [],
+      kept: [PR, NEW_PR],
+      freed: [MERGED_PR],
+    });
+    expect(world.stopped).toEqual([OTHER_PR, MERGED_PR, MERGED_PR]);
   });
 });
