@@ -90,6 +90,12 @@ test("up stops before Lanes starts when the migration fails, and names the step"
   expect(at(calls, "up -d --wait lanes")).toBe(-1);
 });
 
+test("up with an example runs the example step after the migration", async () => {
+  const { runner, calls } = fakeRunner();
+  await lanesProofUp({ root, runner, pause, withLock: noLock, example: [{ kind: "goal-created", body: {} }] });
+  expect(at(calls, "exec -T db psql")).toBeGreaterThan(at(calls, "run --rm migrate"));
+});
+
 test("up refuses a checkout with changes, names the files and builds nothing", async () => {
   const { runner, calls } = fakeRunner(undefined, " M src/a.ts\n?? b.txt");
   await expect(start(runner)).rejects.toThrow(

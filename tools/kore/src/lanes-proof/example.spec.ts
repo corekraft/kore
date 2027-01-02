@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { expect, test } from "vitest";
-import { exampleSql, loadExample } from "./example.js";
+import { expect, test, vi } from "vitest";
+import { exampleSql, exampleStep, loadExample } from "./example.js";
 
 const repositoryRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const changeKindsFile = fileURLToPath(
@@ -74,6 +74,17 @@ test("the example writes its changes as versions 1 to 9, in the order of the fil
 test("an apostrophe in a value is doubled, so the statement stores the value whole", () => {
   const sql = exampleSql([{ kind: "goal-created", body: { title: "Don't stop" } }], "2027-01-02T10:00:00Z");
   expect(sql).toContain(`'{"title":"Don''t stop"}'::jsonb`);
+});
+
+test("the example step writes the changes through psql, and adds no step without changes", async () => {
+  const run = vi.fn(async () => undefined);
+  expect(exampleStep(run, undefined, "2027-01-02T10:00:00Z")).toEqual([]);
+  const steps = exampleStep(run, [{ kind: "goal-created", body: {} }], "2027-01-02T10:00:00Z");
+  expect(steps.map(([name]) => name)).toEqual(["the example"]);
+  await steps[0]?.[1]();
+  expect(run).toHaveBeenCalledWith(expect.arrayContaining(["exec", "-T", "db", "psql"]), {
+    input: expect.stringContaining("INSERT INTO wayfinder_changes"),
+  });
 });
 
 test("loadExample names the file that is missing, and the command that runs again", async () => {

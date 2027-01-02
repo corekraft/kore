@@ -5,6 +5,7 @@ import {
   withEnvironmentLock,
   type Runner,
 } from "../runtime/index.js";
+import { exampleStep, loadExample, type ExampleChange } from "./example.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -22,6 +23,7 @@ export interface LanesProofScope {
   runner: Runner;
   pause?: (ms: number) => Promise<void>;
   withLock?: <T>(operation: () => Promise<T>) => Promise<T>;
+  example?: ExampleChange[] | undefined;
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -96,8 +98,8 @@ async function startLanes(scope: LanesProofScope) {
     LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
     LANES_PROOF_JDBC_URL: lanesProofJdbcUrl,
   };
-  const run = (args: string[]) =>
-    runner.run(compose, ["-p", project, "-f", file, ...args], { env });
+  const run = (args: string[], options: { input?: string } = {}) =>
+    runner.run(compose, ["-p", project, "-f", file, ...args], { env, ...options });
   const healthy = async () => {
     for (let tries = 1; ; tries += 1) {
       const answered = await runner
@@ -134,6 +136,7 @@ async function startLanes(scope: LanesProofScope) {
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],
+    ...exampleStep(run, scope.example, new Date().toISOString()),
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
     ["the health check", healthy],
   ];
@@ -212,7 +215,10 @@ export async function lanesProofCommand(input: {
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
-    const started = await lanesProofUp(scope);
+    const example = input.parsed?.flags.has("example")
+      ? await loadExample(scope.root)
+      : undefined;
+    const started = await lanesProofUp({ ...scope, example });
     process.stdout.write(`${JSON.stringify(started, null, 2)}\n`);
     return 0;
   }
