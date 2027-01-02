@@ -270,12 +270,7 @@ test("the command refuses an action it does not know, and names the actions it h
 });
 
 const runnerAnswering = (stdout: string, calls: string[] = []) =>
-  ({
-    run: vi.fn(async (command: string, args: readonly string[]) => {
-      calls.push([command, ...args].join(" "));
-      return { stdout, stderr: "", code: 0 };
-    }),
-  }) as Runner;
+  ({ run: vi.fn(async (command: string, args: readonly string[]) => { calls.push([command, ...args].join(" ")); return { stdout, stderr: "", code: 0 }; }) }) as Runner;
 const runnerFailing = (code: number, stdout = "") =>
   ({ run: vi.fn(async () => { throw Object.assign(new Error(`curl failed (${code})`), { result: { code, stdout } }); }) }) as Runner;
 

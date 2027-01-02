@@ -76,17 +76,18 @@ export async function lanesProofUp(scope: LanesProofScope) {
   return await withLock(() => startLanes(scope));
 }
 
+const gitOutput = async (runner: Runner, root: string, args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
+
 async function startLanes(scope: LanesProofScope) {
   const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
-  const git = async (args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
-  const dirty = await git(["status", "--porcelain"]);
+  const dirty = await gitOutput(runner, root, ["status", "--porcelain"]);
   if (dirty !== "") {
     throw new Error(
       `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`kore lanes-proof up\` again.`,
     );
   }
-  const commit = await git(["rev-parse", "HEAD"]);
+  const commit = await gitOutput(runner, root, ["rev-parse", "HEAD"]);
   await refuseOtherRuns(runner, root, commit);
   const tag = `${image}:${commit}`;
   const env = {
