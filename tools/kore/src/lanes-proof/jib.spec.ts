@@ -42,13 +42,13 @@ test("checkImageJar accepts an image whose /app/app.jar has the sha256 of the bu
 test("checkImageJar refuses an image whose /app/app.jar differs from the built jar, and names both hashes and the Jib cache", async () => {
   const { runner } = runnerSaying(hashes(otherHash, builtHash));
   await expect(checkImageJar(runner, root, image)).rejects.toThrow(
-    `The image's /app/app.jar differs from apps/lanes/build/image/app/app.jar: the image has sha256 ${otherHash}, the build has sha256 ${builtHash}. Jib packed a jar other than the one the build made. Remove apps/lanes/build (the image, extra and jib-cache folders), then run the command again.`,
+    `The image's /app/app.jar differs from apps/lanes/build/image/app/app.jar: the image has sha256 ${otherHash}, the build has sha256 ${builtHash}. Jib packed a jar other than the one the build made. Remove apps/lanes/build (the image, extra and jib-cache folders), then run the command again`,
   );
 });
 
 test("checkImageJar names the file when sha256sum prints no hash for it", async () => {
   const { runner } = runnerSaying(`${builtHash}  /app/app.jar\n`);
   await expect(checkImageJar(runner, root, image)).rejects.toThrow(
-    "sha256sum printed no hash for apps/lanes/build/image/app/app.jar. Check that the jar exists.",
+    "sha256sum printed no hash for apps/lanes/build/image/app/app.jar. Check that the jar exists",
   );
 });

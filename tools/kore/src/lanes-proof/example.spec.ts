@@ -14,6 +14,7 @@ beforeEach(() => vi.spyOn(process.stdout, "write").mockImplementation(() => true
 afterEach(() => vi.restoreAllMocks());
 
 const gitCommit = (command: string) => (command === "git" ? "3f9a1c2d\n" : "");
+const jarHashes = `${"a".repeat(64)}  /app/app.jar\n${"a".repeat(64)}  /built/app.jar\n`;
 
 function runnerOf(failing?: string, dirty = "") {
   const calls: string[] = [];
@@ -22,6 +23,9 @@ function runnerOf(failing?: string, dirty = "") {
     calls.push(line);
     if (failing !== undefined && line.includes(failing)) {
       throw new Error(`${line} failed`);
+    }
+    if (args.includes("sha256sum")) {
+      return { stdout: jarHashes, stderr: "", code: 0 };
     }
     const stdout = args.includes("--porcelain") ? dirty : gitCommit(command);
     return { stdout, stderr: "", code: 0 };
