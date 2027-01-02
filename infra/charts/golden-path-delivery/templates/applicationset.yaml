@@ -79,7 +79,7 @@ spec:
 {{- else }}
     - git:
         repoURL: {{ .Values.repoURL | quote }}
-        revision: {{ .Values.revision | quote }}
+        revision: {{ .Values.sharedVersion | default .Values.revision | quote }}
         files:
           - path: {{ .Values.registrationsPath | quote }}
 {{- if .Values.environmentRecordsPath }}
@@ -103,7 +103,7 @@ spec:
 {{- end }}
       source:
         repoURL: {{ .Values.repoURL | quote }}
-        targetRevision: {{ .Values.revision | quote }}
+        targetRevision: {{ .Values.sharedVersion | default .Values.revision | quote }}
         path: {{ .Values.workloadPath | quote }}
         helm:
 {{- if .Values.migrationHook }}
