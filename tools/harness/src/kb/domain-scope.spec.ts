@@ -5,7 +5,7 @@ import {
   domainOption,
   findingsInDomain,
 } from "./domain-scope.js";
-import { finding } from "./markdown.js";
+import type { Finding } from "./markdown.js";
 
 const FIX = "point the link at an existing file or remove it";
 const FILES = [
@@ -17,36 +17,23 @@ const FILES = [
   "docs/index.md",
 ];
 
+const brokenLink = (file: string, line: number): Finding => ({
+  file,
+  line,
+  message: "link target gone.md does not exist",
+  fix: FIX,
+});
+
 test("a wrong link in the domain gives one finding", () => {
-  const inside = finding(
-    "docs/domains/cli/README.md",
-    4,
-    "link target gone.md does not exist",
-    FIX,
-  );
-  const outside = finding(
-    "docs/domains/identity/README.md",
-    9,
-    "link target gone.md does not exist",
-    FIX,
-  );
+  const inside = brokenLink("docs/domains/cli/README.md", 4);
+  const outside = brokenLink("docs/domains/identity/README.md", 9);
 
   expect(findingsInDomain("cli", [inside, outside])).toEqual([inside]);
 });
 
 test("a file that is not in a domain folder gives no finding for any domain", () => {
-  const index = finding(
-    "docs/index.md",
-    2,
-    "link target gone.md does not exist",
-    FIX,
-  );
-  const map = finding(
-    "docs/domains/context-map.md",
-    3,
-    "link target gone.md does not exist",
-    FIX,
-  );
+  const index = brokenLink("docs/index.md", 2);
+  const map = brokenLink("docs/domains/context-map.md", 3);
 
   expect(findingsInDomain("cli", [index, map])).toEqual([]);
 });
