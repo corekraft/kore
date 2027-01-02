@@ -243,7 +243,6 @@ const staticFilters = {
 };
 const checkNeeds = new RegExp(
   `^ {4}needs:\\n${[
-    "fast",
     "scan",
     "changes",
     "release-images-build",
@@ -579,17 +578,16 @@ test("check.yml runs the fast set, the scans and the release image build only", 
   const runs = [...text.matchAll(/^\s+run: ([^|].*)$/gm)].map((m) => m[1]);
   assert.deepEqual(runs, [
     "bash .github/scripts/resolve-check-range.sh",
-    ...installSteps,
-    'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
-    "mise run lint:comments",
-    "mise run lint:yaml-flow",
-    "mise run lint:yaml-scalars",
-    "bash .github/scripts/resolve-check-range.sh",
     "mise run scan",
     "npm ci --prefix tools/kore",
     "mise run test-integration-scanner-options",
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "bash .github/scripts/resolve-check-range.sh",
+    ...installSteps,
+    'mise run lint:unit-spec-mocks -- --base "$BASE_SHA" --head "$HEAD_SHA"',
+    "mise run lint:comments",
+    "mise run lint:yaml-flow",
+    "mise run lint:yaml-scalars",
     "bash .github/scripts/build-release-images.sh",
     "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
     "npm exec -- playwright-core install chromium-headless-shell",
