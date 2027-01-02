@@ -55,7 +55,7 @@ export async function nextSlices(
   for (const slice of trustedOpen) {
     const blockers = await readList<Blocker>(gh, {
       endpoint: `repos/${REPO}/issues/${slice.number}/dependencies/blocked_by`,
-      failure: `Could not read the blockers of issue ${slice.number}.`,
+      failure: `Could not read the blockers of issue ${slice.number}, "${slice.title}".`,
     });
     if (!blockers.some((blocker) => blocker.state === "open")) {
       free.push({ number: slice.number, title: slice.title });
@@ -92,7 +92,7 @@ async function readList<T>(
   const parsed = parseJson(answer);
   if (!Array.isArray(parsed)) {
     throw new Error(
-      `${read.failure} The answer is not a list. Run \`${command}\` to see the answer.`,
+      `${read.failure} The answer is not a list. Run \`${command}\` to see the answer, fix the cause that it shows, then run again.`,
     );
   }
   return parsed as T[];

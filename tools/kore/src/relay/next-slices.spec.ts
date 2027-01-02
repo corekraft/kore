@@ -1,6 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { nextSlices } from "./next-slices.js";
 
+vi.mock("node:child_process", () => ({ execFile: vi.fn() }));
+
 const PARENT = 10042;
 const OWNER = "junners";
 
@@ -50,8 +52,14 @@ test("the slices come back lowest number first, whatever order GitHub lists them
 });
 
 test("a slice whose author is neither the owner nor a kore app is dropped", async () => {
+  const otherApp: Author = { login: "dependabot[bot]", type: "Bot" };
   const gh = fakeGh(
-    [slice(101, owner), slice(102, outsider), slice(103, writerApp)],
+    [
+      slice(101, owner),
+      slice(102, outsider),
+      slice(103, writerApp),
+      slice(104, otherApp),
+    ],
     {},
   );
   const found = await nextSlices(PARENT, { owner: OWNER, gh });
@@ -110,7 +118,7 @@ test("a failed read of a slice's blockers refuses the whole list, naming that sl
     return JSON.stringify([]);
   });
   await expect(nextSlices(PARENT, { owner: OWNER, gh })).rejects.toThrow(
-    "Could not read the blockers of issue 101. HTTP 502. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the error, fix that cause, then run again.",
+    'Could not read the blockers of issue 101, "slice 101". HTTP 502. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the error, fix that cause, then run again.',
   );
 });
 
@@ -123,6 +131,6 @@ test("a blocker answer that is not a list refuses the whole list, naming that sl
     return JSON.stringify({ message: "Not Found" });
   });
   await expect(nextSlices(PARENT, { owner: OWNER, gh })).rejects.toThrow(
-    "Could not read the blockers of issue 101. The answer is not a list. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the answer.",
+    'Could not read the blockers of issue 101, "slice 101". The answer is not a list. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the answer, fix the cause that it shows, then run again.',
   );
 });
