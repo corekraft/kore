@@ -92,6 +92,7 @@ async function startLanes(scope: LanesProofScope) {
     LANES_IMAGE: tag,
     LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
     LANES_PROOF_JDBC_URL: lanesProofJdbcUrl,
+    LANES_GITHUB: randomBytes(24).toString("hex"),
   };
   const run = (args: string[]) =>
     runner.run(compose, ["-p", project, "-f", file, ...args], { env });
@@ -130,6 +131,7 @@ async function startLanes(scope: LanesProofScope) {
     ],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],
+    ["the GitHub mock start", () => run(["up", "-d", "--wait", "github-mock"])],
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
     ["the health check", healthy],
   ];

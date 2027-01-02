@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
+import { parse } from "yaml";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { withEnvironmentLock } from "../runtime/index.js";
@@ -61,7 +62,7 @@ const at = (calls: string[], text: string) =>
 const curls = (calls: string[]) =>
   calls.filter((line) => line.includes("curl")).length;
 
-test("up starts clean, builds, starts the database, migrates, starts Lanes, checks its health, and returns the commit", async () => {
+test("up starts clean, builds, starts the database, migrates, starts the GitHub mock, starts Lanes, checks its health, and returns the commit", async () => {
   const { runner, calls } = fakeRunner();
   expect(await start(runner)).toEqual({
     commit,
@@ -73,6 +74,7 @@ test("up starts clean, builds, starts the database, migrates, starts Lanes, chec
     "jibDockerBuild",
     "up -d --wait db",
     "run --rm migrate",
+    "up -d --wait github-mock",
     "up -d --wait lanes",
     "curl",
   ];
@@ -248,6 +250,39 @@ test("the Lanes datasource is the database that the migration fills", () => {
   const database = /PGDATABASE: (\S+)/.exec(compose)?.[1];
   const expected = `jdbc:${"postgresql"}://${host}:5432/${database}`;
   expect(lanesProofJdbcUrl).toBe(expected);
+});
+
+test("up gives Lanes a fresh fake GitHub credential through the environment, and no command line carries it", async () => {
+  const credentialOf = (runner: Runner) =>
+    vi
+      .mocked(runner.run)
+      .mock.calls.find(([, args]) => args.includes("lanes"))?.[2]?.env
+      ?.LANES_GITHUB ?? "";
+  const first = fakeRunner();
+  await start(first.runner);
+  const second = fakeRunner();
+  await start(second.runner);
+  const credential = credentialOf(first.runner);
+  expect(credential).toMatch(/^[0-9a-f]{48}$/);
+  expect(credentialOf(second.runner)).not.toBe(credential);
+  expect(first.calls.some((line) => line.includes(credential))).toBe(false);
+});
+
+test("Compose points Lanes at the GitHub mock, turns lanes-claims on for this run only, and pins the mock image by digest", () => {
+  const compose = parse(
+    readFileSync(new URL("./compose.yaml", import.meta.url), "utf8"),
+  );
+  expect(compose.services.lanes.environment.LANES_GITHUB_BASE_URL).toBe(
+    "http://github-mock:8081",
+  );
+  expect(compose.services["github-mock"].image).toMatch(/@sha256:[0-9a-f]{64}$/);
+  const mount = compose.services.lanes.configs.find(
+    ({ target }: { target: string }) =>
+      target === "/etc/kore/flags/flags.json",
+  );
+  expect(JSON.parse(compose.configs[mount.source].content)).toEqual({
+    "lanes-claims": true,
+  });
 });
 
 test("down removes the containers, network and volumes, then the images of the run", async () => {

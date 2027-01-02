@@ -24,12 +24,33 @@ services:
       PGPASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
       PGSSLMODE: disable
     depends_on: { db: { condition: service_healthy } }
+  github-mock:
+    image: node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+    command:
+      - node
+      - --experimental-strip-types
+      - --input-type=module
+      - -e
+      - 'import { readFileSync } from "node:fs"; import { loadGitHubIssues, serveGitHubMock } from "/app/github-mock.ts"; await serveGitHubMock(loadGitHubIssues(readFileSync("/app/github-issues.json", "utf8")), 8081);'
+    volumes:
+      - ./github-mock.ts:/app/github-mock.ts:ro
+      - ./github-issues.json:/app/github-issues.json:ro
   lanes:
     image: ${LANES_IMAGE:-kore-lanes-proof:none}
     environment:
       SPRING_DATASOURCE_URL: ${LANES_PROOF_JDBC_URL:-}
       SPRING_DATASOURCE_USERNAME: lanes
       SPRING_DATASOURCE_PASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
-    depends_on: { db: { condition: service_healthy } }
+      LANES_GITHUB: ${LANES_GITHUB:-}
+      LANES_GITHUB_BASE_URL: http://github-mock:8081
+    configs:
+      - source: lanes-flags
+        target: /etc/kore/flags/flags.json
+    depends_on:
+      db: { condition: service_healthy }
+      github-mock: { condition: service_started }
     ports:
       - "127.0.0.1:18080:8080"
+configs:
+  lanes-flags:
+    content: '{"lanes-claims": true}'
