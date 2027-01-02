@@ -47,6 +47,8 @@ class OpenLaneTest {
 
     private fun open(body: Map<String, Any?>? = this.body, key: String? = "key-1") = controller().open("Bearer token", key, body)
 
+    private fun errorOf(response: Any?) = response as ErrorBody
+
     @Test
     fun `shows the lane with its locked goal after the lane opens`() {
         admit("order-queue")
@@ -82,7 +84,7 @@ class OpenLaneTest {
         val response = controller().lanes("Bearer token", "Alpha One")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
-        assertThat((response.body as ErrorBody).code).isEqualTo("bad-request")
+        assertThat(errorOf(response.body).code).isEqualTo("bad-request")
     }
 
     @Test
@@ -92,8 +94,8 @@ class OpenLaneTest {
         val response = open(mapOf("product" to "alpha"))
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
-        assertThat((response.body as ErrorBody).code).isEqualTo("missing-field")
-        assertThat((response.body as ErrorBody).message).contains("`goal`")
+        assertThat(errorOf(response.body).code).isEqualTo("missing-field")
+        assertThat(errorOf(response.body).message).contains("`goal`")
         assertThat(lanesStored()).isEqualTo(0)
     }
 
@@ -102,9 +104,7 @@ class OpenLaneTest {
         given(gate.check("Bearer token", "order-queue"))
             .willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "no scope", "send a token with it")))
 
-        val response = open()
-
-        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(open().statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(lanesStored()).isEqualTo(0)
     }
 
@@ -115,7 +115,7 @@ class OpenLaneTest {
         val response = open(mapOf("product" to "alpha", "goal" to "goal-9"))
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("goal-unknown")
+        assertThat(errorOf(response.body).code).isEqualTo("goal-unknown")
         assertThat(lanesStored()).isEqualTo(0)
     }
 
@@ -126,8 +126,8 @@ class OpenLaneTest {
         val response = open(mapOf("product" to "beta", "goal" to "goal-1"), key = "key-2")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("goal-other-product")
-        assertThat((response.body as ErrorBody).message).contains("`alpha`")
+        assertThat(errorOf(response.body).code).isEqualTo("goal-other-product")
+        assertThat(errorOf(response.body).message).contains("`alpha`")
         assertThat(lanesStored()).isEqualTo(0)
     }
 
@@ -139,7 +139,7 @@ class OpenLaneTest {
         val response = open()
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("goal-complete")
+        assertThat(errorOf(response.body).code).isEqualTo("goal-complete")
         assertThat(lanesStored()).isEqualTo(0)
     }
 
@@ -151,7 +151,7 @@ class OpenLaneTest {
         val response = open(key = "key-2")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("goal-has-lane")
+        assertThat(errorOf(response.body).code).isEqualTo("goal-has-lane")
         assertThat(lanesStored()).isEqualTo(1)
     }
 
@@ -161,7 +161,7 @@ class OpenLaneTest {
         open()
 
         val response = open(mapOf("product" to "alpha", "goal" to "goal-2"), key = "key-2")
-        val error = response.body as ErrorBody
+        val error = errorOf(response.body)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(error.code).isEqualTo("product-has-lane")
@@ -174,9 +174,7 @@ class OpenLaneTest {
         admit("order-queue")
         val first = open()
 
-        val again = open()
-
-        assertThat(again.body).isEqualTo(first.body)
+        assertThat(open().body).isEqualTo(first.body)
         assertThat(lanesStored()).isEqualTo(1)
     }
 
@@ -200,7 +198,7 @@ class OpenLaneTest {
         val response = open(mapOf("product" to "alpha", "goal" to "goal-2"), key = "key-1")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("key-reused")
+        assertThat(errorOf(response.body).code).isEqualTo("key-reused")
         assertThat(lanesStored()).isEqualTo(1)
     }
 
@@ -211,7 +209,7 @@ class OpenLaneTest {
         val response = open(key = null)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
-        assertThat((response.body as ErrorBody).message).contains("Idempotency-Key")
+        assertThat(errorOf(response.body).message).contains("Idempotency-Key")
     }
 
     @Test
@@ -222,7 +220,7 @@ class OpenLaneTest {
         val response = racing.open("Bearer token", "key-1", body)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("version-stale")
+        assertThat(errorOf(response.body).code).isEqualTo("version-stale")
         assertThat(lanesStored()).isEqualTo(0)
     }
 
@@ -244,6 +242,6 @@ class OpenLaneTest {
         val response = controller(log = NoDatabaseChangeLog()).open("Bearer token", "key-1", body)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
-        assertThat((response.body as ErrorBody).code).isEqualTo("not-enabled")
+        assertThat(errorOf(response.body).code).isEqualTo("not-enabled")
     }
 }

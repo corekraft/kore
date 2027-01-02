@@ -50,16 +50,9 @@ class OpenLaneConfiguration {
         return LaneWrites { key, body, caller, version -> keys.append(key, LANE_OPENED, body, caller, version) }
     }
 
-    private fun noDatabaseWrites() =
-        LaneWrites { _, _, _, _ ->
-            throw ChangeLogUnavailable(
-                ErrorBody(
-                    "not-enabled",
-                    "No Lanes database is set, so Lanes cannot store the lane. Set spring.datasource.url to the Lanes database.",
-                    "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again.",
-                ),
-            )
-        }
+    private fun noDatabaseWrites() = LaneWrites { _, _, _, _ ->
+        throw ChangeLogUnavailable(ErrorBody("not-enabled", "No Lanes database is set, so Lanes cannot store the lane. Set spring.datasource.url to the Lanes database.", "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again."))
+    }
 }
 
 private data class OpenedLane(val lane: String, val product: String, val goal: String, val key: String?, val version: Long) {
@@ -75,20 +68,12 @@ private class LaneHistory(history: List<StoredChange>) {
 
     init {
         history.forEach { change ->
+            val body = change.body
             when (change.kind) {
-                LANE_OPENED ->
-                    opened.add(
-                        OpenedLane(
-                            lane = change.body["lane"] as String,
-                            product = change.body["product"] as String,
-                            goal = change.body["goal"] as String,
-                            key = change.body["key"] as String?,
-                            version = change.version,
-                        ),
-                    )
-                LANE_CLOSED -> closed.add(change.body["lane"] as String)
-                GOAL_CREATED -> created.put(change.body["goal"] as String, change.body["product"] as String)
-                GOAL_COMPLETED -> completed.add(change.body["goal"] as String)
+                LANE_OPENED -> opened.add(OpenedLane(body["lane"] as String, body["product"] as String, body["goal"] as String, body["key"] as String?, change.version))
+                LANE_CLOSED -> closed.add(body["lane"] as String)
+                GOAL_CREATED -> created.put(body["goal"] as String, body["product"] as String)
+                GOAL_COMPLETED -> completed.add(body["goal"] as String)
             }
         }
     }
@@ -113,56 +98,41 @@ class OpenLaneController(
     ): ResponseEntity<*> {
         if (!isOn(WayfinderController.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, ORDER_QUEUE_SCOPE)
-        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        if (verdict is GateVerdict.Refused) return refuse(verdict.status, verdict.error)
         val caller = (verdict as GateVerdict.Admitted).identity
-        if (key.isNullOrBlank() || key.length > MAX_KEY_LENGTH) return ResponseEntity.badRequest().body(noKey())
+        if (key.isNullOrBlank() || key.length > MAX_KEY_LENGTH) return refuse(HttpStatus.BAD_REQUEST, noKey())
         val request = body.orEmpty()
         val sent = mapOf("lane" to laneOf(key), "product" to request["product"], "goal" to request["goal"], "key" to key)
-        ChangeKinds.refusalOf(LANE_OPENED, sent)?.let { return ResponseEntity.badRequest().body(it) }
+        ChangeKinds.refusalOf(LANE_OPENED, sent)?.let { return refuse(HttpStatus.BAD_REQUEST, it) }
         val product = request.getValue("product").toString()
         val goal = request.getValue("goal").toString()
-        if (!SLUG.matches(product)) return ResponseEntity.badRequest().body(badProduct(product))
+        if (!SLUG.matches(product)) return refuse(HttpStatus.BAD_REQUEST, badProduct(product))
         return try {
             answerOpen(LaneHistory(changes.read(Long.MAX_VALUE)), product, goal, key, caller)
         } catch (unavailable: ChangeLogUnavailable) {
-            unavailable(unavailable)
+            refuse(HttpStatus.SERVICE_UNAVAILABLE, unavailable.error)
         }
     }
 
     private fun answerOpen(history: LaneHistory, product: String, goal: String, key: String, caller: String): ResponseEntity<*> {
         val fields = linkedMapOf<String, Any?>("lane" to laneOf(key), "product" to product, "goal" to goal, "key" to key)
         history.withKey(key)?.let { earlier ->
-            return if (earlier.product == product && earlier.goal == goal) {
-                ResponseEntity.ok(earlier.answer())
-            } else {
-                ResponseEntity.status(HttpStatus.CONFLICT).body(keyReused(key))
-            }
+            return if (earlier.product == product && earlier.goal == goal) ResponseEntity.ok(earlier.answer())
+            else refuse(HttpStatus.CONFLICT, keyReused(key))
         }
-        val owner = history.created[goal] ?: return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(goalUnknown(goal))
-        if (owner != product) return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(goalOtherProduct(goal, owner, product))
-        if (goal in history.completed) return ResponseEntity.status(HttpStatus.CONFLICT).body(goalComplete(goal))
-        history.open().firstOrNull { it.goal == goal }?.let {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(goalHasLane(goal, it.lane))
-        }
-        history.open().firstOrNull { it.product == product }?.let {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(productHasLane(product, it.lane))
-        }
+        val owner = history.created[goal] ?: return refuse(HttpStatus.UNPROCESSABLE_CONTENT, goalUnknown(goal))
+        if (owner != product) return refuse(HttpStatus.UNPROCESSABLE_CONTENT, goalOtherProduct(goal, owner, product))
+        if (goal in history.completed) return refuse(HttpStatus.CONFLICT, goalComplete(goal))
+        history.open().firstOrNull { it.goal == goal }?.let { return refuse(HttpStatus.CONFLICT, goalHasLane(goal, it.lane)) }
+        history.open().firstOrNull { it.product == product }?.let { return refuse(HttpStatus.CONFLICT, productHasLane(product, it.lane)) }
         return when (val written = writes.append(key, fields, caller, history.version)) {
             is KeyedAppend.Stored -> ResponseEntity.ok(answerOf(written.change))
             is KeyedAppend.Replayed -> ResponseEntity.ok(answerOf(written.change))
-            is KeyedAppend.Refused ->
-                ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(if (written.error.code == "key-reused") keyReused(key) else versionStale())
+            is KeyedAppend.Refused -> refuse(HttpStatus.CONFLICT, if (written.error.code == "key-reused") keyReused(key) else versionStale())
         }
     }
 
-    private fun answerOf(change: StoredChange) =
-        LaneAnswer(
-            lane = change.body["lane"] as String,
-            product = change.body["product"] as String,
-            goal = change.body["goal"] as String,
-            version = change.version,
-        )
+    private fun answerOf(change: StoredChange) = LaneAnswer(change.body["lane"] as String, change.body["product"] as String, change.body["goal"] as String, change.version)
 
     @GetMapping(PATH)
     fun lanes(
@@ -171,69 +141,34 @@ class OpenLaneController(
     ): ResponseEntity<*> {
         if (!isOn(WayfinderController.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, WayfinderController.READ_SCOPE)
-        if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
-        if (product == null || !SLUG.matches(product)) return ResponseEntity.badRequest().body(badProduct(product))
+        if (verdict is GateVerdict.Refused) return refuse(verdict.status, verdict.error)
+        if (product == null || !SLUG.matches(product)) return refuse(HttpStatus.BAD_REQUEST, badProduct(product))
         return try {
-            val open = LaneHistory(changes.read(Long.MAX_VALUE)).open()
-            ResponseEntity.ok(open.filter { it.product == product }.map { it.answer() })
+            ResponseEntity.ok(LaneHistory(changes.read(Long.MAX_VALUE)).open().filter { it.product == product }.map { it.answer() })
         } catch (unavailable: ChangeLogUnavailable) {
-            unavailable(unavailable)
+            refuse(HttpStatus.SERVICE_UNAVAILABLE, unavailable.error)
         }
     }
 
-    private fun unavailable(refusal: ChangeLogUnavailable) =
-        ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(refusal.error)
+    private fun refuse(status: HttpStatus, error: ErrorBody) = ResponseEntity.status(status).body(error)
 
-    private fun noKey() = ErrorBody(
-        "bad-request",
-        "The call has no Idempotency-Key header, or its value is longer than $MAX_KEY_LENGTH characters. Lanes opened no lane.",
-        "Send the header Idempotency-Key with a new key of 1 to $MAX_KEY_LENGTH characters for each new lane.",
-    )
+    private fun noKey() = ErrorBody("bad-request", "The call has no Idempotency-Key header, or its value is longer than $MAX_KEY_LENGTH characters. Lanes opened no lane.", "Send the header Idempotency-Key with a new key of 1 to $MAX_KEY_LENGTH characters for each new lane.")
 
-    private fun badProduct(product: String?) = ErrorBody(
-        "bad-request",
-        if (product == null) "The call names no product, so Lanes opened or listed no lane." else "The product `$product` is not a slug.",
-        "Send the product as a slug of lower-case letters, digits and hyphens, for example `$PATH?product=alpha`.",
-    )
+    private fun badProduct(product: String?) = ErrorBody("bad-request", if (product == null) "The call names no product, so Lanes opened or listed no lane." else "The product `$product` is not a slug.", "Send the product as a slug of lower-case letters, digits and hyphens, for example `$PATH?product=alpha`.")
 
-    private fun keyReused(key: String) = ErrorBody(
-        "key-reused",
-        "The Idempotency-Key `$key` was already used to open a lane for another product or goal. Lanes opened no lane.",
-        "Send a new Idempotency-Key for a new lane, or the same product and goal as the first call.",
-    )
+    private fun keyReused(key: String) = ErrorBody("key-reused", "The Idempotency-Key `$key` was already used to open a lane for another product or goal. Lanes opened no lane.", "Send a new Idempotency-Key for a new lane, or the same product and goal as the first call.")
 
-    private fun goalUnknown(goal: String) = ErrorBody(
-        code = "goal-unknown",
-        message = "The goal `$goal` is not in the change log, so Lanes opened no lane for it. A lane opens only for a goal that a goal-created change holds.",
-        next = "Send the call again with a goal that a goal-created change holds.",
-    )
+    private fun goalUnknown(goal: String) = ErrorBody("goal-unknown", "The goal `$goal` is not in the change log, so Lanes opened no lane for it. A lane opens only for a goal that a goal-created change holds.", "Send the call again with a goal that a goal-created change holds.")
 
-    private fun goalComplete(goal: String) =
-        ErrorBody("goal-complete", "The goal `$goal` is complete, so Lanes opened no lane for it.", "Choose a goal that is not complete, then send the call again.")
+    private fun goalOtherProduct(goal: String, owner: String, product: String) = ErrorBody("goal-other-product", "The goal `$goal` belongs to product `$owner`, not to `$product`, so Lanes opened no lane.", "Send the call with product `$owner`, or with a goal that belongs to `$product`.")
 
-    private fun goalHasLane(goal: String, lane: String) = ErrorBody(
-        code = "goal-has-lane",
-        message = "The goal `$goal` already has the open lane `$lane`, so Lanes opened no lane.",
-        next = "Wait until the lane `$lane` is closed, or choose another goal, then send the call again with a new Idempotency-Key.",
-    )
+    private fun goalComplete(goal: String) = ErrorBody("goal-complete", "The goal `$goal` is complete, so Lanes opened no lane for it.", "Choose a goal that is not complete, then send the call again.")
 
-    private fun productHasLane(product: String, lane: String) = ErrorBody(
-        code = "product-has-lane",
-        message = "The product `$product` already has the open lane `$lane`. A product has one open lane for now.",
-        next = "Use the open lane `$lane`, or wait until it closes, then send the call again.",
-    )
+    private fun goalHasLane(goal: String, lane: String) = ErrorBody("goal-has-lane", "The goal `$goal` already has the open lane `$lane`, so Lanes opened no lane.", "Wait until the lane `$lane` is closed, or choose another goal, then send the call again with a new Idempotency-Key.")
 
-    private fun goalOtherProduct(goal: String, owner: String, product: String) = ErrorBody(
-        code = "goal-other-product",
-        message = "The goal `$goal` belongs to product `$owner`, not to `$product`, so Lanes opened no lane.",
-        next = "Send the call with product `$owner`, or with a goal that belongs to `$product`.",
-    )
+    private fun productHasLane(product: String, lane: String) = ErrorBody("product-has-lane", "The product `$product` already has the open lane `$lane`. A product has one open lane for now.", "Use the open lane `$lane`, or wait until it closes, then send the call again.")
 
-    private fun versionStale() = ErrorBody(
-        "version-stale",
-        "Another change was stored while Lanes opened this lane, so Lanes opened no lane. The Idempotency-Key is still free.",
-        "Send the call again with the same Idempotency-Key, product and goal.",
-    )
+    private fun versionStale() = ErrorBody("version-stale", "Another change was stored while Lanes opened this lane, so Lanes opened no lane. The Idempotency-Key is still free.", "Send the call again with the same Idempotency-Key, product and goal.")
 
     companion object {
         const val PATH = "/wayfinder/lanes"

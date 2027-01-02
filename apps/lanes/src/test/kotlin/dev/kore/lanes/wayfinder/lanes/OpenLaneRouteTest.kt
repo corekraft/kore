@@ -37,7 +37,7 @@ class OpenLaneRouteTest {
 
     @Test
     fun `answers 503 with the code not-enabled to an open that holds the order-queue scope while no Lanes database is set`() {
-        val response = post(authorization = "Bearer $orderToken", body = """{"product":"alpha","goal":"goal-1"}""")
+        val response = send("POST", orderToken, """{"product":"alpha","goal":"goal-1"}""")
 
         assertThat(response.statusCode()).isEqualTo(503)
         assertThat(response.body()).contains("\"code\":\"not-enabled\"")
@@ -45,7 +45,7 @@ class OpenLaneRouteTest {
 
     @Test
     fun `answers 403 with the code forbidden to an open that holds only the read scope`() {
-        val response = post(authorization = "Bearer $readToken", body = """{"product":"alpha","goal":"goal-1"}""")
+        val response = send("POST", readToken, """{"product":"alpha","goal":"goal-1"}""")
 
         assertThat(response.statusCode()).isEqualTo(403)
         assertThat(response.body()).contains("\"code\":\"forbidden\"")
@@ -53,24 +53,21 @@ class OpenLaneRouteTest {
 
     @Test
     fun `answers 503 with the code not-enabled to a list that holds the read scope while no Lanes database is set`() {
-        val response = get(authorization = "Bearer $readToken", query = "?product=alpha")
+        val response = send("GET", readToken, null, query = "?product=alpha")
 
         assertThat(response.statusCode()).isEqualTo(503)
         assertThat(response.body()).contains("\"code\":\"not-enabled\"")
     }
 
-    private fun post(authorization: String, body: String): HttpResponse<String> =
-        send(
-            HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes"))
-                .header("Authorization", authorization)
+    private fun send(method: String, token: String, body: String?, query: String = ""): HttpResponse<String> {
+        val publisher = if (body == null) HttpRequest.BodyPublishers.noBody() else HttpRequest.BodyPublishers.ofString(body)
+        val request =
+            HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes$query"))
+                .header("Authorization", "Bearer $token")
                 .header("Idempotency-Key", "key-1")
                 .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(body)),
-        )
-
-    private fun get(authorization: String, query: String): HttpResponse<String> =
-        send(HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes$query")).header("Authorization", authorization).GET())
-
-    private fun send(builder: HttpRequest.Builder): HttpResponse<String> =
-        HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
+                .method(method, publisher)
+                .build()
+        return HttpClient.newHttpClient().send(request, HttpResponse.BodyHandlers.ofString())
+    }
 }
