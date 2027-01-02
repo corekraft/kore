@@ -5,6 +5,7 @@ import {
   withEnvironmentLock,
   type Runner,
 } from "../runtime/index.js";
+import { loadExample, writeExample, type ExampleChange } from "./example.js";
 import { lanesProofDownRun } from "./down-run.js";
 
 const compose = "docker-cli-plugin-docker-compose";
@@ -23,6 +24,7 @@ export interface LanesProofScope {
   runner: Runner;
   pause?: (ms: number) => Promise<void>;
   withLock?: <T>(operation: () => Promise<T>) => Promise<T>;
+  example?: ExampleChange[] | undefined;
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -79,13 +81,16 @@ export async function lanesProofUp(scope: LanesProofScope) {
 
 const gitOutput = async (runner: Runner, root: string, args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
 
+const rerunCommand = (example: ExampleChange[] | undefined) =>
+  example === undefined ? "kore lanes-proof up" : "kore lanes-proof up --example";
+
 async function startLanes(scope: LanesProofScope) {
   const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
   const dirty = await gitOutput(runner, root, ["status", "--porcelain"]);
   if (dirty !== "") {
     throw new Error(
-      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`kore lanes-proof up\` again.`,
+      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`${rerunCommand(scope.example)}\` again.`,
     );
   }
   const commit = await gitOutput(runner, root, ["rev-parse", "HEAD"]);
@@ -135,7 +140,7 @@ async function startLanes(scope: LanesProofScope) {
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
     ["the GitHub mock start", () => run(["up", "-d", "--wait", "github"])],
-    ["the migration", () => run(["run", "--rm", "migrate"])],
+    [scope.example === undefined ? "the migration" : "the migration and the example", () => run(["run", "--rm", "migrate"]).then(() => writeExample(run, scope.example, new Date().toISOString()))],
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
     ["the health check", healthy],
   ];
@@ -143,7 +148,7 @@ async function startLanes(scope: LanesProofScope) {
     await step().catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${project} -f ${file} logs\`, correct the cause above, then run \`kore lanes-proof up\` again; up starts clean.`,
+        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${project} -f ${file} logs\`, correct the cause above, then run \`${rerunCommand(scope.example)}\` again; up starts clean.`,
       );
     });
   }
@@ -214,7 +219,10 @@ export async function lanesProofCommand(input: {
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
-    const started = await lanesProofUp(scope);
+    const example = input.parsed?.flags.has("example")
+      ? await loadExample(scope.root)
+      : undefined;
+    const started = await lanesProofUp({ ...scope, example });
     process.stdout.write(`${JSON.stringify(started, null, 2)}\n`);
     return 0;
   }
