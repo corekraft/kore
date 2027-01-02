@@ -61,6 +61,7 @@ class SecurityConfiguration {
                     NextClaimController.PATH,
                     "/lanes/*/record",
                     "/wayfinder/slices/*/blockers",
+                    "/wayfinder/slices",
                 )
             }
             .exceptionHandling {
@@ -77,6 +78,8 @@ class SecurityConfiguration {
                     "/health",
                     ProbeController.PATH,
                     WayfinderController.PATH,
+                    "/wayfinder/slices",
+                    "/wayfinder/slices/*",
                     "/weights",
                     "/weights/*",
                     "/slots",

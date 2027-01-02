@@ -77,6 +77,10 @@
             "message": "import from the approve barrel (approve/index.js), not one of its files"
           },
           {
+            "group": ["**/auto-revert/**", "!**/auto-revert/index.js"],
+            "message": "import from the auto-revert barrel (auto-revert/index.js), not one of its files"
+          },
+          {
             "group": [
               "**/attached-results/**",
               "!**/attached-results/index.js"
@@ -311,6 +315,10 @@
               {
                 "group": ["**/approve/**", "!**/approve/index.js"],
                 "message": "import from the approve barrel (approve/index.js), not one of its files"
+              },
+              {
+                "group": ["**/auto-revert/**", "!**/auto-revert/index.js"],
+                "message": "import from the auto-revert barrel (auto-revert/index.js), not one of its files"
               },
               {
                 "group": [
