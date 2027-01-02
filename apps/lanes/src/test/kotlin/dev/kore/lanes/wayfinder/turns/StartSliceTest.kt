@@ -164,6 +164,11 @@ class StartSliceTest {
 
         assertThat(outcome.error.code).isEqualTo("start-raced")
         assertThat(startedChanges()).isEmpty()
+
+        val retried = SliceStarts(changes, writeTo(changes)).start(slice = "define-kinds", key = "key-1", caller = "agent")
+
+        assertThat(retried).isInstanceOf(StartOutcome.Started::class.java)
+        assertThat(startedChanges()).hasSize(1)
     }
 
     private fun accept(slice: String, text: String, blockers: List<String> = emptyList()) {
