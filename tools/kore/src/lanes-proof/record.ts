@@ -1,5 +1,5 @@
 import type { Runner } from "../runtime/index.js";
-import { lanesProofToken } from "./up.js";
+import { lanesProofToken } from "./token.js";
 
 const lanesUrl = "http://127.0.0.1:18080";
 const identityUrl = "http://127.0.0.1:18081";
