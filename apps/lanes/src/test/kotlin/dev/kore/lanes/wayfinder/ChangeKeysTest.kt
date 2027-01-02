@@ -126,7 +126,10 @@ class ChangeKeysTest {
         val refused = keys.append("key-1", "goal", mapOf("title" to "first"), "agent")
 
         assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
-        assertThat((refused as KeyedAppend.Refused).error.code).isEqualTo("key-reused")
+        val error = (refused as KeyedAppend.Refused).error
+        assertThat(error.code).isEqualTo("key-reused")
+        assertThat(error.message).contains("caller")
+        assertThat(error.next).contains("same kind, body and caller")
         assertThat(storedRowCount(jdbc)).isEqualTo(1L)
     }
 

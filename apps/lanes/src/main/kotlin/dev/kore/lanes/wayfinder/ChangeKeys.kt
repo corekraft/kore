@@ -71,8 +71,8 @@ class ChangeKeys(private val jdbc: JdbcTemplate, private val clock: Clock) {
     private fun keyReused(key: String) =
         ErrorBody(
             code = "key-reused",
-            message = "The key `$key` was already used for another change with a different body. The version did not change.",
-            next = "Send the new change with a new key. To repeat the first change, send its same body with the same key.",
+            message = "The key `$key` was already used for another change with a different kind, body or caller. The version did not change.",
+            next = "To make a new change, send it with a new key. To repeat the first change, send the same kind, body and caller with the same key.",
         )
 
     companion object {
