@@ -10,6 +10,8 @@ import dev.kore.lanes.wayfinder.ChangeKeys
 import dev.kore.lanes.wayfinder.ChangeLog
 import dev.kore.lanes.wayfinder.ChangeLogUnavailable
 import dev.kore.lanes.wayfinder.KeyedAppend
+import dev.kore.lanes.wayfinder.PostgresChangeLog
+import dev.kore.lanes.wayfinder.StoredChange
 import dev.kore.lanes.wayfinder.WayfinderController
 import java.time.Clock
 import java.util.UUID
@@ -20,7 +22,9 @@ import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.datasource.DataSourceTransactionManager
 import org.springframework.stereotype.Component
+import org.springframework.transaction.support.TransactionTemplate
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
@@ -240,7 +244,35 @@ class GoalsConfiguration {
     @Bean
     fun createGoal(jdbc: ObjectProvider<JdbcTemplate>): CreateGoal {
         val database = jdbc.getIfAvailable()?.takeIf { it.dataSource != null } ?: return CreateGoal(null)
-        val keys = ChangeKeys(database, Clock.systemUTC())
-        return CreateGoal(KeyedGoalAppend { key, body, caller, expectedVersion -> keys.append(key, GOAL_CREATED, body, caller, expectedVersion) })
+        return CreateGoal(keyedGoalAppendOf(database))
+    }
+}
+
+object GoalTitles {
+    fun takenBy(changes: List<StoredChange>, body: Map<String, Any?>): ErrorBody? {
+        val other =
+            changes.firstOrNull {
+                it.kind == GOAL_CREATED && it.body["product"] == body["product"] && it.body["title"] == body["title"] && it.body["goal"] != body["goal"]
+            } ?: return null
+        return ErrorBody(
+            code = "goal-title-taken",
+            message = "The product `${body["product"]}` already has a goal named `${other.body["title"]}`. Two goals of one product need different titles, so nothing was stored.",
+            next = "Send the goal again with another title and a new Idempotency-Key.",
+        )
+    }
+}
+
+private const val LOCK_CHANGE_LOG = "LOCK TABLE wayfinder_changes IN EXCLUSIVE MODE"
+
+fun keyedGoalAppendOf(database: JdbcTemplate): KeyedGoalAppend {
+    val keys = ChangeKeys(database, Clock.systemUTC())
+    val changes = PostgresChangeLog(database, Clock.systemUTC())
+    val transactions = TransactionTemplate(DataSourceTransactionManager(database.dataSource!!))
+    return KeyedGoalAppend { key, body, caller, expectedVersion ->
+        transactions.execute<KeyedAppend> {
+            database.execute(LOCK_CHANGE_LOG)
+            GoalTitles.takenBy(changes.read(changes.lastVersion()), body)?.let { KeyedAppend.Refused(it) }
+                ?: keys.append(key, GOAL_CREATED, body, caller, expectedVersion)
+        }!!
     }
 }

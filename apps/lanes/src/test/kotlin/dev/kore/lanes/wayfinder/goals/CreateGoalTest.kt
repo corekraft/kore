@@ -1,6 +1,7 @@
 package dev.kore.lanes.wayfinder.goals
 
 import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.lane_records.LaneRecordsDatabase
 import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.InMemoryChangeLog
@@ -9,6 +10,8 @@ import dev.kore.lanes.wayfinder.NoDatabaseChangeLog
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
@@ -158,6 +161,24 @@ class CreateGoalTest {
         assertThat(changes.lastVersion()).isEqualTo(0L)
     }
 
+    @Test
+    fun `refuses a second goal with a title that another goal of the product has`() {
+        changes.append(GOAL_CREATED, mapOf("goal" to "goal-1", "product" to "kore", "title" to "Ship it", "capability" to "c"), "owner")
+
+        val refusal = GoalTitles.takenBy(changes.read(changes.lastVersion()), mapOf("goal" to "goal-2", "product" to "kore", "title" to "Ship it"))
+
+        assertThat(refusal?.code).isEqualTo("goal-title-taken")
+    }
+
+    @Test
+    fun `allows the same title in another product, and the first goal again`() {
+        changes.append(GOAL_CREATED, mapOf("goal" to "goal-1", "product" to "kore", "title" to "Ship it", "capability" to "c"), "owner")
+        val all = changes.read(changes.lastVersion())
+
+        assertThat(GoalTitles.takenBy(all, mapOf("goal" to "goal-2", "product" to "other", "title" to "Ship it"))).isNull()
+        assertThat(GoalTitles.takenBy(all, mapOf("goal" to "goal-1", "product" to "kore", "title" to "Ship it"))).isNull()
+    }
+
     private fun controller(flagOn: Boolean = true) =
         GoalsController(gate, { flagName -> flagOn && flagName == "lanes-wayfinder" }, CreateGoal(keyed), ListGoals(changes))
 
@@ -167,6 +188,30 @@ class CreateGoalTest {
     private companion object {
         const val KEY = "key-create"
         const val BODY = """{"product":"kore","title":"Ship it","capability":"lanes/wayfinder","version":0}"""
+    }
+}
+
+class CreateGoalTitleRaceTest {
+    @Test
+    fun `refuses the second of two calls at the same time that name one title`() {
+        val create = CreateGoal(keyedGoalAppendOf(LaneRecordsDatabase.migratedJdbc()))
+        val start = CountDownLatch(1)
+        val answers = Collections.synchronizedList(mutableListOf<CreateGoalAnswer>())
+        val callers =
+            listOf("key-a", "key-b").map { key ->
+                Thread {
+                    start.await()
+                    answers.add(create.create(CreateGoalRequest(key, "kore", "Ship it", "lanes/wayfinder", 0L), "owner"))
+                }
+            }
+        callers.forEach { it.start() }
+        start.countDown()
+        callers.forEach { it.join() }
+
+        assertThat(answers.filterIsInstance<CreateGoalAnswer.Created>()).hasSize(1)
+        val refused = answers.filterIsInstance<CreateGoalAnswer.Refused>().single()
+        assertThat(refused.status).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(refused.error.code).isEqualTo("goal-title-taken")
     }
 }
 
