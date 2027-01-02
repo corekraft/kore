@@ -82,6 +82,23 @@ describe("harness pr test", () => {
     expect(text).toContain("FAIL src/attached-results/run.spec.ts");
   });
 
+  it("says that no test ran when the run ends with code 0 and passes none", async () => {
+    vi.mocked(runRelatedTests).mockResolvedValue({
+      ...FAILED,
+      endCode: 0,
+      counts: { passed: 0, failed: 0, skipped: 0 },
+      output: "",
+    });
+    const { context, stdout } = contextWith();
+
+    const code = await prTestCommand.run(context);
+
+    expect(code).toBe(1);
+    const text = stdout.mock.calls.map(([line]) => line).join("");
+    expect(text).toContain("No test ran");
+    expect(text).toContain("Add or change a spec");
+  });
+
   it("compares the change with the base that --base names", async () => {
     vi.mocked(runRelatedTests).mockResolvedValue(PASSED);
     const { context } = contextWith({ base: "release" });

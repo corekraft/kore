@@ -46,9 +46,19 @@ function baseOf(context: CommandContext): string {
   return typeof base === "string" ? base : DEFAULT_BASE;
 }
 
+const NO_TEST_HINT =
+  "No test ran for the changed files, so the run proves nothing. Add or change a spec for each changed source file, commit it, then run `harness pr test` again.\n";
+
+function noTestRan(run: RelatedRun): boolean {
+  return run.endCode === 0 && run.counts.passed === 0;
+}
+
 function textOf(run: RelatedRun): string {
   const { passed, failed, skipped } = run.counts;
   const summary = `Attached result ${run.result} for ${run.commit}: ${passed} passed, ${failed} failed, ${skipped} skipped. Record: ${run.record}\n`;
+  if (noTestRan(run)) {
+    return `${summary}${NO_TEST_HINT}`;
+  }
   return run.result === "passed"
     ? summary
     : `${summary}Output of the run, the last ${OUTPUT_SHOWN} characters:\n${run.output.slice(-OUTPUT_SHOWN)}\n`;
@@ -62,7 +72,12 @@ export const prTestCommand: Command = {
   async run(context) {
     const { json, deps } = context;
     const run = await runRelatedTests(
-      { runner: deps.runner, fs: deps.fs, root: await deps.root() },
+      {
+        runner: deps.runner,
+        fs: deps.fs,
+        root: await deps.root(),
+        env: deps.env,
+      },
       baseOf(context),
     );
     if (json) {

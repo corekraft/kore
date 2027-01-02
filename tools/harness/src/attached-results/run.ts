@@ -14,6 +14,21 @@ export interface RelatedTestPorts {
   runner: Runner;
   fs: Pick<FileSystem, "writeFile">;
   root: string;
+  env: Readonly<Record<string, string | undefined>>;
+}
+
+const CI_CHECK_ENV = "KORE_CI_CHECK";
+
+function testEnvironment(
+  env: Readonly<Record<string, string | undefined>>,
+): Record<string, string> {
+  const copy: Record<string, string> = {};
+  for (const [name, value] of Object.entries(env)) {
+    if (value !== undefined) {
+      copy[name] = value;
+    }
+  }
+  return { ...copy, [CI_CHECK_ENV]: "true" };
 }
 
 export interface RelatedRun extends AttachedResult {
@@ -127,6 +142,7 @@ export async function runRelatedTests(
     ["run", "test-related", ...files],
     {
       cwd: ports.root,
+      env: testEnvironment(ports.env),
     },
   );
   const output = `${done.stdout}${done.stderr}`;

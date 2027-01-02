@@ -40,6 +40,7 @@ function portsWith(answers: Answers) {
     runner: { run } as Runner,
     fs: { writeFile },
     root: ROOT,
+    env: { PATH: "/usr/bin", KORE_ROOT: undefined },
   };
   return { ports, run, writeFile };
 }
@@ -66,6 +67,7 @@ describe("running the related tests of a branch", () => {
     expect(outcome.commands).toEqual([`mise run test-related ${CHANGED}`]);
     expect(run).toHaveBeenCalledWith("mise", ["run", "test-related", CHANGED], {
       cwd: ROOT,
+      env: { PATH: "/usr/bin", KORE_CI_CHECK: "true" },
     });
     expect(writeFile).toHaveBeenCalledTimes(1);
     const [path, content] = writeFile.mock.calls[0] ?? [];
@@ -104,6 +106,20 @@ describe("running the related tests of a branch", () => {
 });
 
 describe("what the run names and counts", () => {
+  it("runs each source file's own specs, with the CI check environment and the parent PATH", async () => {
+    const { ports, run } = portsWith({
+      diff: changed(CHANGED),
+      test: testRun(0, "      Tests  1 passed (1)\n"),
+    });
+
+    await runRelatedTests(ports, "main");
+
+    expect(run).toHaveBeenCalledWith("mise", ["run", "test-related", CHANGED], {
+      cwd: ROOT,
+      env: { PATH: "/usr/bin", KORE_CI_CHECK: "true" },
+    });
+  });
+
   it("adds up the summary line of each package and skips the color codes", async () => {
     const colored = `${ESCAPE}[1m      Tests${ESCAPE}[22m  2 passed (2)\n      Tests  1 passed (1)\n`;
     const { ports } = portsWith({
@@ -132,6 +148,7 @@ describe("what the run names and counts", () => {
 
     expect(run).toHaveBeenCalledWith("mise", ["run", "test-related", CHANGED], {
       cwd: ROOT,
+      env: { PATH: "/usr/bin", KORE_CI_CHECK: "true" },
     });
   });
 });
