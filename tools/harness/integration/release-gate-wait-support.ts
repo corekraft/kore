@@ -17,6 +17,7 @@ const repo = resolve(here, "../../..");
 const SCRIPT = ".github/scripts/wait-release-gate.sh";
 import {
   CHECK,
+  GROUP,
   INT,
   OWN_REPO,
   PENDING_LABEL,
@@ -26,6 +27,8 @@ import {
 
 export * from "./release-gate-wait-constants-support.js";
 export * from "./release-gate-wait-messages-support.js";
+
+const FIXTURE_OVERLAY = { name: "local", features: { "main-group-run": false } };
 
 const FAKE_DATE = `#!/usr/bin/env bash
 set -euo pipefail
@@ -54,6 +57,8 @@ key="$(jq -r --arg url "$url" --arg page "$page" '
     "integrationRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
   elif ($url | contains("/actions/workflows/check.yml/runs")) then
     "checkRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
+  elif ($url | contains("/actions/workflows/main-suite.yml/runs")) then
+    "groupRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
   else ($url | capture("/actions/runs/(?<id>[0-9]+)/jobs").id) as $id
     | "jobs-" + $id
   end
@@ -134,6 +139,7 @@ export type PendingPull = {
   merge: string | null;
   integrationRuns: RunList;
   checkRuns: RunList;
+  groupRuns: RunList;
 };
 
 export function pull(
@@ -144,6 +150,7 @@ export function pull(
     head?: PendingPull["head"];
     integrationRuns?: RunList;
     checkRuns?: RunList;
+    groupRuns?: RunList;
   } = {},
 ): PendingPull {
   const state = options.state ?? "merged";
@@ -156,26 +163,31 @@ export function pull(
     merge,
     integrationRuns: options.integrationRuns ?? runList(),
     checkRuns: options.checkRuns ?? runList(),
+    groupRuns: options.groupRuns ?? runList(),
   };
 }
 
 export function fixture({
   integrationRuns = runList(run(INT)),
   checkRuns = runList(run(CHECK)),
+  groupRuns = runList(),
   integrationJobs = [
     job("integration-kore"),
     job("integration-harness"),
     job("integration"),
   ],
   checkJobs = [job("check")],
+  groupJobs = [job("group-run")],
   extraJobs = {},
   faults = {},
   pulls = [],
 }: {
   integrationRuns?: RunList;
   checkRuns?: RunList;
+  groupRuns?: RunList;
   integrationJobs?: ReturnType<typeof job>[];
   checkJobs?: ReturnType<typeof job>[];
+  groupJobs?: ReturnType<typeof job>[];
   extraJobs?: Record<string, ReturnType<typeof jobs>>;
   faults?: Record<string, Fault[]>;
   pulls?: PendingPull[];
@@ -187,6 +199,7 @@ export function fixture({
         : [
             [`integrationRuns@${pending.merge}`, pending.integrationRuns],
             [`checkRuns@${pending.merge}`, pending.checkRuns],
+            [`groupRuns@${pending.merge}`, pending.groupRuns],
           ],
     ),
   );
@@ -202,11 +215,13 @@ export function fixture({
     runs: {
       integrationRuns,
       checkRuns,
+      groupRuns,
       ...pendingRuns,
     },
     jobs: {
       [INT]: jobs(...integrationJobs),
       [CHECK]: jobs(...checkJobs),
+      [GROUP]: jobs(...groupJobs),
       ...extraJobs,
     },
     faults,
@@ -232,6 +247,8 @@ export function wait(
     const countsPath = join(dir, "counts");
     mkdirSync(countsPath);
     writeFileSync(dataPath, JSON.stringify(data));
+    const overlayPath = join(dir, "overlay.json");
+    writeFileSync(overlayPath, JSON.stringify(FIXTURE_OVERLAY));
     writeFileSync(logPath, "");
     writeFileSync(sleepLogPath, "");
     writeFileSync(join(dir, "gh"), FAKE_GH);
@@ -245,6 +262,7 @@ export function wait(
       PATH: `${dir}:${process.env.PATH ?? ""}`,
       GH_REPO: "corekraft/kore",
       SHA,
+      RELEASE_GATE_OVERLAY: overlayPath,
       RELEASE_GATE_TIMEOUT_SECONDS: "0",
       RELEASE_GATE_POLL_SECONDS: "0",
       FAKE_DATA: dataPath,

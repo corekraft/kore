@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
 import { exampleSql, loadExample, writeExample } from "./example.js";
-import { lanesProofCommand } from "./up.js";
+import { lanesProofCommand } from "./command.js";
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../runtime/index.js")>()),

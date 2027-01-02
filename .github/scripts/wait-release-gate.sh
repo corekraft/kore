@@ -137,11 +137,51 @@ job_state() {
   return 0
 }
 
+overlay="${RELEASE_GATE_OVERLAY:-$(dirname "${BASH_SOURCE[0]}")/../../infra/environments/local/environment.yaml}"
+
+read_group_run_flag() {
+  local out status=0
+  out="$(jq -r '
+    if (.features | type) != "object" then error("features is not an object") else . end
+    | (.features["main-group-run"] // false)
+    | if type == "boolean" then (if . then "on" else "off" end)
+      else error("main-group-run is not true or false") end
+  ' "$overlay" 2>&1)" || status=$?
+  if [ "$status" -eq 0 ] && [ -z "$out" ]; then
+    out="the file holds no JSON value"
+    status=1
+  fi
+  if [ "$status" -ne 0 ]; then
+    error_text="The release gate cannot read the flag main-group-run in $overlay: $(one_line "$out"). Fix that file, then start release.yaml again."
+    return 1
+  fi
+  group_run_text="$out"
+}
+
+if ! read_group_run_flag; then
+  echo "::error::$error_text" >&2
+  exit 1
+fi
+
+group_run=0
+gate_runs="the push runs of integration.yml and check.yml"
+gate_runs_fix="fix what blocks them"
+gate_runs_done="When both runs end with success"
+gate_passed="integration.yml integration-kore, integration.yml integration-harness and check.yml check"
+if [ "$group_run_text" = on ]; then
+  group_run=1
+  gate_runs="the group run of main-suite.yml"
+  gate_runs_fix="fix what blocks it"
+  gate_runs_done="When the group run ends with success"
+  gate_passed="main-suite.yml group-run"
+fi
+no_group_run_advice="No workflow starts a group run for one commit yet, so main-group-run must stay off until one does. Set features.main-group-run to false in infra/environments/local/environment.yaml in a new commit on main."
+
 waiting=()
 failures=()
 timeout_advice=()
 own_waiting=0
-own_advice="Inspect the push runs of integration.yml and check.yml on $sha, fix what blocks them, or rerun the release."
+own_advice="Inspect $gate_runs on $sha, $gate_runs_fix, or rerun the release."
 
 add_advice() {
   local text="$1" item
@@ -162,7 +202,7 @@ wait_on() {
     own_waiting=1
     add_advice "$own_advice"
   else
-    add_advice "Inspect the push runs of integration.yml and check.yml on $commit. If a run failed or was cancelled, rerun it. When both runs end with success, start release.yaml again."
+    add_advice "Inspect $gate_runs on $commit. If a run failed or was cancelled, rerun it. $gate_runs_done, start release.yaml again."
   fi
 }
 
@@ -176,12 +216,25 @@ record_failure() {
   local run_id="$7"
   if [ -n "$scope" ]; then
     failures+=("$scope$subject job $job concluded $conclusion. To continue, rerun the failed or cancelled jobs of run $run_id, then start release.yaml again. If the job does not end with success after the rerun, the fault is real. A new commit does not clear merge commit $commit. Owner-main decides how to clear pull request #$pull_number; do not change its label.")
+  elif run_is_cancelled "$jobs_json" && [ "$group_run" = 1 ]; then
+    failures+=("$subject job $job concluded $conclusion in a cancelled run on commit $commit. Rerun the cancelled run, then start release.yaml again. A group run on a later commit does not count.")
   elif run_is_cancelled "$jobs_json"; then
     failures+=("$scope$subject job $job concluded $conclusion in a cancelled run on commit $commit. The session that merges a batch cancels the push runs of each commit except the last one. If $commit is not the last commit of its batch, there is nothing to do: the release run of the last commit goes on. If $commit is the last one, rerun the cancelled run, then start release.yaml again.")
   elif [ "$conclusion" = skipped ]; then
     failures+=("$scope$subject job $job was skipped on commit $commit. The release needs a job that ran. Open the push run and look for the cause. If a job before it failed, rerun the failed jobs of that run, then start release.yaml again. If a condition skipped the job, repair the condition in a new commit; the release run of that commit starts by itself.")
   else
     failures+=("$subject job $job concluded $conclusion on commit $commit. Get the job green on this commit, then start release.yaml again; a fix needs a new commit.")
+  fi
+}
+
+check_commit() {
+  local commit="$1"
+  local scope="$2"
+  if [ "$group_run" = 1 ]; then
+    check_workflow "$commit" "$scope" main-suite.yml group-run
+  else
+    check_workflow "$commit" "$scope" integration.yml integration-kore integration-harness
+    check_workflow "$commit" "$scope" check.yml check
   fi
 }
 
@@ -200,10 +253,20 @@ check_workflow() {
     fi
     if [ -z "$run_id" ]; then
       if [ -z "$scope" ]; then
-        wait_on "" "$commit" "$workflow has no push run on $commit"
+        if [ "$group_run" = 1 ]; then
+          waiting+=("$workflow has no push run on $commit")
+          own_waiting=1
+          add_advice "$no_group_run_advice"
+        else
+          wait_on "" "$commit" "$workflow has no push run on $commit"
+        fi
       else
         waiting+=("${scope}$workflow has no push run on $commit")
-        add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
+        if [ "$group_run" = 1 ]; then
+          add_advice "$no_group_run_advice"
+        else
+          add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
+        fi
       fi
       return
     fi
@@ -357,8 +420,7 @@ while :; do
   if pending_has_commit "$sha"; then
     own_checked=0
   else
-    check_workflow "$sha" "" integration.yml integration-kore integration-harness
-    check_workflow "$sha" "" check.yml check
+    check_commit "$sha" ""
   fi
 
   if [ -n "$pending_error" ]; then
@@ -375,8 +437,7 @@ while :; do
     fi
     scope="release pull request #$number merge commit $commit: "
     pull_number="$number"
-    check_workflow "$commit" "$scope" integration.yml integration-kore integration-harness
-    check_workflow "$commit" "$scope" check.yml check
+    check_commit "$commit" "$scope"
   done
 
   if [ "${#failures[@]}" -gt 0 ]; then
@@ -388,11 +449,11 @@ while :; do
 
   if [ "${#waiting[@]}" -eq 0 ]; then
     if [ "$own_checked" = 1 ]; then
-      echo "Commit $sha passed integration.yml integration-kore, integration.yml integration-harness and check.yml check."
+      echo "Commit $sha passed $gate_passed."
     fi
     for line in "${pending_lines[@]}"; do
       IFS=$'\t' read -r number commit <<<"$line"
-      echo "Release pull request #$number merge commit $commit passed integration.yml integration-kore, integration.yml integration-harness and check.yml check."
+      echo "Release pull request #$number merge commit $commit passed $gate_passed."
     done
     exit 0
   fi

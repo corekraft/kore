@@ -10,3 +10,5 @@ export const OWN_REPO = { full_name: "corekraft/kore" };
 export const FORK_REPO = { full_name: "someone/kore" };
 export const INT = 101;
 export const CHECK = 202;
+export const GROUP = 303;
+export const GROUP_PENDING = 304;

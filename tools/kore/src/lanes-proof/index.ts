@@ -1,2 +1,2 @@
-export { lanesProofCommand } from "./up.js";
+export { lanesProofCommand } from "./command.js";
 export { lanesProofRecordCommand } from "./record.js";

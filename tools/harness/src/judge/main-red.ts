@@ -94,6 +94,34 @@ export function fixOf(red: readonly RedRun[], repo: string): string {
   return fixes.join("; or ");
 }
 
+export interface GroupRun {
+  readonly run: PushRun;
+  readonly commits: readonly string[];
+}
+
+export interface RedCommit {
+  readonly commit: string;
+  readonly run: PushRun;
+  readonly reason: RedReason;
+}
+
+export function groupRedCommitsOf(
+  groups: readonly GroupRun[],
+  groupRunOn: boolean,
+): RedCommit[] {
+  if (!groupRunOn) {
+    return [];
+  }
+  return groups.flatMap(({ run, commits }) => {
+    const reason = reasonOf(run);
+    if (reason === undefined) {
+      return [];
+    }
+    const covered = [...new Set([...commits, run.headSha])];
+    return covered.map((commit) => ({ commit, run, reason }));
+  });
+}
+
 export function refusalOf(
   red: readonly RedRun[],
   pr: number,
