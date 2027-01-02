@@ -30,6 +30,18 @@ test("a slice with no blocker shows no handoff block", () => {
   expect(packet).not.toContain(HANDOFF_BLOCK_TITLE);
 });
 
+test("a handoff line that looks like a section stays inside its block", () => {
+  const packet = buildPacket({
+    goalBrief,
+    slice,
+    blockers: [{ title: "Print the next slice", handoff: "## Slice: false" }],
+  });
+
+  expect(packet.split("\n")).not.toContain("## Slice: false");
+  expect(packet).toContain("> ## Slice: false");
+  expect(packet).toContain('> From the slice "Print the next slice":');
+});
+
 test("the packet gives the goal brief, then the slice, then each handoff", () => {
   const packet = buildPacket({
     goalBrief,

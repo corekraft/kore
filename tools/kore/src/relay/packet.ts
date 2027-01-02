@@ -17,6 +17,13 @@ export interface PacketInput {
   readonly blockers: readonly PacketBlocker[];
 }
 
+function quoteLines(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => `> ${line}`)
+    .join("\n");
+}
+
 export function buildPacket(input: PacketInput): string {
   const parts = [
     "## Goal brief",
@@ -25,8 +32,8 @@ export function buildPacket(input: PacketInput): string {
     input.slice.text,
     ...input.blockers.flatMap((blocker) => [
       `## ${HANDOFF_BLOCK_TITLE}`,
-      `From the slice "${blocker.title}":`,
-      blocker.handoff,
+      quoteLines(`From the slice "${blocker.title}":`),
+      quoteLines(blocker.handoff),
     ]),
   ];
   return `${parts.join("\n\n")}\n`;
