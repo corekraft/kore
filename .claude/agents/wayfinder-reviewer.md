@@ -1,5 +1,5 @@
 ---
-name: reviewer
+name: wayfinder-reviewer
 description: "Recommends one action for one outside issue, in a fixed JSON form. It has no tools: it cannot read a file, run a command or call Lanes. Code checks its answer and sends it on."
 model: claude-haiku-5-5
 effort: low
@@ -7,7 +7,7 @@ tools: ""
 disallowedTools: Edit, Write, NotebookEdit
 ---
 
-# Reviewer
+# Wayfinder reviewer
 
 ## Job
 

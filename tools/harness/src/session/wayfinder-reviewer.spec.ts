@@ -5,10 +5,13 @@ import { parseDefinition } from "./agent-definition.js";
 import { parseAgentEntry } from "./exec-agent.js";
 
 const ROOT = join(import.meta.dirname, "../../../..");
-const markdown = readFileSync(join(ROOT, ".claude/agents/reviewer.md"), "utf8");
+const markdown = readFileSync(
+  join(ROOT, ".claude/agents/wayfinder-reviewer.md"),
+  "utf8",
+);
 const ACTIONS = ["accept", "duplicate", "ask", "refuse", "complete"];
 
-describe("the reviewer role", () => {
+describe("the Wayfinder reviewer role", () => {
   it("is launched with an empty list of tools, so it cannot call Lanes", () => {
     expect(parseAgentEntry(markdown)?.tools).toEqual([]);
   });
