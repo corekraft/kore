@@ -39,6 +39,22 @@ class PacketTest {
     }
 
     @Test
+    fun `gives the newest brief of its own goal and the newest handoff of each blocker`() {
+        given(accepted.copyOf(10079)).willReturn(sliceWithBlockers(10077))
+        brief("Old brief of the goal.")
+        briefOf("goal-other", "Brief of another goal, stored last.")
+        brief("New brief of the goal.")
+        finish(10077)
+        keep(10077, "Old handoff of the blocker.")
+        keep(10077, "New handoff of the blocker.")
+
+        val packet = Packets(changes, accepted).of(10079)
+
+        assertThat(packet?.goalBrief).isEqualTo("New brief of the goal.")
+        assertThat(packet?.handoffs).containsExactly(Handoff(slice = 10077, text = "New handoff of the blocker."))
+    }
+
+    @Test
     fun `gives an empty list of handoffs for a slice with no blocker`() {
         given(accepted.copyOf(10079)).willReturn(sliceWithBlockers())
         brief("Ship the packet of each slice.")
@@ -102,8 +118,10 @@ class PacketTest {
             blockers = blockers.toList(), by = "owner/lead", version = 1,
         )
 
-    private fun brief(text: String) {
-        changes.append("goal-briefed", mapOf("goal" to "goal-packet", "text" to text), "owner/lead")
+    private fun brief(text: String) = briefOf("goal-packet", text)
+
+    private fun briefOf(goal: String, text: String) {
+        changes.append("goal-briefed", mapOf("goal" to goal, "text" to text), "owner/lead")
     }
 
     private fun finish(slice: Int) {
