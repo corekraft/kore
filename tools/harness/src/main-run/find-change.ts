@@ -1,4 +1,8 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import {
+  execFileSync,
+  type SpawnSyncReturns,
+  spawnSync,
+} from "node:child_process";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
 import {
@@ -143,20 +147,49 @@ export function gitWorktreeHost(repoRoot: string): WorktreeHost {
     },
     runTest(path, command) {
       const [program = "", ...args] = command;
-      const result = spawnSync(program, args, { cwd: path, stdio: "ignore" });
-      if (result.error !== undefined) {
-        throw new Error(
-          `The test command \`${command.join(" ")}\` could not start in \`${path}\`. Pass a command that runs on this host, such as \`mise run test-related <file>\`.`,
-        );
-      }
-      if (result.status === null) {
-        throw new Error(
-          `The test command \`${command.join(" ")}\` was stopped by signal ${result.signal ?? "none"} in \`${path}\`. A stopped run is not a red test. Run the group again.`,
-        );
-      }
-      return result.status === 0;
+      const result = spawnSync(program, args, {
+        cwd: path,
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+      return verdictOf(result, path, command);
     },
   };
+}
+
+function verdictOf(
+  result: SpawnSyncReturns<string>,
+  path: string,
+  command: readonly string[],
+): boolean {
+  const label = command.join(" ");
+  if (result.error !== undefined) {
+    throw new Error(
+      `The test command \`${label}\` could not start in \`${path}\`: ${result.error.message}. Pass a command that runs on this host, such as \`mise run test-related <file>\`.`,
+    );
+  }
+  if (result.status === null) {
+    throw new Error(
+      `The test command \`${label}\` was stopped by signal ${result.signal ?? "none"} in \`${path}\`. A stopped run is not a red test. Run the group again.`,
+    );
+  }
+  if (result.status === 0) {
+    return true;
+  }
+  if (result.status === 1) {
+    return false;
+  }
+  throw new Error(
+    `The test command \`${label}\` exited with ${result.status} in \`${path}\`, which is neither a pass nor a failed test. Fix the command or its setup. Its output: ${outputTail(result)}`,
+  );
+}
+
+function outputTail(output: {
+  readonly stdout?: string | null;
+  readonly stderr?: string | null;
+}): string {
+  const text = `${output.stdout ?? ""}${output.stderr ?? ""}`.trim();
+  return text === "" ? "none" : text.slice(-800);
 }
 
 function errorText(error: unknown): string {

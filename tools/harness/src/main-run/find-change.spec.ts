@@ -117,7 +117,7 @@ describe("the worktree runner", () => {
     );
   });
 
-  it("clears the leftover again when the same change runs after a stopped run", () => {
+  it("clears the leftover of the same change again before each run", () => {
     const host = mockHost(true);
     const passesAt = worktreeTest(host, SCRATCH, COMMAND);
 
@@ -174,10 +174,45 @@ describe("the git worktree host: test runs", () => {
         COMMAND,
       ),
     ).toThrow(
-      "The test command `mise run test-related tools/harness/src/flow/index.spec.ts` could not start in `/repo/.kore/tmp/suspect-commit-1`.",
+      "The test command `mise run test-related tools/harness/src/flow/index.spec.ts` could not start in `/repo/.kore/tmp/suspect-commit-1`: spawn mise ENOENT.",
     );
   });
 
+  it("refuses a run that exits with any code but 0 or 1, and keeps its output", () => {
+    vi.mocked(spawnSync).mockReturnValue({
+      status: 127,
+      signal: null,
+      stdout: "",
+      stderr: "mise: command not found\n",
+    } as never);
+
+    expect(() =>
+      gitWorktreeHost("/repo").runTest(
+        "/repo/.kore/tmp/suspect-commit-1",
+        COMMAND,
+      ),
+    ).toThrow(
+      "exited with 127 in `/repo/.kore/tmp/suspect-commit-1`, which is neither a pass nor a failed test. Fix the command or its setup. Its output: mise: command not found",
+    );
+  });
+
+  it("runs the command with the worktree of the change as its folder", () => {
+    vi.mocked(spawnSync).mockReturnValue({ status: 0, signal: null } as never);
+
+    gitWorktreeHost("/repo").runTest(
+      "/repo/.kore/tmp/suspect-commit-1",
+      COMMAND,
+    );
+
+    expect(spawnSync).toHaveBeenCalledWith(
+      "mise",
+      ["run", "test-related", FAILED.file],
+      expect.objectContaining({ cwd: "/repo/.kore/tmp/suspect-commit-1" }),
+    );
+  });
+});
+
+describe("the git worktree host: test verdicts", () => {
   it("refuses a test run that a signal stopped, and names the signal", () => {
     vi.mocked(spawnSync).mockReturnValue({
       status: null,
@@ -218,6 +253,31 @@ describe("the git worktree host: test runs", () => {
 });
 
 describe("the git worktree host: worktrees", () => {
+  it("removes the leftover folder and prunes git's record of it", () => {
+    gitWorktreeHost("/repo").clearLeftover("/repo/.kore/tmp/suspect-commit-1");
+
+    expect(spawnSync).toHaveBeenCalledWith(
+      "git",
+      [
+        "worktree",
+        "remove",
+        "--force",
+        "--force",
+        "/repo/.kore/tmp/suspect-commit-1",
+      ],
+      expect.objectContaining({ cwd: "/repo" }),
+    );
+    expect(rmSync).toHaveBeenCalledWith("/repo/.kore/tmp/suspect-commit-1", {
+      recursive: true,
+      force: true,
+    });
+    expect(execFileSync).toHaveBeenCalledWith(
+      "git",
+      ["worktree", "prune"],
+      expect.objectContaining({ cwd: "/repo" }),
+    );
+  });
+
   it("names the folder and the fix when a leftover cannot be cleared", () => {
     vi.mocked(rmSync).mockImplementation(() => {
       throw new Error("EBUSY");
