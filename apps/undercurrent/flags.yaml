@@ -336,6 +336,18 @@
         "criteria": ["a live run on kore-nonprod with the flag on refuses a snapshot whose lane agent name holds a home-directory path with its FIELD_INVALID message in the 422 body, and refuses a product lane asOf that is not a UTC date-time"],
         "soakHours": 24
       }
+    },
+    {
+      "name": "undercurrent.wayfinder-graph",
+      "default": false,
+      "owner": "undercurrent-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod stores the lane graph that Lanes sends, keeps a newer version over an older one, and refuses a sender that is not Lanes with 403"],
+        "soakHours": 24
+      }
     }
   ]
 }

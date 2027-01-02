@@ -138,7 +138,7 @@ async function settled(
     await context.deps.clock.sleep(POLL_MS);
   }
   throw new JudgeError(
-    `The evidence workflow run ${id} is still running after ${(RUN_POLLS * POLL_MS) / 60_000} minutes. Wait for it with \`gh run watch ${id}\`, then read its result.`,
+    `The evidence workflow run ${id} is still running after ${(RUN_POLLS * POLL_MS) / 60_000} minutes. Read its status with \`gh run view ${id} --json status,conclusion\` once a minute until it is completed, then read its result.`,
   );
 }
 
