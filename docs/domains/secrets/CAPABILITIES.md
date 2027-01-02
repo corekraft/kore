@@ -71,7 +71,7 @@ capabilities:
     },
     {
       id: openbao-on-vps,
-      title: "OpenBao and its chart at exact versions, one standalone replica with Raft storage, the injector and CSI sub-charts off, and an audit device enabled in self-initialization",
+      title: "OpenBao and its chart at exact versions, one standalone replica with Raft storage, the injector and CSI sub-charts off, and an audit device declared in the server configuration",
       status: decided,
       flag: openbao,
       products: [secrets, suborg-sandbox, rebuild-the-box],
@@ -301,8 +301,9 @@ time, so it needs no roll.
 ## openbao-on-vps
 
 OpenBao and its chart at exact versions, one standalone replica with Raft
-storage, the injector and CSI sub-charts off, and an audit device enabled in
-self-initialization. The audit device starts audit-only.
+storage, the injector and CSI sub-charts off, and an audit device declared in
+the server configuration. The audit device starts audit-only, and OpenBao has
+no self-initialization block.
 
 - **Decided by**
   [Application secrets come from OpenBao behind the platform-secrets contract, one path per suborg](decisions/0167-application-secrets-come-from-openbao-behind-the-platform-secrets-contract-one-path-per-suborg.md#decision)

@@ -435,6 +435,10 @@ run = "KORE_CHECK_BACKUP_SIGNING_OPENBAO=1 npm --prefix tools/kore run test:inte
 description = "Run the integration spec of the OpenBao catalog declaration: the component declares its layers filtered by valuesFlags, and the nonprod server config is gated by the openbao flag. Reads the catalog, no cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-catalog-declaration.spec.ts"
 
+[tasks.test-integration-openbao-first-start]
+description = "Run the integration spec of the OpenBao first start on kore-local and kore-nonprod: the rendered server configuration declares the audit device in an audit stanza and holds no initialize block; the rendered values alone stay uninitialised; the rendered values plus one test-only initialize block start, and the audit file holds the probe request line. Each case starts the rendered pinned OpenBao image in Docker with no network. The container copy drops only the service_registration block, since a container has no Kubernetes API. The memory seal file is the spec's named input, because no overlay on main renders it. Renders the OpenBao chart with helm and needs Docker; takes up to about twenty minutes"
+run = "npm --prefix tools/kore run test:integration -- integration/config/openbao-first-start.spec.ts"
+
 [tasks.test-integration-backstage-after-config]
 description = "Run the integration spec of the backstage-after-config flag alone: the nonprod catalog loaded with the flag off and on, and the install order. No cluster and no Docker"
 run = "npm --prefix tools/kore run test:integration -- integration/config/backstage-after-config.spec.ts"
