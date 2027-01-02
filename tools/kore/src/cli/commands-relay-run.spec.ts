@@ -17,5 +17,8 @@ test("kore relay run refuses a missing goal, an unknown action and a bad limit b
 test("kore relay finds the main checkout as its run root from a worktree, so every worktree shares one run record", async () => {
   const run = vi.fn(async () => ({ stdout: "/repo/.git\n", stderr: "", code: 0 }));
   await expect(mainCheckoutOf({ run } as never, "/repo/.claude/worktrees/relay-next-turns")).resolves.toBe("/repo");
-  expect(run).toHaveBeenCalledWith("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd: "/repo/.claude/worktrees/relay-next-turns" });
+  const [command, args, options] = run.mock.calls[0] as unknown as [string, string[], unknown];
+  expect(command).toMatch(/^git$/);
+  expect(args).toEqual(["rev-parse", "--path-format=absolute", "--git-common-dir"]);
+  expect(options).toEqual({ cwd: "/repo/.claude/worktrees/relay-next-turns" });
 });
