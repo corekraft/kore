@@ -6,7 +6,7 @@ last-verified: 2027-01-02
 
 # Build five-minute merges
 
-Status: the build starts when the user says start. The user accepted the prototype and the plan on 2027-01-02, and asked for slices with a limit of 600 lines. The product is [Agent Factory](../../docs/products/agent-factory/PRODUCT.md), and the domain is [Factory](../../docs/domains/factory/CHARTER.md). The goal completes the capability `five-minute-merges`. The behavior is in the [spec](https://github.com/corekraft/kore/issues/10181).
+Status: the build starts when the user says start. The user accepted the prototype and the plan on 2027-01-02, and asked for slices with a limit of 600 lines. The product is [Agent Factory](../../docs/products/agent-factory/PRODUCT.md), and the domain is [Factory](../../docs/domains/factory/CHARTER.md). The goal completes the capability `five-minute-merges`. The behavior is in the spec [9 of 10 pull requests merge in less than five minutes, at 200 merges an hour](https://github.com/corekraft/kore/issues/10181).
 
 ## 1. What we build
 
@@ -34,13 +34,15 @@ Evidence: the [research note](../../docs/research/five-minute-merges.md) and one
 - [A release waits for the push runs of its own commit](../../docs/domains/platform-releases/decisions/0493-a-release-waits-for-the-push-runs-of-its-own-commit-not-for-a-second-run-of-the-integration-tests.md). The group run on that commit replaces the push runs.
 - [Every pull request carries evidence tied to its head commit](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md). An attached result can replace a test job.
 - [The Docker Compose proof run is a recorded exception to the workstation build rule](../../docs/decisions/0519-the-docker-compose-proof-run-is-a-recorded-exception-to-the-workstation-build-rule.md). The exception now covers each app and not Lanes only.
+- [The judge runs on its own virtual machine that no agent pane can reach](../../docs/domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md). Its host kore-vps expired, so the machine moves to kore-epyc. The rule that no agent can reach it stays. This machine must hold the merge key before `factory-merge` goes on.
 
 - The principle [Merging is safe](../../docs/principles/changes/merging-is-safe.md): main can fail for a short time while merges continue. A release still needs a green run.
 - The principle [Fail closed](../../docs/principles/platform/fail-closed.md): a test job can rest on a result that an agent attached. The record names this exception, and a group run must pass before a release.
+- The principle [Agents have full autonomy, except for money](../../docs/principles/safety/agents-have-autonomy-except-for-money.md): some steps without cost wait for the user. They are a weaker rule, a new right, a new secret, and the stop or the start of the merges. A record names them and gives the reason.
 
 New records also hold the Haiku review, the findings that block, the automatic reverts and the product Agent Factory.
 
-Two decisions stay as they are. The [merge tool](../../docs/domains/factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md) already merges with no model. The [machine for the judge of pull requests](../../docs/domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md) must hold the merge key before `factory-merge` goes on.
+One decision stays as it is. The [merge tool](../../docs/domains/factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md) already merges with no model.
 
 ## 4. Rules for each slice
 
@@ -62,7 +64,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 350 lines.
    - Proof: the document checks pass.
    - Needs: nothing.
-2. **Record the rules for a merge.** The records hold the Haiku review with its measured misses, the findings that block, and the automatic reverts. One record names attached results as an exception to Fail closed, with its reason and its limit.
+2. **Record the rules for a merge.** The records hold the Haiku review with its measured misses, the findings that block, and the automatic reverts. One record names attached results as an exception to Fail closed, with its reason and its limit. One record names two steps that wait for the user, with their reason. They are a weaker rule, right or secret, and the stop of the merges.
    - Files: `docs/domains/factory/decisions`, `docs/decisions`.
    - Size: about 350 lines.
    - Proof: the document checks pass.
@@ -310,7 +312,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 350 lines.
    - Proof: after a stop no change merges, and an agent cannot start the merges.
    - Needs: Merge each ready change.
-12. **Make the PR judge machine on kore-epyc.** The old server of this machine expired. A playbook makes a new one from git, and no agent machine can reach it.
+12. **Make the PR judge machine on kore-epyc.** The old server of this machine expired. A playbook makes a new one from git, and no agent machine can reach it. A new record changes the host from kore-vps to kore-epyc and gives the reason.
    - Files: `infra/hosts`, `docs/domains/factory/decisions`.
    - Size: about 450 lines.
    - Proof: the playbook makes the machine, and a connection from the agent machine fails.
