@@ -1,7 +1,9 @@
 {
   "schemaVersion": 1,
+  "version": 2,
   "lanes": [
     {
+      "name": "wayfinder",
       "goal": "Build Wayfinder, the trusted work graph",
       "progress": { "done": 2, "total": 94 },
       "workNow": [

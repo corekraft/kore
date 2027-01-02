@@ -5,7 +5,7 @@ import { checkSnapshot, unsupportedKeywords } from './check.mjs';
 
 const schema = JSON.parse(readFileSync(new URL('./wayfinder-graph.schema.json', import.meta.url), 'utf8'));
 const exampleText = readFileSync(new URL('./wayfinder-graph.example.json', import.meta.url), 'utf8');
-const GRAPH_FIELDS = ['schemaVersion', 'lanes', 'needsYou'];
+const GRAPH_FIELDS = ['schemaVersion', 'version', 'lanes', 'needsYou'];
 
 function graphWith(mutate) {
   const copy = JSON.parse(exampleText);
@@ -17,15 +17,27 @@ function pathsWith(mutate) {
   return checkSnapshot(schema, graphWith(mutate)).map((error) => error.path);
 }
 
-test('accepts the example graph, and refuses a graph with no schemaVersion, naming the field', () => {
+test('accepts the example graph, and refuses a graph with no version, naming the field', () => {
   assert.deepEqual(checkSnapshot(schema, exampleText), []);
-  const errors = checkSnapshot(schema, graphWith((copy) => { delete copy.schemaVersion; }));
+  const errors = checkSnapshot(schema, graphWith((copy) => { delete copy.version; }));
   assert.deepEqual(errors.map((error) => error.path), ['$']);
-  assert.match(errors[0].message, /schemaVersion is required/);
+  assert.match(errors[0].message, /version is required/);
 });
 
 test('refuses a schemaVersion other than 1', () => {
   assert.deepEqual(pathsWith((copy) => { copy.schemaVersion = 2; }), ['$.schemaVersion']);
+});
+
+test('accepts version 0 for a graph that no change has made, and refuses a version below 0', () => {
+  assert.deepEqual(pathsWith((copy) => { copy.version = 0; }), []);
+  assert.deepEqual(pathsWith((copy) => { copy.version = -1; }), ['$.version']);
+});
+
+test('refuses a lane with no name, and a name that is not a slug, at the path of the name', () => {
+  const errors = checkSnapshot(schema, graphWith((copy) => { delete copy.lanes[0].name; }));
+  assert.deepEqual(errors.map((error) => error.path), ['$.lanes[0]']);
+  assert.match(errors[0].message, /name is required/);
+  assert.deepEqual(pathsWith((copy) => { copy.lanes[0].name = 'Build Wayfinder'; }), ['$.lanes[0].name']);
 });
 
 test('refuses a document over 64 KiB, and names the cap', () => {
