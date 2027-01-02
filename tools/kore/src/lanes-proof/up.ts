@@ -6,6 +6,7 @@ import {
   type Runner,
 } from "../runtime/index.js";
 import { exampleStep, loadExample, type ExampleChange } from "./example.js";
+import { lanesProofDownRun } from "./down-run.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -80,6 +81,10 @@ export async function lanesProofUp(scope: LanesProofScope) {
 
 const gitOutput = async (runner: Runner, root: string, args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
 
+const composeRun = (runner: Runner, file: string, env: NodeJS.ProcessEnv) =>
+  (args: string[], options: { input?: string } = {}) =>
+    runner.run(compose, ["-p", project, "-f", file, ...args], { env, ...options });
+
 const rerunCommand = (example: ExampleChange[] | undefined) =>
   example === undefined ? "kore lanes-proof up" : "kore lanes-proof up --example";
 
@@ -101,8 +106,7 @@ async function startLanes(scope: LanesProofScope) {
     LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
     LANES_PROOF_JDBC_URL: lanesProofJdbcUrl,
   };
-  const run = (args: string[], options: { input?: string } = {}) =>
-    runner.run(compose, ["-p", project, "-f", file, ...args], { env, ...options });
+  const run = composeRun(runner, file, env);
   const healthy = async () => {
     for (let tries = 1; ; tries += 1) {
       const answered = await runner
@@ -138,6 +142,7 @@ async function startLanes(scope: LanesProofScope) {
     ],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
+    ["the GitHub mock start", () => run(["up", "-d", "--wait", "github"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],
     ...exampleStep(run, scope.example, new Date().toISOString()),
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
@@ -214,7 +219,7 @@ export async function lanesProofCommand(input: {
   action: string | undefined;
   repository: { root: string };
   runner: Runner;
-  parsed?: { flags: Map<string, string | boolean> };
+  parsed?: { positional: string[]; flags: Map<string, string | boolean> };
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
@@ -226,7 +231,12 @@ export async function lanesProofCommand(input: {
     return 0;
   }
   if (input.action === "down") {
-    await lanesProofDown(scope);
+    const name = input.parsed?.positional[0];
+    if (name !== undefined) {
+      await lanesProofDownRun(scope, name);
+    } else {
+      await lanesProofDown(scope);
+    }
     return 0;
   }
   if (input.action === "token") {

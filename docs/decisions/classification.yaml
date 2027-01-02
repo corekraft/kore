@@ -1907,4 +1907,29 @@
       "home": "platform-releases",
       "why": "The release gate reads the group run on the release commit, which is the release rule of platform releases.",
     },
+  "0526":
+    {
+      "home": "factory",
+      "why": "The Haiku review is one input to the fixed merge check, and its measured misses are its baseline.",
+    },
+  "0527":
+    {
+      "home": "factory",
+      "why": "Four kinds of review finding block a merge, and each other finding is a note.",
+    },
+  "0528":
+    {
+      "home": "factory",
+      "why": "A tool reverts a bad change that is not live, and a live change is reported to the user instead.",
+    },
+  "0529":
+    {
+      "home": "platform",
+      "why": "An attached test result is a recorded exception to Fail closed for test jobs, limited to one commit and to the group run.",
+    },
+  "0530":
+    {
+      "home": "factory",
+      "why": "Five kinds of merge step wait for the user, and no agent or tool takes them alone.",
+    },
 }

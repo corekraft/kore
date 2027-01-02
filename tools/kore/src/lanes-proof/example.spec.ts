@@ -115,7 +115,7 @@ test("the example step writes the changes through psql, and adds no step without
 
 const withExample = new Map([["example", true]]);
 const command = (runner: Runner, flags = new Map<string, string | boolean>()) =>
-  lanesProofCommand({ action: "up", repository: { root: repositoryRoot }, runner, parsed: { flags } });
+  lanesProofCommand({ action: "up", repository: { root: repositoryRoot }, runner, parsed: { positional: [], flags } });
 
 test("kore lanes-proof up --example writes the example after the migration and before Lanes starts", async () => {
   const { runner, calls } = runnerOf();

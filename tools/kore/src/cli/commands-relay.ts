@@ -5,9 +5,12 @@ import { print } from "./output.js";
 
 export async function relayCommand(context: CommandContext): Promise<number> {
   const { action, parsed, repository, runner, json } = context;
+  if (action === "run") {
+    return (await import("./commands-relay-run.js")).relayRunCommand(context);
+  }
   if (action !== "judge") {
     throw new Error(
-      `No relay action named ${JSON.stringify(action ?? "")}. Run kore relay judge --pr <number> to start the judge of a pull request.`,
+      `No relay action named ${JSON.stringify(action ?? "")}. Run kore relay judge --pr <number> to start the judge of a pull request, or kore relay run --goal <issue> --owner <login> to start the turns of a goal.`,
     );
   }
   const pr = stringFlag(parsed, "pr");

@@ -147,7 +147,7 @@ describe("skipping merged pull requests and asking GitHub", () => {
       }),
     };
     await expect(readMergeTimes(runner, ROOT, REPO, 50)).rejects.toThrow(
-      "gh could not read the merged pull requests: HTTP 401: Bad credentials. Check `gh auth status`, then retry the read.",
+      "gh could not read the merged pull requests: HTTP 401: Bad credentials. Check `gh auth status`, then rerun `harness merge-time report`.",
     );
   });
 
@@ -156,7 +156,7 @@ describe("skipping merged pull requests and asking GitHub", () => {
       run: async () => ({ code: 0, stdout: "not json", stderr: "" }),
     };
     await expect(readMergeTimes(runner, ROOT, REPO, 50)).rejects.toThrow(
-      "gh could not read the merged pull requests: it printed no JSON. Check `gh auth status`, then retry the read.",
+      "gh could not read the merged pull requests: it printed no JSON. Check `gh auth status`, then rerun `harness merge-time report`.",
     );
   });
 });
