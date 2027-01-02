@@ -76,6 +76,7 @@ class SecurityConfiguration {
                     "/health",
                     ProbeController.PATH,
                     WayfinderController.PATH,
+                    "/wayfinder/goals/*/next",
                     "/weights",
                     "/weights/*",
                     "/slots",
