@@ -88,6 +88,40 @@ class WayfinderGraphCheckTest :
                 refusals.single().fix shouldContain "20 or more hex characters"
             }
 
+            it("refuses a lane name that holds a token and does not repeat the name") {
+                val refusals = check(VALID.replace("lanes-wayfinder", "sk-abcdefgh1234"))
+
+                refusals.map { it.pointer to it.rule } shouldBe
+                    listOf("\$.lanes[0].name" to "text-rule")
+                refusals.joinToString { it.pointer + it.fix } shouldNotContain "sk-abcdefgh1234"
+            }
+
+            it("refuses a lane name that holds an owner name and names its pointer") {
+                check(VALID.replace("lanes-wayfinder", "junjose")).map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.lanes[0].name" to "text-rule")
+            }
+
+            it("refuses progress whose done is above its total and names done") {
+                check(VALID.replace("\"done\":1,\"total\":3", "\"done\":5,\"total\":3")).map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.lanes[0].progress.done" to "done-above-total")
+            }
+
+            it("accepts progress whose done equals its total") {
+                check(VALID.replace("\"done\":1,\"total\":3", "\"done\":3,\"total\":3"))
+                    .shouldBeEmpty()
+            }
+
+            it(
+                "names the upper limit of a whole number in the fix of a number beyond the long range"
+            ) {
+                val refusals =
+                    check(VALID.replace("\"version\":5", "\"version\":99999999999999999999999"))
+
+                refusals.single().fix shouldBe "Send a whole number from 0 to 9223372036854775807."
+            }
+
             it(
                 "refuses a schema version beyond the whole numbers of the long range without throwing"
             ) {

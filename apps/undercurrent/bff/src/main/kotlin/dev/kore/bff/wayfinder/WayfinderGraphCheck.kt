@@ -23,7 +23,7 @@ object WayfinderGraphCheck {
     fun check(json: JsonNode): List<GraphRefusal> {
         val found = mutableListOf<GraphRefusal>()
         if (!shape(json, TOP_FIELDS, "\$", found)) return found
-        if (json.get("schemaVersion")?.takeIf { it.isWholeInLong() }?.asLong() != 1L) {
+        if (json.get("schemaVersion").wholeOrNull() != 1L) {
             found += GraphRefusal("\$.schemaVersion", "schema-version", SCHEMA_FIX)
         }
         whole(json.get("version"), "\$.version", found)
@@ -40,12 +40,19 @@ object WayfinderGraphCheck {
         found: MutableList<GraphRefusal>,
     ) {
         if (!shape(node, LANE_FIELDS, pointer, found)) return
-        pattern(node.get("name"), "$pointer.name", SLUG, "not-slug", SLUG_FIX, found)
+        name(node.get("name"), "$pointer.name", found)
         text(node.get("goal"), "$pointer.goal", TITLE_MAX, found)
         val progress = "$pointer.progress"
         if (shape(node.get("progress"), PROGRESS_FIELDS, progress, found)) {
-            whole(node.get("progress").get("done"), "$progress.done", found)
-            whole(node.get("progress").get("total"), "$progress.total", found)
+            val done = node.get("progress").get("done")
+            val total = node.get("progress").get("total")
+            whole(done, "$progress.done", found)
+            whole(total, "$progress.total", found)
+            val doneCount = done.wholeOrNull()
+            val totalCount = total.wholeOrNull()
+            if (doneCount != null && totalCount != null && doneCount > totalCount) {
+                found += GraphRefusal("$progress.done", "done-above-total", DONE_FIX)
+            }
         }
         list(node.get("workNow"), "$pointer.workNow", found) { slice, at ->
             slice(slice, at, SLICE_FIELDS, found)
@@ -126,8 +133,28 @@ object WayfinderGraphCheck {
         pointer: String,
         found: MutableList<GraphRefusal>,
     ) {
-        if (node == null || !node.isWholeInLong() || node.asLong() < 0) {
-            found += GraphRefusal(pointer, "not-whole-number", "Send a whole number of 0 or more.")
+        if (node.wholeOrNull() == null) {
+            found += GraphRefusal(pointer, "not-whole-number", WHOLE_FIX)
+        }
+    }
+
+    private fun name(
+        node: JsonNode?,
+        pointer: String,
+        found: MutableList<GraphRefusal>,
+    ) {
+        val value = node?.takeIf { it.isString }?.asString()
+        when {
+            value == null || !SLUG.matches(value) -> {
+                found += GraphRefusal(pointer, "not-slug", SLUG_FIX)
+            }
+
+            else -> {
+                val broken = TextRules.brokenRulesOf(value, RECORD)
+                if (broken.isNotEmpty()) {
+                    found += GraphRefusal(pointer, "text-rule", textFix(broken))
+                }
+            }
         }
     }
 
@@ -170,9 +197,12 @@ private const val SLUG_FIX =
     "Use a lowercase name of 1 to 40 letters, digits and hyphens, with no run of 20 or more hex characters."
 private const val LINK_FIX =
     "Use an issue or pull request link of https://github.com/corekraft/kore/."
+private const val WHOLE_FIX = "Send a whole number from 0 to 9223372036854775807."
+private const val DONE_FIX = "Send done at most total: lower done, or raise total."
 private const val RECORD = "wayfinder-graph"
 
-private fun JsonNode.isWholeInLong(): Boolean = isIntegralNumber && canConvertToLong()
+private fun JsonNode?.wholeOrNull(): Long? =
+    if (this != null && isIntegralNumber && canConvertToLong() && asLong() >= 0) asLong() else null
 
 private fun textFix(rules: List<String>): String =
     "Remove what these text rules refuse: ${rules.joinToString(", ")}. Send the text again."
