@@ -68,9 +68,28 @@ describe("kore relay judge starts the judge of the pull request it names", () =>
     );
   });
 
+  it("exits 1 and names the send-back when a call comes after the judge already ran on the head", async () => {
+    vi.mocked(startJudge).mockResolvedValue({
+      started: false,
+      reason:
+        "Pull request 42 already has a send-back by the judge on head abc. No judge starts again on the same head. Push a new head to judge it again.",
+    });
+
+    const code = await relayCommand(contextOf("judge", ["--pr", "42"]));
+
+    expect(code).toBe(1);
+    expect(print).toHaveBeenCalledWith(
+      expect.objectContaining({
+        started: false,
+        reason: expect.stringContaining("already has a send-back by the judge"),
+      }),
+      false,
+    );
+  });
+
   it("throws the error that the judge start returns, so the command names the cause", async () => {
     vi.mocked(startJudge).mockResolvedValue({
-      error: "No pull request named \"x\". Pass the number of the pull request.",
+      error: 'No pull request named "x". Pass the number of the pull request.',
     });
 
     await expect(
