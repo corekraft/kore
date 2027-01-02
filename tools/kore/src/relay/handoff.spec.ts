@@ -215,6 +215,9 @@ test("refuses a turn sent late and keeps the newer handoff", async () => {
   await expect(failure).rejects.toThrow(
     `from turn 4, newer than turn 3, so this call is late`,
   );
+  await expect(failure).rejects.toThrow(
+    "If you have newer text, write it from that one and keep it as turn 5.",
+  );
   await expect(failure).rejects.toThrow(link);
   expect(writeFile).not.toHaveBeenCalled();
   expect(rename).not.toHaveBeenCalled();

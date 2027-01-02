@@ -82,7 +82,7 @@ async function writeRecord(
   const stored = await readRecord(root, slice, title);
   if (stored && stored.turn > turn) {
     throw new Error(
-      `The handoff of "${title}" is from turn ${stored.turn}, newer than turn ${turn}, so this call is late and the stored handoff stays. Read the stored handoff and start from turn ${stored.turn}. ${issueLink(slice)}`,
+      `The handoff of "${title}" is from turn ${stored.turn}, newer than turn ${turn}, so this call is late and the stored handoff stays. Read the stored handoff. If you have newer text, write it from that one and keep it as turn ${stored.turn + 1}. ${issueLink(slice)}`,
     );
   }
   if (stored && stored.turn === turn && stored.text !== text) {
