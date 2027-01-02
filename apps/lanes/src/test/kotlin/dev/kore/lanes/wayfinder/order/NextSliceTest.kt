@@ -38,7 +38,13 @@ class NextSliceTest {
         val response = controller(flagOn = true, log = changes).next(GOAL, null)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).isEqualTo(NextSliceAnswer(slice = "1", version = 2L))
+        assertThat(response.body).isEqualTo(
+            NextSliceAnswer(
+                slice = "1",
+                reason = "No open slice blocks it, and it has the lowest number of the free slices.",
+                version = 2L,
+            ),
+        )
     }
 
     @Test
@@ -93,6 +99,16 @@ class NextSliceTest {
 
     private fun controller(flagOn: Boolean, log: ChangeLog): NextSliceController =
         NextSliceController(gate, { flagName -> flagOn && flagName == "lanes-wayfinder" }, NextSlice(log, listOf(LowestIssueFirst())))
+
+    @Test
+    fun `gives the reason about the free slices when a lower-numbered slice is blocked`() {
+        accept("1", blockers = listOf("3"))
+        accept("2")
+        accept("3")
+
+        assertThat(nextSlice.next(GOAL)?.reason)
+            .isEqualTo("No open slice blocks it, and it has the lowest number of the free slices.")
+    }
 
     @Test
     fun `gives slice 2 when slice 1 is blocked and slice 2 is free`() {
