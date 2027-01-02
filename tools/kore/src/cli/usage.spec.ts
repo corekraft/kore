@@ -62,6 +62,10 @@ test("usage says the stage-ledger copy skips while ledger-offsite-copy is off, n
   expect(line).not.toContain("database-backups");
 });
 
+test("usage names the example option of lanes-proof up", () => {
+  expect(usage).toContain("kore lanes-proof up --example   (up with --example also writes");
+});
+
 test("usage says --service narrows only the wait, and the backup job still dumps every database", () => {
   const line = usage
     .split("\n")

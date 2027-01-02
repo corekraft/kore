@@ -3,10 +3,11 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
-import { withEnvironmentLock } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUp } from "./up.js";
-import { lanesProofJdbcUrl } from "./up.js";
+import { withEnvironmentLock, type Runner, type RunResult } from "../runtime/index.js";
+import { lanesProofCommand } from "./command.js";
+import { lanesProofDown } from "./down.js";
+import { lanesProofToken } from "./token.js";
+import { lanesProofJdbcUrl, lanesProofUp } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
@@ -89,6 +90,12 @@ test("up stops before Lanes starts when the migration fails, and names the step"
     "lanes-proof up stopped at the migration: docker-cli-plugin-docker-compose",
   );
   expect(at(calls, "up -d --wait lanes")).toBe(-1);
+});
+
+test("up with an example runs the example step after the migration", async () => {
+  const { runner, calls } = fakeRunner();
+  await lanesProofUp({ root, runner, pause, withLock: noLock, example: [{ kind: "goal-created", body: {} }] });
+  expect(at(calls, "exec -T db psql")).toBeGreaterThan(at(calls, "run --rm migrate"));
 });
 
 test("up refuses a checkout with changes, names the files and builds nothing", async () => {
@@ -265,7 +272,7 @@ test("the command refuses an action it does not know, and names the actions it h
   await expect(
     lanesProofCommand({ action: "start", repository: { root }, runner }),
   ).rejects.toThrow(
-    'No action named "start". Run `kore lanes-proof up`, `kore lanes-proof down` or `kore lanes-proof token`.',
+    'No action named "start". Run `kore lanes-proof up`, `kore lanes-proof down`, `kore lanes-proof token` or `kore lanes-proof record --calls <json list>`.',
   );
   expect(calls).toEqual([]);
 });

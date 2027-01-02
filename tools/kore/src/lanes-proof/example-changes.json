@@ -1,0 +1,100 @@
+[
+  {
+    "kind": "goal-created",
+    "body": {
+      "goal": "prove-the-example-goal",
+      "product": "kore",
+      "title": "Prove the Wayfinder example goal",
+      "capability": "lanes/wayfinder"
+    }
+  },
+  {
+    "kind": "lane-opened",
+    "body": {
+      "lane": "proof-lane",
+      "product": "kore",
+      "goal": "prove-the-example-goal"
+    }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": "define-kinds",
+      "goal": "prove-the-example-goal",
+      "title": "Name the kinds of change",
+      "text": "Each example change is a kind that ChangeKinds defines.",
+      "files": ["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/ChangeKinds.kt"],
+      "blockers": [],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": "write-example",
+      "goal": "prove-the-example-goal",
+      "title": "Write the example into the change log",
+      "text": "The example writes its changes as versions 1 to 10.",
+      "files": ["tools/kore/src/lanes-proof/example.ts"],
+      "blockers": [],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": "read-version",
+      "goal": "prove-the-example-goal",
+      "title": "Read the version of the change log",
+      "text": "GET /wayfinder shows the version of the last change.",
+      "files": ["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/WayfinderController.kt"],
+      "blockers": [],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": "flag-example",
+      "goal": "prove-the-example-goal",
+      "title": "Add the example flag to up",
+      "text": "kore lanes-proof up --example writes the example after the migration.",
+      "files": ["tools/kore/src/lanes-proof/up.ts"],
+      "blockers": [],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "slice-accepted",
+    "body": {
+      "slice": "document-example",
+      "goal": "prove-the-example-goal",
+      "title": "Name the example flag in usage",
+      "text": "The usage of kore lanes-proof up names the example flag.",
+      "files": ["tools/kore/src/cli/usage.ts"],
+      "blockers": [],
+      "by": "kore-lanes-proof"
+    }
+  },
+  {
+    "kind": "blocker-added",
+    "body": {
+      "slice": "write-example",
+      "blocker": "define-kinds"
+    }
+  },
+  {
+    "kind": "blocker-added",
+    "body": {
+      "slice": "read-version",
+      "blocker": "write-example"
+    }
+  },
+  {
+    "kind": "review-needed",
+    "body": {
+      "issue": 2,
+      "why": "Read a blocked issue from the GitHub mock: an outside user wrote it and it needs triage."
+    }
+  }
+]
