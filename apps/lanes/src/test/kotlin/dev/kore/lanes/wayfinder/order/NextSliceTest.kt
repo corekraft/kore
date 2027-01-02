@@ -14,7 +14,6 @@ import org.mockito.BDDMockito.given
 import org.mockito.Mockito.mock
 import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.http.HttpStatus
-
 class NextSliceTest {
     private val changes = InMemoryChangeLog(Clock.systemUTC())
     private val nextSlice = NextSlice(changes, listOf(LowestIssueFirst()))
