@@ -17,6 +17,7 @@ import {
   type FlagSources,
 } from "./manifest-source.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
+import { appDeclaredGatesOf } from "./app-declared-read.js";
 import {
   appFlagModeGate,
   featureGatesOf,
@@ -98,6 +99,7 @@ export async function productionRead(
               files,
             )),
             ...(await featureGatesOf(sources.overlays, api, repo, view, files)),
+            ...(await appDeclaredGatesOf(api, repo, view.headSha, files)),
           }
         : NO_GATES;
     return { ...sources, gates, failures: unparsedOverlays(sources.overlays) };
