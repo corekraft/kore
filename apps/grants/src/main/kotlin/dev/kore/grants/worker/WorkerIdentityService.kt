@@ -17,6 +17,7 @@ enum class RefusalCode(val status: Int, val retryable: Boolean = false) {
     KEY_SET_UNREACHABLE(503, retryable = true),
     APPROVALS_OUT_OF_DATE(503, retryable = true),
     CALLER_NOT_LISTED(403),
+    READER_NOT_LISTED(403),
     BODY_NOT_THE_CALLER(403),
     INVALID_SANDBOX_ID(400),
     INVALID_EXPIRY(400),
@@ -28,6 +29,12 @@ enum class RefusalCode(val status: Int, val retryable: Boolean = false) {
 class WorkerIdentityRefused(val code: RefusalCode, message: String) : RuntimeException(message)
 
 data class SuborgApprovals(val egress: Set<String> = emptySet(), val secrets: Set<String> = emptySet())
+
+interface WorkerClient {
+    val azp: String
+}
+
+data class WorkerReader(override val azp: String) : WorkerClient
 
 data class WorkerIdentityRequest(
     val sandboxId: String,
@@ -62,6 +69,7 @@ class WorkerIdentityService(
     private val log: (String) -> Unit,
     private val generation: Long,
     private val store: WorkerIdentityStore = InMemoryWorkerIdentityStore(),
+    private val sandboxReadingClients: Set<String> = emptySet(),
 ) {
     @Synchronized
     fun issue(caller: WorkerCaller, submitted: WorkerIdentityRequest): IssueOutcome {
@@ -156,10 +164,28 @@ class WorkerIdentityService(
     }
 
     @Synchronized
-    fun readBySandbox(sandboxId: String): WorkerIdentityView? {
-        val found = store.findBySandbox(sandboxId) ?: return null
+    fun readBySandbox(reader: WorkerReader, sandboxId: String): WorkerIdentityView? {
+        if (reader.azp !in sandboxReadingClients) {
+            refuse(
+                reader,
+                "sandbox lookup",
+                RefusalCode.READER_NOT_LISTED,
+                "The client `${reader.azp}` is not on the list of clients that may read a worker identity by sandbox id. " +
+                    "Only a client on `grants.worker-identity.sandbox-reading-clients` may read one.",
+            )
+        }
+        refuseBadSandboxId(reader, sandboxId)
+        val found = store.findBySandbox(sandboxId)
+        if (found == null) {
+            log("worker identity read by sandbox answered unknown sandboxId=$sandboxId azp=${reader.azp}")
+            return null
+        }
         val now = clock.instant()
-        val identity = settle(null, found, now)
+        val identity = settle(reader, found, now)
+        log(
+            "worker identity read by sandbox sandboxId=$sandboxId workerIdentityId=${identity.workerIdentityId} " +
+                "suborg=${identity.request.suborg} azp=${reader.azp}",
+        )
         return WorkerIdentityView(identity, stateOf(identity, now))
     }
 
@@ -179,7 +205,7 @@ class WorkerIdentityService(
         log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId} azp=${caller.azp}")
     }
 
-    private fun settle(caller: WorkerCaller?, identity: WorkerIdentity, now: Instant): WorkerIdentity {
+    private fun settle(caller: WorkerClient?, identity: WorkerIdentity, now: Instant): WorkerIdentity {
         if (identity.revokedAt != null || unapprovedName(identity.request) == null) return identity
         val id = identity.workerIdentityId
         if (generation < identity.issuedByGeneration) {
@@ -219,12 +245,12 @@ class WorkerIdentityService(
         return null
     }
 
-    private fun refuseBadSandboxId(caller: WorkerCaller, sandboxId: String) {
+    private fun refuseBadSandboxId(caller: WorkerClient, sandboxId: String) {
         val problem = when {
             sandboxId.isBlank() -> "The sandbox id is blank. Send a sandbox id that is not blank."
-            sandboxId.any { it.isISOControl() } ->
-                "The sandbox id has a control character, and a line break in it would split a log line. " +
-                    "Send a sandbox id with no control character."
+            sandboxId.any { it.isISOControl() || it == '\u2028' || it == '\u2029' } ->
+                "The sandbox id has a control character or a line separator, and a line break in it would split a log line. " +
+                    "Send a sandbox id with no control character and no line separator."
             else -> return
         }
         log("worker identity refused code=${RefusalCode.INVALID_SANDBOX_ID.name} azp=${caller.azp}")
@@ -233,10 +259,10 @@ class WorkerIdentityService(
 
     private fun shownId(sent: String): String = if (WORKER_IDENTITY_ID_FORM.matches(sent)) sent else "unrecognized"
 
-    private fun refuse(caller: WorkerCaller?, subject: String, code: RefusalCode, message: String): Nothing {
+    private fun refuse(caller: WorkerClient?, subject: String, code: RefusalCode, message: String): Nothing {
         log("worker identity refused $subject code=${code.name}${caller.logTail()}")
         throw WorkerIdentityRefused(code, message)
     }
 
-    private fun WorkerCaller?.logTail(): String = this?.let { " azp=${it.azp}" }.orEmpty()
+    private fun WorkerClient?.logTail(): String = this?.let { " azp=${it.azp}" }.orEmpty()
 }

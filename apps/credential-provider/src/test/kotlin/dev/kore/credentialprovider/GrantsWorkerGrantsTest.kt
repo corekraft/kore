@@ -112,6 +112,22 @@ class GrantsWorkerGrantsTest {
             limit = limit,
         )
 
+    @Test
+    fun `reads the identity from the six fields of the answer that Grants gives, with the sandbox id among them`() {
+        answer(
+            200,
+            """{"workerIdentityId":"worker-alpha","sandboxId":"alpha","suborg":"acme","state":"active",""" +
+                """"expiresAt":"2026-12-22T11:00:00Z","secrets":["payments"]}""",
+        )
+
+        val identity = grants().findBySandbox("alpha")!!
+
+        assertEquals("worker-alpha", identity.workerIdentityId)
+        assertEquals("acme", identity.suborg)
+        assertEquals(setOf("payments"), identity.secretNames)
+        assertEquals(IdentityState.ACTIVE, identity.state)
+    }
+
     private fun activeBody(state: String = "active") =
         """{"workerIdentityId":"worker-alpha","suborg":"acme","secrets":["payments"],""" +
             """"expiresAt":"2026-12-22T11:00:00Z","state":"$state"}"""

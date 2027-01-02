@@ -17,6 +17,7 @@ import javax.sql.DataSource
 data class WorkerIdentitySettings(
     val approved: Map<String, SuborgApprovals> = emptyMap(),
     val issuingClients: Set<String> = emptySet(),
+    val sandboxReadingClients: Set<String> = emptySet(),
 )
 
 @Configuration(proxyBeanMethods = false)
@@ -42,8 +43,14 @@ class WorkerIdentityConfig {
     }
 
     @Bean
-    fun workerIdentityService(clock: Clock, settings: WorkerIdentitySettings, store: WorkerIdentityStore): WorkerIdentityService =
-        WorkerIdentityService(
+    fun workerIdentityService(clock: Clock, settings: WorkerIdentitySettings, store: WorkerIdentityStore): WorkerIdentityService {
+        val both = settings.sandboxReadingClients.intersect(settings.issuingClients).sorted()
+        require(both.isEmpty()) {
+            "Grants refuses to start: the client `${both.joinToString("`, `")}` is on both " +
+                "grants.worker-identity.sandbox-reading-clients and grants.worker-identity.issuing-clients. " +
+                "Remove it from one of the two lists, so that no client both reads and issues or revokes."
+        }
+        return WorkerIdentityService(
             clock = clock,
             approvals = { settings.approved },
             issuingClients = settings.issuingClients,
@@ -51,5 +58,7 @@ class WorkerIdentityConfig {
             log = { line -> logger.info(line) },
             generation = store.nextGeneration(),
             store = store,
+            sandboxReadingClients = settings.sandboxReadingClients,
         )
+    }
 }

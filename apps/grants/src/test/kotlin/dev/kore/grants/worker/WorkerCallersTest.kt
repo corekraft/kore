@@ -188,4 +188,21 @@ class WorkerCallersTest {
 
         assertEquals(WorkerCaller(azp = "agent-7", suborg = "acme"), caller)
     }
+
+    @Test
+    fun `a reader is the azp of a valid token, and needs no kore_suborg claim`() {
+        val reader = callersKnowing(token(claims = mapOf("azp" to "sandbox-reader"))).resolveReader("Bearer token-agent-7")
+
+        assertEquals(WorkerReader(azp = "sandbox-reader"), reader)
+    }
+
+    @Test
+    fun `a reader with no azp claim is refused with 401 that names the claim`() {
+        val refusal = assertThrows(WorkerIdentityRefused::class.java) {
+            callersKnowing(token(claims = emptyMap())).resolveReader("Bearer token-agent-7")
+        }
+
+        assertEquals(RefusalCode.NO_VALID_TOKEN, refusal.code)
+        assertTrue(refusal.message.orEmpty().contains("azp"), refusal.message)
+    }
 }
