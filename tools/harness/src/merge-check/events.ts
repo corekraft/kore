@@ -31,7 +31,7 @@ export async function* pullRequestEvents(
   if (!options.flagOn) {
     return;
   }
-  const lastSeen = new Map<string, string>();
+  const lastSeen = new Map<string, { rank: number; state: string }>();
   for await (const change of options.changes) {
     if (!change.pullRequests.includes(options.pullRequest)) {
       continue;
@@ -39,10 +39,15 @@ export async function* pullRequestEvents(
     assertStatus(change);
     const key = JSON.stringify([change.head, change.name, change.url]);
     const state = JSON.stringify([change.status, change.conclusion]);
-    if (lastSeen.get(key) === state) {
+    const rank = CHECK_STATUSES.indexOf(change.status);
+    const previous = lastSeen.get(key);
+    if (
+      previous !== undefined &&
+      (rank < previous.rank || previous.state === state)
+    ) {
       continue;
     }
-    lastSeen.set(key, state);
+    lastSeen.set(key, { rank, state });
     yield {
       pullRequest: options.pullRequest,
       head: change.head,

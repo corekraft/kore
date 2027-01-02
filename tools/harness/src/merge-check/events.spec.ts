@@ -63,6 +63,23 @@ describe("pullRequestEvents gives each change of one pull request's checks", () 
     expect(events).toHaveLength(1);
   });
 
+  it("gives no event for an earlier state that the feed delivers after the finished check", async () => {
+    const queued: CheckChange = {
+      ...finishedUnit,
+      status: "queued",
+      conclusion: null,
+    };
+    const running: CheckChange = {
+      ...finishedUnit,
+      status: "in_progress",
+      conclusion: null,
+    };
+    const events = await collect({
+      changes: feedOf([finishedUnit, running, queued]),
+    });
+    expect(events.map((event) => event.status)).toEqual(["completed"]);
+  });
+
   it("gives an event for each change of a check, in the order the feed gives them", async () => {
     const queued: CheckChange = {
       ...finishedUnit,
