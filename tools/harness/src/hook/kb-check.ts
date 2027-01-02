@@ -115,7 +115,10 @@ async function readTree(
 export async function kbCheck(
   strict: boolean,
   deps: CliDeps,
-  { listUnowned = false }: { listUnowned?: boolean } = {},
+  {
+    listUnowned = false,
+    domain,
+  }: { listUnowned?: boolean; domain?: string | undefined } = {},
 ): Promise<HookResult> {
   const root = await deps.root();
   const tree = await readTree(deps, root);
@@ -140,6 +143,7 @@ export async function kbCheck(
   const flags = [
     ...(strict ? ["--strict"] : []),
     ...(listUnowned ? ["--list-unowned"] : []),
+    ...(domain === undefined ? [] : ["--domain", domain]),
   ];
   const code = await run(flags, kbDeps, (line) => lines.push(line));
   return { code, stdout: lines.map((line) => `${line}\n`).join("") };

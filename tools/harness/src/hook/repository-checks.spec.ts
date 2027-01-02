@@ -97,7 +97,7 @@ describe("kb-check hook: the knowledge-base check it runs", () => {
     expect(kbCall[3]).toEqual({
       payload: false,
       faultCode: 1,
-      flags: { "list-unowned": "boolean" },
+      flags: { "list-unowned": "boolean", domain: "string" },
       help: expect.objectContaining({ purpose: expect.any(String) }),
     });
   });
@@ -135,6 +135,17 @@ describe("kb-check hook: the knowledge-base check it runs", () => {
     await runHandler(kbCall, deps, { "list-unowned": true });
 
     expect(kbCheck).toHaveBeenCalledWith(false, deps, { listUnowned: true });
+  });
+
+  it("passes --domain through as domain, so only that domain's findings print", async () => {
+    const deps = asCliDeps({ tag: "deps" });
+
+    await runHandler(kbCall, deps, { domain: "cli" });
+
+    expect(kbCheck).toHaveBeenCalledWith(false, deps, {
+      listUnowned: false,
+      domain: "cli",
+    });
   });
 
   it("returns the knowledge-base check's own result unchanged", async () => {

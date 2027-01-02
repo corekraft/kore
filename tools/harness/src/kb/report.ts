@@ -1,5 +1,10 @@
 import { CommandError } from "../runtime/index.js";
 import { domainWarnings } from "./domain-checks.js";
+import {
+  checkedDomain,
+  domainOption,
+  findingsInDomain,
+} from "./domain-scope.js";
 import { findings } from "./findings.js";
 import type { Finding } from "./markdown.js";
 import { staleDocuments, type HistoryDeps } from "./stale.js";
@@ -76,7 +81,11 @@ async function printProblems(
   deps: KbDeps,
   log: (line: string) => void,
   listDetails: boolean,
+  domain: string | undefined,
 ): Promise<{ total: number; warnings: Finding[] }> {
+  if (domain !== undefined) {
+    checkedDomain(domain, deps.files());
+  }
   const { adrMarkerFindings } = await import("./adr-markers.js");
   const { decidedByFindings } = await import("./decided-by-check.js");
   const capability = (await deps.capabilityProblems?.()) ?? {
@@ -91,7 +100,9 @@ async function printProblems(
     ...((await deps.rankingProblems?.()) ?? []),
   ];
   const problems = [...known, ...notAlready(known, capability.findings)];
-  for (const problem of problems) {
+  const shown =
+    domain === undefined ? problems : findingsInDomain(domain, problems);
+  for (const problem of shown) {
     log(format(problem));
   }
   const repository = [
@@ -109,7 +120,7 @@ async function printProblems(
   ]) {
     log(`warning: ${format(warning)}`);
   }
-  return { total: problems.length + repository.length, warnings };
+  return { total: shown.length + repository.length, warnings };
 }
 
 async function runChecks(
@@ -122,6 +133,7 @@ async function runChecks(
     deps,
     log,
     argv.includes("--list-unowned"),
+    domainOption(argv),
   );
   const stale = await staleDocuments(deps);
   for (const item of stale) {
