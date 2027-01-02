@@ -7,6 +7,7 @@ vi.mock("node:fs/promises");
 
 const root = "/repo";
 const slice = 10046;
+const link = "https://github.com/corekraft/kore/issues/10046";
 const handoffFile = join(root, ".kore", "state", "relay", "10046.txt");
 const handoffFolder = join(root, ".kore", "state", "relay");
 
@@ -14,38 +15,52 @@ function withCode(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
 }
 
+function stored(turn: number, text: string): string {
+  return JSON.stringify({ turn, text });
+}
+
 function tempWritten(call: number): string {
-  return String(vi.mocked(writeFile).mock.calls[call]?.[0]);
+  const path = vi.mocked(writeFile).mock.calls[call]?.[0];
+  if (typeof path !== "string") {
+    throw new Error(`no write at call ${call}`);
+  }
+  return path;
 }
 
 beforeEach(() => {
   vi.mocked(mkdir).mockResolvedValue(undefined);
   vi.mocked(writeFile).mockResolvedValue(undefined);
   vi.mocked(rename).mockResolvedValue(undefined);
+  vi.mocked(readFile).mockRejectedValue(withCode("ENOENT"));
 });
 
 test("refuses a handoff of 1,001 characters and names the excess of 1", async () => {
-  await expect(keepHandoff(root, slice, "a".repeat(1001))).rejects.toThrow(
+  const failure = keepHandoff(root, slice, 3, "a".repeat(1001));
+  await expect(failure).rejects.toThrow(
     "1 over the limit of 1,000. Remove 1 character",
   );
+  await expect(failure).rejects.toThrow(link);
   expect(writeFile).not.toHaveBeenCalled();
 });
 
-test("keeps a handoff of 1,000 characters and reads the same text back", async () => {
+test("keeps a handoff of 1,000 characters with its turn and reads the same text back", async () => {
   const text = "b".repeat(1000);
-  vi.mocked(readFile).mockResolvedValue(text);
+  vi.mocked(readFile).mockResolvedValue(stored(3, text));
 
-  await keepHandoff(root, slice, text);
+  await keepHandoff(root, slice, 3, text);
   expect(mkdir).toHaveBeenCalledWith(handoffFolder, { recursive: true });
-  expect(writeFile).toHaveBeenCalledWith(tempWritten(0), text, "utf8");
+  expect(writeFile).toHaveBeenCalledWith(
+    tempWritten(0),
+    stored(3, text),
+    "utf8",
+  );
   expect(rename).toHaveBeenCalledWith(tempWritten(0), handoffFile);
 
   await expect(readHandoff(root, slice)).resolves.toBe(text);
-  expect(readFile).toHaveBeenCalledWith(handoffFile, "utf8");
 });
 
 test("keeps the stored handoff when a longer one is refused", async () => {
-  await expect(keepHandoff(root, slice, "c".repeat(1001))).rejects.toThrow(
+  await expect(keepHandoff(root, slice, 3, "c".repeat(1001))).rejects.toThrow(
     "1 over the limit",
   );
   expect(writeFile).not.toHaveBeenCalled();
@@ -56,31 +71,57 @@ test("keeps the stored handoff when the write fails part way", async () => {
   const disk = withCode("ENOSPC");
   vi.mocked(writeFile).mockRejectedValue(disk);
 
-  await expect(keepHandoff(root, slice, "e")).rejects.toBe(disk);
+  await expect(keepHandoff(root, slice, 3, "e")).rejects.toBe(disk);
   expect(rename).not.toHaveBeenCalled();
 });
 
 test("counts an emoji as one character, so 1,000 of them are kept", async () => {
   const text = "😀".repeat(1000);
 
-  await keepHandoff(root, slice, text);
+  await keepHandoff(root, slice, 3, text);
 
-  expect(writeFile).toHaveBeenCalledWith(tempWritten(0), text, "utf8");
+  expect(writeFile).toHaveBeenCalledWith(
+    tempWritten(0),
+    stored(3, text),
+    "utf8",
+  );
   expect(rename).toHaveBeenCalledWith(tempWritten(0), handoffFile);
 });
 
 test("gives each write its own temporary file, so two calls never share one", async () => {
-  await keepHandoff(root, slice, "f");
-  await keepHandoff(root, slice, "g");
+  await keepHandoff(root, slice, 3, "f");
+  await keepHandoff(root, slice, 3, "g");
 
   expect(tempWritten(0)).not.toBe(tempWritten(1));
   expect(tempWritten(1)).toMatch(/\.tmp$/);
   expect(rename).toHaveBeenLastCalledWith(tempWritten(1), handoffFile);
 });
 
-test("reads no handoff before the first turn of a slice", async () => {
-  vi.mocked(readFile).mockRejectedValue(withCode("ENOENT"));
+test("accepts a turn sent twice and keeps one handoff for it", async () => {
+  vi.mocked(readFile)
+    .mockRejectedValueOnce(withCode("ENOENT"))
+    .mockResolvedValueOnce(stored(3, "same"));
 
+  await keepHandoff(root, slice, 3, "same");
+  await expect(keepHandoff(root, slice, 3, "same")).resolves.toBeUndefined();
+
+  expect(rename).toHaveBeenNthCalledWith(1, tempWritten(0), handoffFile);
+  expect(rename).toHaveBeenNthCalledWith(2, tempWritten(1), handoffFile);
+});
+
+test("refuses a turn sent late and keeps the newer handoff", async () => {
+  vi.mocked(readFile).mockResolvedValue(stored(4, "newer"));
+
+  const failure = keepHandoff(root, slice, 3, "older");
+  await expect(failure).rejects.toThrow(
+    "from turn 4, newer than turn 3, so this call is late",
+  );
+  await expect(failure).rejects.toThrow(link);
+  expect(writeFile).not.toHaveBeenCalled();
+  expect(rename).not.toHaveBeenCalled();
+});
+
+test("reads no handoff before the first turn of a slice", async () => {
   await expect(readHandoff(root, slice)).resolves.toBeUndefined();
 });
 
@@ -95,6 +136,7 @@ test("names the file and the permission when a handoff cannot be read", async ()
   await expect(failure).rejects.toThrow(
     "Check that this user can read the file",
   );
+  await expect(failure).rejects.toThrow(link);
   await expect(failure).rejects.toMatchObject({ cause: denied });
 });
 
@@ -105,12 +147,29 @@ test("passes on a read error that is not a permission problem", async () => {
   await expect(readHandoff(root, slice)).rejects.toBe(broken);
 });
 
+test("names the file when the stored handoff is not a record", async () => {
+  vi.mocked(readFile).mockResolvedValue("plain text, not a record");
+
+  const failure = readHandoff(root, slice);
+  await expect(failure).rejects.toThrow(
+    `the handoff of slice 10046 at ${handoffFile} is not a handoff record`,
+  );
+  await expect(failure).rejects.toThrow(link);
+});
+
 test("refuses a slice that is not a whole positive number", async () => {
-  await expect(keepHandoff(root, 1.5, "d")).rejects.toThrow(
+  await expect(keepHandoff(root, 1.5, 3, "d")).rejects.toThrow(
     "A slice is a whole number such as 10046, not 1.5",
   );
   await expect(readHandoff(root, 0)).rejects.toThrow(
     "A slice is a whole number such as 10046, not 0",
+  );
+  expect(writeFile).not.toHaveBeenCalled();
+});
+
+test("refuses a turn that is not a whole number from 1", async () => {
+  await expect(keepHandoff(root, slice, 0, "d")).rejects.toThrow(
+    "A turn is a whole number from 1, not 0",
   );
   expect(writeFile).not.toHaveBeenCalled();
 });
