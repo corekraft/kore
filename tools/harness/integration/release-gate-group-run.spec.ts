@@ -41,6 +41,9 @@ function withGroupRunOn(data: unknown) {
 
 const noPushRuns = { integrationRuns: runList(), checkRuns: runList() };
 
+const noGroupRunAdvice =
+  "No workflow starts a group run for one commit yet, so main-group-run must stay off until one does.";
+
 describe("the release gate with the main-group-run flag on", () => {
   it("passes on a green group run on the exact commit", () => {
     const result = withGroupRunOn(
@@ -148,7 +151,7 @@ describe("the release gate with the main-group-run flag on, for pending pull req
 });
 
 describe("the release gate with the main-group-run flag on, without a group run to read", () => {
-  it("refuses a pending release pull request whose merge commit has no group run, and says how to start one", () => {
+  it("refuses a pending release pull request whose merge commit has no group run, and says no workflow starts one yet", () => {
     const result = withGroupRunOn(
       fixture({
         ...noPushRuns,
@@ -162,8 +165,22 @@ describe("the release gate with the main-group-run flag on, without a group run 
     expect(result.stderr).toContain(
       `release pull request #${RELEASE_PR} merge commit ${PENDING}: main-suite.yml has no push run on ${PENDING}`,
     );
-    expect(result.stderr).toContain(`Run main-suite.yml on ${PENDING}`);
+    expect(result.stderr).toContain(noGroupRunAdvice);
+    expect(result.stderr).not.toContain("Run main-suite.yml");
     expect(result.stderr).not.toContain("push run on main");
+  });
+
+  it("refuses a commit with no group run, and says no workflow starts one yet", () => {
+    const result = withGroupRunOn(
+      fixture({ ...noPushRuns, groupRuns: runList() }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(
+      `The release gate timed out after 0 seconds on commit ${SHA}: main-suite.yml has no push run on ${SHA}. ${noGroupRunAdvice}`,
+    );
+    expect(result.stderr).not.toContain("fix what blocks it");
   });
 
   it("refuses an empty overlay file rather than reading the flag as off", () => {

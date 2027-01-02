@@ -175,6 +175,7 @@ if [ "$group_run_text" = on ]; then
   gate_runs_done="When the group run ends with success"
   gate_passed="main-suite.yml group-run"
 fi
+no_group_run_advice="No workflow starts a group run for one commit yet, so main-group-run must stay off until one does."
 
 waiting=()
 failures=()
@@ -252,11 +253,17 @@ check_workflow() {
     fi
     if [ -z "$run_id" ]; then
       if [ -z "$scope" ]; then
-        wait_on "" "$commit" "$workflow has no push run on $commit"
+        if [ "$group_run" = 1 ]; then
+          waiting+=("$workflow has no push run on $commit")
+          own_waiting=1
+          add_advice "$no_group_run_advice"
+        else
+          wait_on "" "$commit" "$workflow has no push run on $commit"
+        fi
       else
         waiting+=("${scope}$workflow has no push run on $commit")
         if [ "$group_run" = 1 ]; then
-          add_advice "If $commit has no group run, a new release run does not clear it. Run main-suite.yml on $commit, wait for its group run to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
+          add_advice "$no_group_run_advice"
         else
           add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
         fi
