@@ -20,6 +20,14 @@ export {
   refuseIfRestoreObjectsAbsent,
 } from "./restore-openbao-objects.js";
 export type { RestoreObjectReader } from "./restore-openbao-objects.js";
+export {
+  openBaoDrillRecordReader,
+  readOpenBaoRestore,
+} from "./restore-openbao-read.js";
+export type {
+  OpenBaoDrillRecordReader,
+  OpenBaoRestoreReadResult,
+} from "./restore-openbao-read.js";
 export { restoreFromTarget } from "./restore-target.js";
 export type {
   TargetRestoreOptions,

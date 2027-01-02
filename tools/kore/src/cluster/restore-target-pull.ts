@@ -58,7 +58,7 @@ export async function pullBackup(
     repository.root,
     repository.environment.name,
     `${target.credentials.secret}-read`,
-    RESTORE,
+    { rerun: RESTORE },
   );
   const admin = s3ObjectAdmin({ target, credentials: read });
   const manifestText = await fetchObject(admin, object.manifest);

@@ -95,7 +95,7 @@ async function removeSelected(
       root,
       environment.name,
       `${secret}-delete`,
-      PRUNE,
+      { rerun: PRUNE },
     ),
   );
   await removeAll(remover, selected, environment.name);
@@ -170,7 +170,7 @@ export async function pruneBackups(
     root,
     environment.name,
     `${secret}-read`,
-    PRUNE,
+    { rerun: PRUNE },
   );
   const reader = options.admin(read);
   const listed = await listBackups(reader, environment.name);
