@@ -13,6 +13,8 @@ type PathJudgement =
 
 const PRODUCTION_LAYER = "infra/environments/prod/";
 const APP_PATH = /^apps\/([^/]+)\//;
+const APP_FLAG_FILE = "flags.yaml";
+const APP_WIDE_FOLDERS = ["migrations/", "charts/"];
 
 export class LiveChange {
   constructor(private readonly readProdFlags: ProdFlagsReader) {}
@@ -61,6 +63,12 @@ export class LiveChange {
         reason: `${path} is outside the production layer and the app folders, so its route to production is unknown.`,
       };
     }
+    if (isAppFileNoFlagHolds(path, app)) {
+      return {
+        live: true,
+        reason: `${path} is not held back by a runtime flag, so the change counts as live. The flags, migrations and charts of ${app} reach production when they merge.`,
+      };
+    }
     const flags = await this.prodFlagsOf(app, flagsByApp);
     return judgeAppPath(app, flags, carryingFlags);
   }
@@ -74,6 +82,14 @@ export class LiveChange {
     }
     return flagsByApp.get(app);
   }
+}
+
+function isAppFileNoFlagHolds(path: string, app: string): boolean {
+  const inApp = path.slice(`apps/${app}/`.length);
+  return (
+    inApp === APP_FLAG_FILE ||
+    APP_WIDE_FOLDERS.some((folder) => inApp.startsWith(folder))
+  );
 }
 
 function judgeAppPath(

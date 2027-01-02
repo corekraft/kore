@@ -51,6 +51,27 @@ describe("the live check for named flags", () => {
   });
 });
 
+describe("the live check for app files no runtime flag holds", () => {
+  it.each([
+    "apps/undercurrent/flags.yaml",
+    "apps/undercurrent/migrations/0007-add-column.sql",
+    "apps/undercurrent/charts/undercurrent/values.yaml",
+  ])(
+    "calls a change of %s live when every flag of the app is off in prod",
+    async (path) => {
+      const check = new LiveChange(readerOf({ undercurrent: OFF_FLAGS }));
+
+      const verdict = await check.isLive(
+        [path],
+        ["undercurrent.cockpit-screen"],
+      );
+
+      expect(verdict.live).toBe(true);
+      expect(verdict.reason).toContain(path);
+    },
+  );
+});
+
 describe("the live check for app changes it cannot settle", () => {
   it("calls an app change live when it names no flag, even with every prod flag off", async () => {
     const check = new LiveChange(readerOf({ undercurrent: OFF_FLAGS }));
