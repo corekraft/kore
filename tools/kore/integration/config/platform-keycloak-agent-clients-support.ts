@@ -53,13 +53,19 @@ export const renderWith = (agentClients: object): Promise<string> =>
 export const renderWithTestClients = (agentClients: object): Promise<string> =>
   render([...flagOn, "--set-json", `agentClients=${JSON.stringify(agentClients)}`]);
 
+const isPersonClient = (part: string): boolean =>
+  /^  name: kore-lanes-person$/m.test(part);
+
 export const clientDocuments = (rendered: string): string[] =>
-  rendered.split(/^---$/m).filter((part) => /^kind: Client$/m.test(part));
+  rendered
+    .split(/^---$/m)
+    .filter((part) => /^kind: Client$/m.test(part) && !isPersonClient(part));
 
 export const documentsOf = (rendered: string, kind: string): string[] =>
   rendered
     .split(/^---$/m)
-    .filter((part) => new RegExp(`^kind: ${kind}$`, "m").test(part));
+    .filter((part) => new RegExp(`^kind: ${kind}$`, "m").test(part))
+    .filter((part) => !isPersonClient(part));
 
 export const fieldOf = (document: string, field: string): string | undefined =>
   new RegExp(`^[ \\t]+${field}: (.+)$`, "m").exec(document)?.[1]?.trim();

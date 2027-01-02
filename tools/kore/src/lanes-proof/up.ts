@@ -5,6 +5,7 @@ import {
   withEnvironmentLock,
   type Runner,
 } from "../runtime/index.js";
+import { lanesProofDownRun } from "./down-run.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -209,7 +210,7 @@ export async function lanesProofCommand(input: {
   action: string | undefined;
   repository: { root: string };
   runner: Runner;
-  parsed?: { flags: Map<string, string | boolean> };
+  parsed?: { positional: string[]; flags: Map<string, string | boolean> };
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
@@ -218,7 +219,12 @@ export async function lanesProofCommand(input: {
     return 0;
   }
   if (input.action === "down") {
-    await lanesProofDown(scope);
+    const name = input.parsed?.positional[0];
+    if (name !== undefined) {
+      await lanesProofDownRun(scope, name);
+    } else {
+      await lanesProofDown(scope);
+    }
     return 0;
   }
   if (input.action === "token") {
