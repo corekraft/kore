@@ -40,19 +40,63 @@ beforeEach(() => {
   );
 });
 
-test("checks and writes the handoff under the slice's environment lock", async () => {
+test("takes the slice's own environment lock, waiting up to five seconds", async () => {
   await keepHandoff(root, slice, title, 3, "kept");
 
   expect(withEnvironmentLock).toHaveBeenCalledWith(
     root,
     "relay-handoff-10046",
     expect.any(Function),
-    { waitMs: 5000 },
+    expect.objectContaining({ waitMs: 5000 }),
   );
-  const locked = vi.mocked(withEnvironmentLock).mock.invocationCallOrder[0];
-  expect(locked).toBeLessThan(
-    vi.mocked(writeFile).mock.invocationCallOrder[0] ?? Infinity,
+});
+
+test("reads and writes the handoff only while it holds the slice lock", async () => {
+  const heldAt: boolean[] = [];
+  let holding = false;
+  vi.mocked(withEnvironmentLock).mockImplementation(
+    async (_root, _name, work) => {
+      holding = true;
+      try {
+        return await work();
+      } finally {
+        holding = false;
+      }
+    },
   );
+  vi.mocked(readFile).mockImplementation(async () => {
+    heldAt.push(holding);
+    throw withCode("ENOENT");
+  });
+  vi.mocked(writeFile).mockImplementation(async () => {
+    heldAt.push(holding);
+  });
+  vi.mocked(rename).mockImplementation(async () => {
+    heldAt.push(holding);
+  });
+
+  await keepHandoff(root, slice, title, 3, "kept");
+
+  expect(heldAt).toEqual([true, true, true]);
+});
+
+test("names the issue title, the cause and the fix when the slice lock is not free", async () => {
+  vi.mocked(withEnvironmentLock).mockRejectedValueOnce(
+    new Error("another mutation is already running"),
+  );
+
+  const failure = keepHandoff(root, slice, title, 3, "blocked");
+  await expect(failure).rejects.toThrow(
+    `The handoff of "${title}" did not start because its lock is not free`,
+  );
+  await expect(failure).rejects.toThrow(
+    "another mutation is already running",
+  );
+  await expect(failure).rejects.toThrow(
+    "Wait for the other keep to finish, then keep the handoff again.",
+  );
+  await expect(failure).rejects.toThrow(link);
+  expect(writeFile).not.toHaveBeenCalled();
 });
 
 test("refuses a keep when the slice lock cannot be taken, and writes nothing", async () => {

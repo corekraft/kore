@@ -71,6 +71,30 @@ function parseRecord(raw: string): HandoffRecord | undefined {
   }
 }
 
+async function writeRecord(
+  root: string,
+  slice: number,
+  title: string,
+  turn: number,
+  text: string,
+): Promise<void> {
+  const file = handoffFile(root, slice);
+  const stored = await readRecord(root, slice, title);
+  if (stored && stored.turn > turn) {
+    throw new Error(
+      `The handoff of "${title}" is from turn ${stored.turn}, newer than turn ${turn}, so this call is late and the stored handoff stays. Read the stored handoff and start from turn ${stored.turn}. ${issueLink(slice)}`,
+    );
+  }
+  if (stored && stored.turn === turn && stored.text !== text) {
+    throw new Error(
+      `The stored handoff of "${title}" is turn ${turn} with other text. Keep the new text as turn ${turn + 1}. ${issueLink(slice)}`,
+    );
+  }
+  const temp = `${file}.${randomUUID()}.tmp`;
+  await writeFile(temp, JSON.stringify({ turn, text }), "utf8");
+  await rename(temp, file);
+}
+
 export async function keepHandoff(
   root: string,
   slice: number,
@@ -92,27 +116,34 @@ export async function keepHandoff(
     );
   }
   await mkdir(dirname(file), { recursive: true });
-  await withEnvironmentLock(
-    root,
-    `relay-handoff-${slice}`,
-    async () => {
-      const stored = await readRecord(root, slice, title);
-      if (stored && stored.turn > turn) {
-        throw new Error(
-          `The handoff of "${title}" is from turn ${stored.turn}, newer than turn ${turn}, so this call is late and the stored handoff stays. Read the stored handoff and start from turn ${stored.turn}. ${issueLink(slice)}`,
-        );
-      }
-      if (stored && stored.turn === turn && stored.text !== text) {
-        throw new Error(
-          `The stored handoff of "${title}" is turn ${turn} with other text. Keep the new text as turn ${turn + 1}. ${issueLink(slice)}`,
-        );
-      }
-      const temp = `${file}.${randomUUID()}.tmp`;
-      await writeFile(temp, JSON.stringify({ turn, text }), "utf8");
-      await rename(temp, file);
-    },
-    { waitMs: KEEP_WAIT_MS },
-  );
+  let entered = false;
+  try {
+    await withEnvironmentLock(
+      root,
+      `relay-handoff-${slice}`,
+      async () => {
+        entered = true;
+        await writeRecord(root, slice, title, turn, text);
+      },
+      {
+        waitMs: KEEP_WAIT_MS,
+        onRecover: () => {
+          process.stderr.write(
+            `Recovered the lock of "${title}" left by a stopped keep. Read the stored handoff before you keep a new one.\n`,
+          );
+        },
+      },
+    );
+  } catch (error) {
+    if (entered) {
+      throw error;
+    }
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `The handoff of "${title}" did not start because its lock is not free: ${reason}. Wait for the other keep to finish, then keep the handoff again. ${issueLink(slice)}`,
+      { cause: error },
+    );
+  }
 }
 
 export async function readHandoff(
