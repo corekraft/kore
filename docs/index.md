@@ -586,6 +586,7 @@ repository root; `mise run kb-check` keeps this list complete.
 - [`docs/decisions/0516-wayfinder-orders-the-accepted-work-and-the-merge-of-each-turn-starts-the-next.md`](decisions/0516-wayfinder-orders-the-accepted-work-and-the-merge-of-each-turn-starts-the-next.md) — Wayfinder holds the trusted graph of accepted work and calculates its order. A lane locks one goal, only the owner opens another lane of a product, and the merge of each turn starts the next with no agent that leads the work.
 - [`docs/domains/identity/decisions/0517-only-the-owner-holds-the-scope-open-lane.md`](domains/identity/decisions/0517-only-the-owner-holds-the-scope-open-lane.md) — Only the owner holds the Lanes scope open-lane; an agent uses it only through token exchange with a token that the owner gave it, and no client holds it now.
 - [`docs/domains/identity/decisions/0522-the-owner-holds-the-scope-open-lane-through-a-realm-role-set-per-environment.md`](domains/identity/decisions/0522-the-owner-holds-the-scope-open-lane-through-a-realm-role-set-per-environment.md) — Keycloak gives the scope open-lane only to a user who holds the realm role lanes-owner; the chart assigns that role to one owner user id set per environment, and no client is created by this part.
+- [`docs/decisions/0518-a-product-intake-that-the-user-runs-stops-at-five-gates-and-no-agent-leads-the-work-that-follows.md`](decisions/0518-a-product-intake-that-the-user-runs-stops-at-five-gates-and-no-agent-leads-the-work-that-follows.md) — An intake that the user runs stops at five gates that only the user can pass. The griller and the answerer run without stops. No agent leads the work that follows, which becomes a principle.
 - [`docs/decisions/0519-the-docker-compose-proof-run-is-a-recorded-exception-to-the-workstation-build-rule.md`](decisions/0519-the-docker-compose-proof-run-is-a-recorded-exception-to-the-workstation-build-rule.md) — The proof run of Lanes in Docker Compose may build its image on a workstation. The image is never pushed and never changes the release lock.
 >
 
@@ -1056,6 +1057,8 @@ decisions; read one only when planning that area, and expect it to change.
   adding a pinned version.
 - [`skills/plan-feature/SKILL.md`](../skills/plan-feature/SKILL.md) — building a
   feature's chain of issues and checking it before any issue is filed.
+- [`skills/product-intake/SKILL.md`](../skills/product-intake/SKILL.md) — taking
+  a product request from a rough idea to a locked plan, a spec and small tickets.
 - [`skills/retro/SKILL.md`](../skills/retro/SKILL.md) — reviewing recent
   sessions and proposing harness changes.
 - [`skills/test-driven-development/SKILL.md`](../skills/test-driven-development/SKILL.md)
