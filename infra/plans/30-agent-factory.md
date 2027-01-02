@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The build of five-minute merges, the first goal of the product Agent Factory. 94 small slices in 11 streams take a change from its push to main in less than five minutes, at 200 merges in one hour and at no cost.
+summary: The build of five-minute merges, the first goal of the product Agent Factory. 96 small slices in 11 streams take a change from its push to main in less than five minutes, at 200 merges in one hour and at no cost.
 last-verified: 2027-01-02
 ---
 
@@ -53,7 +53,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 
 ## 5. The streams
 
-19 slices need nothing and can start at once. The longest chain has 15 slices, and 5 of them are live steps.
+20 slices need nothing and can start at once. The longest chain has 15 slices, and 5 of them are live steps.
 
 ### Records: decisions
 
@@ -310,17 +310,24 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 350 lines.
    - Proof: after a stop no change merges, and an agent cannot start the merges.
    - Needs: Merge each ready change.
-12. **Run the merge process on the PR judge machine.** The role installs the process as a service.
+12. **Make the PR judge machine on kore-epyc.** The old server of this machine expired. A playbook makes a new one from git, and no agent machine can reach it.
+   - Files: `infra/hosts`, `docs/domains/factory/decisions`.
+   - Size: about 450 lines.
+   - Proof: the playbook makes the machine, and a connection from the agent machine fails.
+   - Needs: Record the rules for a merge.
+13. **Run the merge process on the PR judge machine.** The role installs the process as a service.
    - Files: `infra/hosts/vps/roles/judge`.
    - Size: about 400 lines.
    - Proof: the service runs, and an agent terminal cannot reach the machine.
-   - Needs: Merge each ready change.
-13. **Run the review on the PR judge machine.** The review and its key move there.
+   - Needs these slices:
+     - Merge each ready change.
+     - Make the PR judge machine on kore-epyc.
+14. **Run the review on the PR judge machine.** The review and its key move there.
    - Files: `infra/hosts/vps/roles/judge`.
    - Size: about 350 lines.
    - Proof: a review comes from that machine for a new push.
    - Needs: Run the merge process on the PR judge machine.
-14. **Remove the merge key from the machine of the agents.** The user gives the word first.
+15. **Remove the merge key from the machine of the agents.** The user gives the word first.
    - Files: `infra/hosts/vps/roles/agents`.
    - Size: about 200 lines.
    - Proof: an agent terminal cannot read the key.
@@ -333,8 +340,8 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 300 lines.
    - Proof: a change of the prod layer gives live, and an app change with its flag off gives not live.
    - Needs: Record the rules for a merge.
-2. **Open the revert of a bad change.** It uses the revert code that exists, and its flag is off.
-   - Files: `tools/harness/src/auto-revert/open.ts`.
+2. **Open the revert of a bad change.** It uses the revert code that exists. Its new flag `main-auto-revert` is off.
+   - Files: `tools/harness/src/auto-revert/open.ts`, `infra/catalog/flags.yaml`.
    - Size: about 350 lines.
    - Proof: a test change on a scratch branch gets its revert.
    - Needs these slices:
@@ -476,62 +483,67 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Size: about 250 lines.
    - Proof: a wrong format in a changed file fails.
    - Needs: nothing.
-7. **Let a list of old findings only shrink.** A check compares each list with main. It reads the lists of detekt and Knip.
+7. **Check the Kotlin template with the linters.** Each new app starts with the same rules as Grants.
+   - Files: `templates/kotlin-bff/build.gradle.kts`.
+   - Size: about 300 lines.
+   - Proof: an app made from the template fails on a wrong format.
+   - Needs: nothing.
+8. **Let a list of old findings only shrink.** A check compares each list with main. It reads the lists of detekt and Knip.
    - Files: `tools/harness/src/code-rules/baseline.ts`.
    - Size: about 250 lines.
    - Proof: one added line fails, and one removed line passes.
    - Needs: nothing.
-8. **Decide if a migration runs in a transaction.** The tool reads the file and its Flyway settings.
+9. **Decide if a migration runs in a transaction.** The tool reads the file and its Flyway settings.
    - Files: `tools/harness/src/migration-rules/transaction.ts`.
    - Size: about 250 lines.
    - Proof: a file with CONCURRENTLY gives no transaction.
    - Needs: nothing.
-9. **Check each new migration with squawk.** The tool reads only new files.
+10. **Check each new migration with squawk.** The tool reads only new files.
    - Files: `tools/harness/src/migration-rules/check.ts`.
    - Size: about 350 lines.
    - Proof: a new index with CONCURRENTLY passes, and a dropped column fails.
    - Needs: Decide if a migration runs in a transaction.
-10. **Set the time limits of the Grants migration.** A lock limit, a statement limit and a lock outside a transaction.
+11. **Set the time limits of the Grants migration.** A lock limit, a statement limit and a lock outside a transaction.
    - Files: `apps/grants/src/main`.
    - Size: about 150 lines.
    - Proof: an index with CONCURRENTLY builds in a real database.
    - Needs: nothing.
-11. **Set the time limits of the Flagger migration.** The same limits as Grants.
+12. **Set the time limits of the Flagger migration.** The same limits as Grants.
    - Files: `apps/flagger/src/main`.
    - Size: about 150 lines.
    - Proof: an index with CONCURRENTLY builds in a real database.
    - Needs: nothing.
-12. **Compare the findings of Knip with a saved list.** Knip finds files, exports and packages that nothing uses. Only a new finding fails.
+13. **Compare the findings of Knip with a saved list.** Knip finds files, exports and packages that nothing uses. Only a new finding fails.
    - Files: `tools/harness/src/unused-code`, `.mise.toml`.
    - Size: about 350 lines.
    - Proof: one new finding fails, and one removed finding passes.
    - Needs: nothing.
-13. **Refuse new unused code in the harness.** The settings remove the wrong findings first, and the list holds the others.
+14. **Refuse new unused code in the harness.** The settings remove the wrong findings first, and the list holds the others.
    - Files: `tools/harness/knip.json`, `tools/harness/knip-list.json`.
    - Size: about 550 lines.
    - Proof: a new export with no user fails, and the code of main passes.
    - Needs: Compare the findings of Knip with a saved list.
-14. **Refuse new unused code in the kore tool.** The same check, with the settings of this package.
+15. **Refuse new unused code in the kore tool.** The same check, with the settings of this package.
    - Files: `tools/kore/knip.json`.
    - Size: about 550 lines.
    - Proof: a new export with no user fails, and the code of main passes.
    - Needs: Refuse new unused code in the harness.
-15. **Refuse new unused code in the Undercurrent frontend.** The same check, with the settings of this package.
+16. **Refuse new unused code in the Undercurrent frontend.** The same check, with the settings of this package.
    - Files: `apps/undercurrent/frontend/knip.json`.
    - Size: about 300 lines.
    - Proof: a component with no user fails, and the code of main passes.
    - Needs: Refuse new unused code in the harness.
-16. **Refuse new unused code in the small apps.** The same check covers the reference app, secrets-api and the frontend template.
+17. **Refuse new unused code in the small apps.** The same check covers the reference app, secrets-api and the frontend template.
    - Files: `apps/reference/knip.json`, `apps/secrets-api/knip.json`, `templates/static-frontend/knip.json`.
    - Size: about 300 lines.
    - Proof: a file with no user fails in each of the three.
    - Needs: Refuse new unused code in the harness.
-17. **Add the review skill for TypeScript.** The writer and the reviewer load it only for TypeScript.
+18. **Add the review skill for TypeScript.** The writer and the reviewer load it only for TypeScript.
    - Files: `skills/review-typescript`.
    - Size: about 250 lines.
    - Proof: a documents change loads no skill.
    - Needs: nothing.
-18. **Add the review skill for Kotlin.** The writer and the reviewer load it only for Kotlin.
+19. **Add the review skill for Kotlin.** The writer and the reviewer load it only for Kotlin.
    - Files: `skills/review-kotlin`.
    - Size: about 250 lines.
    - Proof: a TypeScript change does not load it.
