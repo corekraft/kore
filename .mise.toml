@@ -260,7 +260,7 @@ description = "Run the config specs of the agent clients and of the kore-cli cli
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts integration/config/platform-keycloak-lanes-token-scopes.spec.ts"
 
 [tasks.test-integration-platform-keycloak-lanes-person-sign-in]
-description = "Run the config spec of the Lanes owner gate in the platform Keycloak chart, rendered by helm alone: with the flag lanes-person-sign-in off no owner object renders; with it on and the owner user id set, the realm role lanes-owner maps to the scope open-lane and is assigned to the owner user id only, and no Keycloak client renders; an empty or malformed owner user id fails the render and names the value; the flag needs lanes-token-scopes. No cluster"
+description = "Run the config spec of the Lanes owner gate in the platform Keycloak chart, rendered by helm alone: with the flag lanes-person-sign-in off no owner or person object renders; with it on and the owner user id set, one public client kore-lanes-person takes the device grant only, with fullScopeAllowed false, the audience lanes and the optional scope open-lane only; the realm role lanes-owner maps to the scope open-lane and is assigned to the owner user id only; an empty or malformed owner user id fails the render and names the value; the flag needs lanes-token-scopes. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-lanes-person-sign-in.spec.ts"
 
 [tasks.test-integration-identity-lanes-platform-token]
