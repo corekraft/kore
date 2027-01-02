@@ -176,6 +176,10 @@
             "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
           },
           {
+            "group": ["**/merge-check/**", "!**/merge-check/index.js"],
+            "message": "import from the merge-check barrel (merge-check/index.js), not one of its files"
+          },
+          {
             "group": ["**/merge-time/**", "!**/merge-time/index.js"],
             "message": "import from the merge-time barrel (merge-time/index.js), not one of its files"
           },
@@ -402,6 +406,10 @@
               {
                 "group": ["**/marker-author/**", "!**/marker-author/index.js"],
                 "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
+              },
+              {
+                "group": ["**/merge-check/**", "!**/merge-check/index.js"],
+                "message": "import from the merge-check barrel (merge-check/index.js), not one of its files"
               },
               {
                 "group": ["**/merge-time/**", "!**/merge-time/index.js"],
