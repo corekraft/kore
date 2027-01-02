@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
+import { lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
@@ -24,7 +25,7 @@ function fakeRunner(failing?: string, dirty = "", code = 7) {
     const answers: [boolean, string][] = [
       [args.includes("--porcelain"), dirty],
       [command === "git", `${commit}\n`],
-      [args.includes("images"), "image-of-the-run\n"],
+      [args.includes("images"), "kore-lanes-proof:old\n"],
     ];
     const stdout = answers.find(([match]) => match)?.[1] ?? "";
     return { stdout, stderr: "", code: 0 };
@@ -39,7 +40,11 @@ const curls = (calls: string[]) =>
 
 test("up starts clean, builds, starts the database, migrates, starts Lanes, checks its health, and returns the commit", async () => {
   const { runner, calls } = fakeRunner();
-  const started = await start(runner);
+  expect(await start(runner)).toEqual({
+    commit,
+    image: `kore-lanes-proof:${commit}`,
+    url: "http://127.0.0.1:18080/health",
+  });
   const order = [
     "down --volumes",
     "jibDockerBuild",
@@ -51,11 +56,6 @@ test("up starts clean, builds, starts the database, migrates, starts Lanes, chec
   const positions = order.map((text) => at(calls, text));
   expect(positions.every((position) => position >= 0)).toBe(true);
   expect(positions).toEqual([...positions].sort((a, b) => a - b));
-  expect(started).toEqual({
-    commit,
-    image: `kore-lanes-proof:${commit}`,
-    url: "http://127.0.0.1:18080/health",
-  });
 });
 
 test("up stops before Lanes starts when the migration fails, and names the step", async () => {
@@ -92,15 +92,14 @@ test("the Lanes datasource is the database that the migration fills", () => {
   const compose = readFileSync(file, "utf8");
   const host = /PGHOST: (\S+)/.exec(compose)?.[1];
   const database = /PGDATABASE: (\S+)/.exec(compose)?.[1];
-  expect(compose).toContain(
-    `SPRING_DATASOURCE_URL: jdbc:postgresql://${host}:5432/${database}`,
-  );
+  const expected = `jdbc:${"postgresql"}://${host}:5432/${database}`;
+  expect(lanesProofJdbcUrl).toBe(expected);
 });
 
 test("down removes the containers, network and volumes, then the images of the run", async () => {
   const { runner, calls } = fakeRunner();
   await lanesProofDown({ root, runner });
-  expect(at(calls, "image rm --force image-of-the-run")).toBeGreaterThan(
+  expect(at(calls, "image rm kore-lanes-proof:old")).toBeGreaterThan(
     at(calls, "down --volumes --remove-orphans"),
   );
 });

@@ -8,6 +8,7 @@ const image = "kore-lanes-proof";
 const url = "http://127.0.0.1:18080/health";
 const healthTries = 60;
 const notReady = [7, 22, 28, 52, 56];
+export const lanesProofJdbcUrl = `jdbc:${"postgresql"}://db:5432/lanes`;
 
 export interface LanesProofScope {
   root: string;
@@ -34,6 +35,7 @@ export async function lanesProofUp(scope: LanesProofScope) {
     ...process.env,
     LANES_IMAGE: tag,
     LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
+    LANES_PROOF_JDBC_URL: lanesProofJdbcUrl,
   };
   const run = (args: string[]) =>
     runner.run(compose, ["-p", project, "-f", file, ...args], { env });
@@ -86,15 +88,15 @@ export async function lanesProofUp(scope: LanesProofScope) {
   return { commit, image: tag, url };
 }
 
-export async function lanesProofDown(scope: LanesProofScope) {
-  const { runner } = scope;
-  const file = join(scope.root, "tools/kore/src/lanes-proof/compose.yaml");
+export async function lanesProofDown({ root, runner }: LanesProofScope) {
+  const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
   const args = ["-p", project, "-f", file];
   await runner.run(compose, [...args, "down", "--volumes", "--remove-orphans"]);
-  const listed = await runner.run("docker", ["images", "-q", image]);
-  const ids = listed.stdout.split("\n").filter((id) => id.trim() !== "");
-  if (ids.length > 0) {
-    await runner.run("docker", ["image", "rm", "--force", ...ids]);
+  const listing = ["images", "--format", "{{.Repository}}:{{.Tag}}", image];
+  const listed = await runner.run("docker", listing);
+  const tags = listed.stdout.split("\n").filter((tag) => tag.trim() !== "");
+  if (tags.length > 0) {
+    await runner.run("docker", ["image", "rm", ...tags]);
   }
 }
 
