@@ -11,6 +11,19 @@ vi.mock("./wait-command.js", () => ({
   harnessWait: { summary: "wait", run: vi.fn() },
 }));
 
+vi.mock("./room-commands.js", () => ({
+  roomCheck: {
+    summary: "say whether the machine has room for a run",
+    help: {
+      exits: [
+        { code: 0, meaning: "the machine has room" },
+        { code: 75, meaning: "the machine has no room" },
+      ],
+    },
+    run: vi.fn(),
+  },
+}));
+
 function versionCommand(): Command {
   const version = harnessCommands["version"];
   if (version === undefined) {

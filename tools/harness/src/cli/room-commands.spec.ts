@@ -12,8 +12,8 @@ const fakes = vi.hoisted(() => ({
   },
 }));
 
-vi.mock("../attached-results/index.js", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../attached-results/index.js")>()),
+vi.mock("../attached-results/index.js", () => ({
+  NO_ROOM_EXIT: 75,
   checkRoom: fakes.checkRoom,
   machinePorts: fakes.machinePorts,
 }));
