@@ -7,6 +7,7 @@ import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
 import dev.kore.lanes.wayfinder.WayfinderController
+import dev.kore.lanes.wayfinder.goals.GoalsController
 import dev.kore.lanes.wayfinder.lanes.OpenLaneController
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
@@ -41,6 +42,7 @@ class SecurityConfiguration {
         return http
             .csrf {
                 it.ignoringRequestMatchers(
+                    GoalsController.PATH,
                     "/weights",
                     "/weights/*",
                     "/slots",
@@ -80,6 +82,7 @@ class SecurityConfiguration {
                     "/health",
                     ProbeController.PATH,
                     WayfinderController.PATH,
+                    GoalsController.PATH,
                     OpenLaneController.PATH,
                     "/wayfinder/goals/*/next",
                     "/wayfinder/slices",
