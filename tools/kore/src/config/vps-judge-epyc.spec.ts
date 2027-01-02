@@ -68,13 +68,14 @@ test("no VM bridge forwards a new connection to the judge bridge", async () => {
   const template = await readHost(
     "roles/epyc-network/templates/nftables.conf.j2",
   );
-  const egress = template
-    .split("\n")
-    .filter((line) =>
-      /iifname "\{\{ vm\.bridge \}\}" oifname != \{/.test(line),
-    );
-  assert.equal(egress.length, 1);
-  assert.match(egress[0] ?? "", /\{\{ epyc_network_judge_bridge \}\}/);
+  assert.ok(
+    template
+      .split("\n")
+      .map((line) => line.trim())
+      .includes(
+        'iifname "{{ vm.bridge }}" oifname != { {% for other in epyc_vms %}"{{ other.bridge }}", {% endfor %}"{{ epyc_network_judge_bridge }}" } accept',
+      ),
+  );
 });
 
 test("the judge bridge gets DNS and DHCP from the host", async () => {
@@ -95,12 +96,12 @@ test("the judge bridge reaches the internet and not the tailnet or a VM bridge",
   const template = await readHost(
     "roles/epyc-network/templates/nftables.conf.j2",
   );
-  const egress = template
-    .split("\n")
-    .filter((line) =>
-      line.includes('iifname "{{ epyc_network_judge_bridge }}" oifname'),
-    );
-  assert.equal(egress.length, 1);
-  assert.match(egress[0] ?? "", /"tailscale0"/);
-  assert.match(egress[0] ?? "", / accept$/);
+  assert.ok(
+    template
+      .split("\n")
+      .map((line) => line.trim())
+      .includes(
+        'iifname "{{ epyc_network_judge_bridge }}" oifname != { {% for vm in epyc_vms %}"{{ vm.bridge }}", {% endfor %}"{{ epyc_network_judge_bridge }}", "tailscale0" } accept',
+      ),
+  );
 });

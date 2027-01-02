@@ -56,10 +56,12 @@ same with the flag off. A flag that the overlay does not name is off.
 
 ## The judge host
 
-The judge role was in `infra/hosts/vps/site.yaml`, behind `judge-host`. That
-playbook is removed: the host it named, kore-vps, expired. The
-`--judge` option of `identities.sh` still exists, but no judge host answers it
-until a playbook makes one.
+The judge role runs in the play of kore-epyc in `infra/hosts/vps/epyc.yaml`, and it makes
+the VM `kore-judge` there. The host kore-vps expired, so it no longer answers. The
+`--judge` option of `identities.sh` takes the host that reaches the VM, so use
+`--judge debian@kore-epyc`. The decision
+[The judge machine moves from kore-vps to kore-epyc, because the old server expired](../domains/factory/decisions/0531-the-judge-machine-moves-from-kore-vps-to-kore-epyc-because-the-old-server-expired.md)
+records the move.
 
 ## Create the kore-reader App
 
