@@ -98,6 +98,20 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   ["app-check", { mutations: [], noAction: true, run: appCheckCommand }],
   ["n1", { mutations: [], noAction: true, run: n1Command }],
   [
+    "lanes-proof",
+    {
+      mutations: [],
+      run: async (context) =>
+        await (
+          await import("../lanes-proof/index.js")
+        ).lanesProofCommand({
+          action: context.action,
+          root: context.repository.root,
+          runner: context.runner,
+        }),
+    },
+  ],
+  [
     "delivery-pass",
     { mutations: [], noAction: true, run: deliveryPassCommand },
   ],
