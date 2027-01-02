@@ -2,11 +2,13 @@ import { CommandError, type Runner } from "../runtime/index.js";
 
 export const JUDGE_MODEL = "claude-haiku-5-5";
 
-const PROOF_APP_LOGINS = ["kore-writer"];
-const TRUSTED_ASSOCIATIONS = ["OWNER", "MEMBER", "COLLABORATOR"];
+const PROOF_LOGINS = ["kore-writer"];
+const JUDGE_LOGINS = ["kore-judge"];
+const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
 const PULL_REQUEST_NUMBER = /^[1-9][0-9]{0,9}$/;
 const HEAD_COMMIT = /^[0-9a-f]{40}$/;
 const PROOF_LINE = /^Runtime proof of head ([0-9a-f]{40})$/;
+const SEND_BACK = "Sent back by the judge: ";
 const NO_IDEA = "Wayfinder judge turn: the pull request names its own slice";
 
 export interface StartJudgeInput {
@@ -25,37 +27,48 @@ interface Comment {
   readonly body?: string;
 }
 
-interface PullRequestView {
+interface View {
   readonly state: string;
   readonly head: string;
   readonly comments: readonly Comment[];
 }
 
-function provesHead(comment: Comment, head: string): boolean {
-  const trusted =
-    TRUSTED_ASSOCIATIONS.includes(comment.authorAssociation ?? "") ||
-    PROOF_APP_LOGINS.includes(comment.author?.login ?? "");
-  const firstLine = (comment.body ?? "").split(/\r?\n/, 1)[0] ?? "";
-  return trusted && PROOF_LINE.exec(firstLine.trim())?.[1] === head;
+function trusted(comment: Comment, logins: readonly string[]): boolean {
+  const login = comment.author?.login ?? "";
+  const association = comment.authorAssociation ?? "";
+  return TRUSTED.includes(association) || logins.includes(login);
 }
 
-function parseView(text: string): PullRequestView | undefined {
+function bodyLines(comment: Comment): string[] {
+  return (comment.body ?? "").split(/\r?\n/).map((line) => line.trim());
+}
+
+function proves(comment: Comment, head: string): boolean {
+  const first = bodyLines(comment)[0] ?? "";
+  return trusted(comment, PROOF_LOGINS) && PROOF_LINE.exec(first)?.[1] === head;
+}
+
+function sentBack(comment: Comment, head: string): boolean {
+  const lines = bodyLines(comment);
+  return (
+    trusted(comment, JUDGE_LOGINS) &&
+    (lines[0] ?? "").startsWith(SEND_BACK) &&
+    lines.includes(`head ${head}`)
+  );
+}
+
+function parseView(text: string): View | undefined {
   try {
     const parsed = JSON.parse(text) as {
       state?: unknown;
       headRefOid?: unknown;
       comments?: unknown;
     };
-    const { state, headRefOid: head } = parsed;
-    if (
-      typeof state !== "string" ||
-      typeof head !== "string" ||
-      !HEAD_COMMIT.test(head)
-    ) {
-      return undefined;
-    }
-    const comments = Array.isArray(parsed.comments) ? parsed.comments : [];
-    return { state, head, comments: comments as Comment[] };
+    const { state, headRefOid: head, comments } = parsed;
+    const headOk = typeof head === "string" && HEAD_COMMIT.test(head);
+    return typeof state === "string" && headOk && Array.isArray(comments)
+      ? { state, head: head as string, comments: comments as Comment[] }
+      : undefined;
   } catch {
     return undefined;
   }
@@ -65,7 +78,7 @@ async function readView(
   runner: Runner,
   pr: string,
   repoRoot: string,
-): Promise<PullRequestView | { readonly error: string }> {
+): Promise<View | { readonly error: string }> {
   let stdout: string;
   try {
     ({ stdout } = await runner.run(
@@ -88,6 +101,10 @@ async function readView(
   );
 }
 
+function refuse(reason: string): StartJudgeResult {
+  return { started: false, reason };
+}
+
 export async function startJudge(
   input: StartJudgeInput,
   runner: Runner,
@@ -103,16 +120,19 @@ export async function startJudge(
     return view;
   }
   if (view.state !== "OPEN") {
-    return {
-      started: false,
-      reason: `Pull request ${pr} is ${view.state}, not open. No judge started. A judge starts only on an open pull request.`,
-    };
+    return refuse(
+      `Pull request ${pr} is ${view.state}, not open. No judge started. A judge starts only on an open pull request.`,
+    );
   }
-  if (!view.comments.some((comment) => provesHead(comment, view.head))) {
-    return {
-      started: false,
-      reason: `Pull request ${pr} has no runtime proof of head ${view.head}. Post a comment whose first line is Runtime proof of head ${view.head}, from an owner, a member, a collaborator or the kore writer app. No judge started.`,
-    };
+  if (view.comments.some((comment) => sentBack(comment, view.head))) {
+    return refuse(
+      `Pull request ${pr} already has a send-back by the judge on head ${view.head}. No judge starts again on the same head. Push a new head to judge it again.`,
+    );
+  }
+  if (!view.comments.some((comment) => proves(comment, view.head))) {
+    return refuse(
+      `Pull request ${pr} has no runtime proof of head ${view.head}. Post a comment whose first line is Runtime proof of head ${view.head}, from an owner, a member, a collaborator or the kore writer app. No judge started.`,
+    );
   }
   const name = `judge-${pr}`;
   try {
