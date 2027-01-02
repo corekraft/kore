@@ -18,7 +18,7 @@ services:
       ISSUER: "http://identity:8081"
       PORT: "8081"
     healthcheck:
-      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8081/health').then((answer) => process.exit(answer.ok ? 0 : 1), () => process.exit(1))"]
+      test: node -e "fetch('http://127.0.0.1:8081/health').then((answer) => answer.ok || process.exit(1), () => process.exit(1))"
       interval: 2s
       retries: 30
     ports:
