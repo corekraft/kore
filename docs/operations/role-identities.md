@@ -122,8 +122,8 @@ Compare the remaining limit before and after on one lane. The owner reads it
 with `gh api rate_limit` before the lane's checks run, and again after they run
 with `KORE_GH_READER=on` set in that shell. A reading of the reader's limit moves
 only for a routed lane. A reading of the current login also moves with every
-other lane that still polls as the owner. `KORE_GH_READER=off` turns the wrapper
-off in one shell. The `gh-reader-wrapper` flag is on in the local overlay and off
+other lane that still polls as the owner. `KORE_GH_READER=off` sends
+the calls of one shell to the current login. The `gh-reader-wrapper` flag is on in the local overlay and off
 in the other environments. It sets the default for each shell after the next
 converge.
 
