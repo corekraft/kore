@@ -21,6 +21,7 @@ const laneScopes = [
   "order-queue",
   "write-lane-record",
   "read-lane-record",
+  "open-lane",
 ];
 
 const laneFlagOn = ["--set", "features.lanes-token-scopes=true"];
@@ -86,7 +87,17 @@ test("with the flag off the render holds none of the eight Lanes scopes", async 
   assert.deepEqual(objectsOf(await render(), "ClientScope"), []);
 });
 
-test("with the flag on the render holds one ClientScope in the platform realm for each of the eight Lanes scopes", async () => {
+test("with the flag on the realm declares the scope open-lane once, in the platform realm", async () => {
+  const scopes = objectsOf(await render(laneFlagOn), "ClientScope");
+  assert.deepEqual(
+    scopes
+      .filter((scope) => scope.spec.forProvider.name === "open-lane")
+      .map((scope) => scope.spec.forProvider.realmId),
+    ["platform"],
+  );
+});
+
+test("with the flag on the render holds one ClientScope in the platform realm for each Lanes scope, open-lane included", async () => {
   const scopes = objectsOf(await render(laneFlagOn), "ClientScope");
   assert.deepEqual(
     scopes
