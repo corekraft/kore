@@ -78,11 +78,11 @@ async function liveTerminals(
 async function keptBranchError(
   runner: Runner,
   repoRoot: string,
-  folder: string,
-  branch: string,
+  target: { readonly folder: string; readonly branch: string },
   listing: string,
   reason: string,
 ): Promise<string | undefined> {
+  const { folder, branch } = target;
   if (listing.split("\n").includes(`${BRANCH_LINE}${branch}`)) {
     return undefined;
   }
@@ -136,7 +136,13 @@ async function makeWorktree(
       { cwd: repoRoot },
     );
   } catch (error) {
-    const kept = await keptBranchError(runner, repoRoot, folder, branch, listing, commandReason(error));
+    const kept = await keptBranchError(
+      runner,
+      repoRoot,
+      { folder, branch },
+      listing,
+      commandReason(error),
+    );
     if (kept !== undefined) {
       return { error: kept };
     }
