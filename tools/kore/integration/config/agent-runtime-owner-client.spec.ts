@@ -86,7 +86,8 @@ async function ownerResources(set: string[] = enabled): Promise<Resource[]> {
 
 async function onlyOf(kind: string): Promise<Resource> {
   const matches = (await resources()).filter(
-    (resource) => resource.kind === kind,
+    (resource) =>
+      resource.kind === kind && resource.metadata.name !== "kore-lanes-person",
   );
   assert.equal(matches.length, 1, `the enabled chart renders one ${kind}`);
   return matches[0] as Resource;

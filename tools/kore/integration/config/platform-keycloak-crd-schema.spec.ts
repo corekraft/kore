@@ -87,6 +87,8 @@ const everyClientOn = [
   "--set-string",
   "lanesPersonClient.ownerUserId=3f9c1d2e-5b7a-4c8d-9e0f-1a2b3c4d5e6f",
   "--set",
+  "lanesPersonClient.roleMapperReady=true",
+  "--set",
   "features.lanes-service-client=true",
   "--set-string",
   "lanesServiceClient.clientId=spiffe://cluster.local/ns/lanes--local/sa/lanes",

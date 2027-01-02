@@ -327,7 +327,7 @@
       }
     },
     "lanesPersonClient": {
-      "description": "The Keycloak user id of the owner, which holds the realm role lanes-owner. The role maps to the scope open-lane, and the client kore-lanes-person takes that scope as its optional scope. The client and its objects render while the flag lanes-person-sign-in is on. With the flag on, the render fails while ownerUserId is empty or is not a Keycloak user id. The default is empty, so the chart ships no real id.",
+      "description": "The Keycloak user id of the owner, which holds the realm role lanes-owner. The role maps to the scope open-lane, and the client kore-lanes-person takes that scope as its optional scope only once roleMapperReady is true. With the flag lanes-person-sign-in off, the client renders disabled. With the flag on, the render fails while ownerUserId is empty or is not a Keycloak user id. The default is empty, so the chart ships no real id.",
       "type": "object",
       "additionalProperties": false,
       "required": ["ownerUserId"],
@@ -335,6 +335,14 @@
         "ownerUserId": {
           "description": "The Keycloak user id of the owner, a UUID. Empty by default.",
           "type": "string"
+        },
+        "disabled": {
+          "description": "When true, the client kore-lanes-person renders with enabled false, with the flag on too. False by default.",
+          "type": "boolean"
+        },
+        "roleMapperReady": {
+          "description": "When true, the optional scope open-lane renders. Set it only after the role mapper lanes-owner-open-lane is Ready in the environment. False by default, so the scope is withheld until then.",
+          "type": "boolean"
         }
       }
     }

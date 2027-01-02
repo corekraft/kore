@@ -52,16 +52,61 @@ const objectsOf = (rendered: string, kind: string): RenderedObject[] =>
   documents(rendered).filter((object) => object.kind === kind);
 
 const gateObjects = (rendered: string): RenderedObject[] =>
-  documents(rendered).filter(
-    (object) =>
-      object.metadata.name.startsWith("lanes-owner") ||
-      object.metadata.name.startsWith("kore-lanes-person"),
+  documents(rendered).filter((object) =>
+    object.metadata.name.startsWith("lanes-owner"),
+  );
+
+const gateReady = [
+  ...gateFlagOn,
+  "--set",
+  "lanesPersonClient.roleMapperReady=true",
+];
+
+const personClientOf = (rendered: string): RenderedObject | undefined =>
+  objectsOf(rendered, "Client").find(
+    (object) => object.spec.forProvider.clientId === "kore-lanes-person",
   );
 
 const refName = (value: unknown): unknown => (value as { name: unknown }).name;
 
 test("with the flag off the render holds no owner role, role mapping or owner assignment", async () => {
   assert.deepEqual(gateObjects(await render()), []);
+});
+
+test("with the flag off the render holds the client kore-lanes-person disabled, with no audience mapper and no optional scope", async () => {
+  const rendered = await render();
+  assert.equal(personClientOf(rendered)!.spec.forProvider.enabled, false);
+  assert.deepEqual(
+    objectsOf(rendered, "AudienceProtocolMapper").filter(
+      (object) =>
+        refName(object.spec.forProvider.clientIdRef) === "kore-lanes-person",
+    ),
+    [],
+  );
+  assert.deepEqual(objectsOf(rendered, "ClientOptionalScopes"), []);
+});
+
+test("with the flag on and lanesPersonClient.disabled set the client renders enabled false", async () => {
+  const rendered = await render([
+    ...gateFlagOn,
+    "--set",
+    "lanesPersonClient.disabled=true",
+  ]);
+  assert.equal(personClientOf(rendered)!.spec.forProvider.enabled, false);
+});
+
+test("with the flag on the client renders enabled true", async () => {
+  assert.equal(
+    personClientOf(await render(gateFlagOn))!.spec.forProvider.enabled,
+    true,
+  );
+});
+
+test("with the flag on and the role mapper not yet Ready the render holds no optional scope", async () => {
+  assert.deepEqual(
+    objectsOf(await render(gateFlagOn), "ClientOptionalScopes"),
+    [],
+  );
 });
 
 test("with the flag on and the owner user id empty the render fails and names the value to set", async () => {
@@ -146,7 +191,7 @@ test("with the flag on the render holds one public Client kore-lanes-person that
 });
 
 test("the optional scope open-lane syncs in a later wave than the role mapper that gates it", async () => {
-  const rendered = await render(gateFlagOn);
+  const rendered = await render(gateReady);
   const [mapper] = objectsOf(rendered, "RoleMapper").filter(
     (object) => object.metadata.name === "lanes-owner-open-lane",
   );
@@ -162,7 +207,7 @@ test("the optional scope open-lane syncs in a later wave than the role mapper th
 });
 
 test("the person client takes the audience lanes and its optional scope is open-lane only", async () => {
-  const rendered = await render(gateFlagOn);
+  const rendered = await render(gateReady);
   const [audience] = objectsOf(rendered, "AudienceProtocolMapper").filter(
     (object) =>
       refName(object.spec.forProvider.clientIdRef) === "kore-lanes-person",

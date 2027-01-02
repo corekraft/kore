@@ -55,6 +55,8 @@ agentRuntimeOwnerClient:
   disabled: false
 lanesPersonClient:
   ownerUserId: ""
+  disabled: false
+  roleMapperReady: false
 publicGateway:
   name: kore-gateway-external
   namespace: kore-system
