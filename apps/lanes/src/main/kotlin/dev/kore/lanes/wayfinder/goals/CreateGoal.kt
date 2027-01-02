@@ -84,14 +84,7 @@ class ListGoals(private val changes: ChangeLog) {
         val goals =
             changes.read(version)
                 .filter { it.kind == GOAL_CREATED && it.body["product"] == product }
-                .map { change ->
-                    GoalView(
-                        goal = change.body.getValue("goal").toString(),
-                        title = change.body.getValue("title").toString(),
-                        capability = change.body.getValue("capability").toString(),
-                        version = change.version,
-                    )
-                }
+                .map { GoalView(it.body.getValue("goal").toString(), it.body.getValue("title").toString(), it.body.getValue("capability").toString(), it.version) }
         return GoalList(product, version, goals)
     }
 }
