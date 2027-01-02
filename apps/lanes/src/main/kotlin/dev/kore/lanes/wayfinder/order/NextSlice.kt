@@ -69,7 +69,7 @@ class NextSliceController(
     private fun unreadableChange(unreadable: UnreadableChange) = ErrorBody(
         code = "unreadable-change",
         message = "Lanes cannot read the field `${unreadable.field}` of change version ${unreadable.version} of kind `${unreadable.kind}`, so it gives no next slice for any goal.",
-        next = "Check change version ${unreadable.version} of kind `${unreadable.kind}` in the change log, then call this route again. Lanes gives no next slice until that change reads.",
+        next = "Set the field `${unreadable.field}` of row ${unreadable.version} in the table wayfinder_changes of the Lanes database to a text or number id (a list of them for `blockers`), then call this route again. Only an operator with database access to Lanes can do this. Lanes gives no next slice until the row reads.",
     )
 
     companion object {

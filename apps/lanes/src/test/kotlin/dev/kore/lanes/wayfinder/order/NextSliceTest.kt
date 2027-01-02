@@ -67,6 +67,7 @@ class NextSliceTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(error.code).isEqualTo("unreadable-change")
         assertThat(error.message).contains("version 1")
+        assertThat(error.next).contains("wayfinder_changes").contains("slice")
     }
 
     @Test
