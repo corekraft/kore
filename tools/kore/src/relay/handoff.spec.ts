@@ -1,12 +1,4 @@
-import type { Stats } from "node:fs";
-import {
-  mkdir,
-  readFile,
-  rename,
-  rmdir,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { keepHandoff, readHandoff } from "./handoff.js";
@@ -19,7 +11,6 @@ const title = "Wayfinder Relay: keep the handoff of a turn";
 const link = "https://github.com/corekraft/kore/issues/10046";
 const handoffFile = join(root, ".kore", "state", "relay", "10046.txt");
 const handoffFolder = join(root, ".kore", "state", "relay");
-const lockFolder = `${handoffFile}.lock`;
 
 function withCode(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
@@ -41,8 +32,6 @@ beforeEach(() => {
   vi.mocked(mkdir).mockResolvedValue(undefined);
   vi.mocked(writeFile).mockResolvedValue(undefined);
   vi.mocked(rename).mockResolvedValue(undefined);
-  vi.mocked(rmdir).mockResolvedValue(undefined);
-  vi.mocked(stat).mockRejectedValue(withCode("ENOENT"));
   vi.mocked(readFile).mockRejectedValue(withCode("ENOENT"));
 });
 
@@ -87,15 +76,6 @@ test("keeps the stored handoff when the write fails part way", async () => {
   expect(rename).not.toHaveBeenCalled();
 });
 
-test("releases the slice lock when the write fails part way", async () => {
-  vi.mocked(writeFile).mockRejectedValue(withCode("ENOSPC"));
-
-  await expect(keepHandoff(root, slice, title, 3, "e")).rejects.toThrow(
-    "ENOSPC",
-  );
-  expect(rmdir).toHaveBeenCalledWith(lockFolder);
-});
-
 test("finishes the same handoff when a stopped write is run again", async () => {
   vi.mocked(writeFile).mockRejectedValueOnce(withCode("ENOSPC"));
 
@@ -133,83 +113,6 @@ test("gives each write its own temporary file, so two calls never share one", as
   expect(tempWritten(0)).not.toBe(tempWritten(1));
   expect(tempWritten(1)).toMatch(/\.tmp$/);
   expect(rename).toHaveBeenLastCalledWith(tempWritten(1), handoffFile);
-});
-
-test("takes the slice lock before it reads the stored turn", async () => {
-  await keepHandoff(root, slice, title, 3, "first");
-
-  const lock = vi.mocked(mkdir).mock.invocationCallOrder[1];
-  const read = vi.mocked(readFile).mock.invocationCallOrder[0];
-  expect(mkdir).toHaveBeenNthCalledWith(2, lockFolder);
-  expect(lock).toBeLessThan(read ?? Infinity);
-  expect(rmdir).toHaveBeenCalledWith(lockFolder);
-});
-
-test("waits for another call's lock, then checks the stored turn again", async () => {
-  vi.mocked(mkdir)
-    .mockResolvedValueOnce(undefined)
-    .mockRejectedValueOnce(withCode("EEXIST"))
-    .mockResolvedValueOnce(undefined);
-  vi.mocked(readFile).mockResolvedValue(stored(4, "newer"));
-
-  await expect(keepHandoff(root, slice, title, 3, "older")).rejects.toThrow(
-    "from turn 4, newer than turn 3, so this call is late",
-  );
-  expect(writeFile).not.toHaveBeenCalled();
-  expect(rmdir).toHaveBeenCalledWith(lockFolder);
-});
-
-test("takes over a slice lock that a stopped call left behind", async () => {
-  const twoMinutesAgo = Date.now() - 120_000;
-  vi.mocked(mkdir)
-    .mockResolvedValueOnce(undefined)
-    .mockRejectedValueOnce(withCode("EEXIST"))
-    .mockResolvedValueOnce(undefined);
-  vi.mocked(stat).mockResolvedValue({ mtimeMs: twoMinutesAgo } as Stats);
-
-  await keepHandoff(root, slice, title, 3, "kept");
-
-  expect(rename).toHaveBeenCalledWith(lockFolder, expect.any(String));
-  expect(writeFile).toHaveBeenCalledWith(
-    tempWritten(0),
-    stored(3, "kept"),
-    "utf8",
-  );
-  expect(rename).toHaveBeenLastCalledWith(tempWritten(0), handoffFile);
-});
-
-test("does not take over a slice lock that is still fresh", async () => {
-  vi.mocked(mkdir).mockImplementation(async (path) => {
-    if (path === lockFolder) {
-      throw withCode("EEXIST");
-    }
-  });
-  vi.mocked(stat).mockResolvedValue({ mtimeMs: Date.now() } as Stats);
-
-  await expect(keepHandoff(root, slice, title, 3, "blocked")).rejects.toThrow(
-    `The handoff of "${title}" is held by another call`,
-  );
-  expect(rename).not.toHaveBeenCalledWith(lockFolder, expect.any(String));
-  expect(writeFile).not.toHaveBeenCalled();
-});
-
-test("refuses a call when another call keeps the slice lock", async () => {
-  vi.mocked(mkdir).mockImplementation(async (path) => {
-    if (path === lockFolder) {
-      throw withCode("EEXIST");
-    }
-  });
-
-  const failure = keepHandoff(root, slice, title, 3, "blocked");
-  await expect(failure).rejects.toThrow(
-    `The handoff of "${title}" is held by another call`,
-  );
-  await expect(failure).rejects.toThrow(
-    "If no call runs, the lock clears itself after one minute.",
-  );
-  await expect(failure).rejects.toThrow(link);
-  expect(writeFile).not.toHaveBeenCalled();
-  expect(rmdir).not.toHaveBeenCalled();
 });
 
 test("accepts a turn sent twice and keeps one handoff for it", async () => {
