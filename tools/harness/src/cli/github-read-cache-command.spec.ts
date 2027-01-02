@@ -39,7 +39,6 @@ const cache = {
       labels: [],
     },
   ],
-  readyIssues: [],
 };
 
 function flagSetTo(on: boolean): void {
@@ -82,7 +81,7 @@ describe("poll-read-cache while github-read-cache is on", () => {
       expect.objectContaining({ repo: "corekraft/kore", path: PATH }),
     );
     expect(out()).toContain(
-      `polled GitHub at ${NOW}: 1 open pull request(s) and 0 ready issue(s)`,
+      `polled GitHub at ${NOW}: 1 open pull request(s), written`,
     );
   });
 
@@ -93,7 +92,7 @@ describe("poll-read-cache while github-read-cache is on", () => {
 
     await pollReadCacheCommand.run(context);
 
-    expect(JSON.parse(out())).toMatchObject({ pulls: 1, readyIssues: 0 });
+    expect(JSON.parse(out())).toMatchObject({ pulls: 1 });
   });
 
   it("exits 1 with the flag error, and polls nothing, when the overlay cannot be read", async () => {
