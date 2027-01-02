@@ -120,19 +120,20 @@ test("the render maps the role lanes-owner to the scope open-lane", async () => 
 });
 
 test("the render assigns the role lanes-owner to the owner user id only, and keeps the owner's other roles", async () => {
-  const [assignment] = objectsOf(await render(gateFlagOn), "Roles");
-  assert.deepEqual(
-    {
-      userId: assignment!.spec.forProvider.userId,
-      exhaustive: assignment!.spec.forProvider.exhaustive,
-      roleIdsRefs: assignment!.spec.forProvider.roleIdsRefs,
-    },
+  const assignments = objectsOf(await render(gateFlagOn), "Roles").map(
+    (object) => ({
+      userId: object.spec.forProvider.userId,
+      exhaustive: object.spec.forProvider.exhaustive,
+      roleIdsRefs: object.spec.forProvider.roleIdsRefs,
+    }),
+  );
+  assert.deepEqual(assignments, [
     {
       userId: ownerUserId,
       exhaustive: false,
       roleIdsRefs: [{ name: "lanes-owner" }],
     },
-  );
+  ]);
 });
 
 test("every gate object keeps the orphan rule, so a sync never prunes it", async () => {
@@ -150,7 +151,7 @@ test("every gate object keeps the orphan rule, so a sync never prunes it", async
   }
 });
 
-test("the chart ships the owner user id empty, so no real id is committed", async () => {
+test("the chart default ships the owner user id empty", async () => {
   const root = await findRoot();
   const values = readFileSync(
     join(root, "infra/charts/platform-keycloak/values.yaml"),
