@@ -14,6 +14,8 @@ import { readCacheOn } from "./read-cache-flag.js";
 
 export const CACHE_MAX_AGE_MS = 30_000;
 
+export const POLL_IN_FLIGHT_MS = 15_000;
+
 const REFRESH = "Run `harness ledger poll-read-cache` to refresh it.";
 
 export interface CachedChecksTarget {
@@ -71,7 +73,9 @@ export async function readCachedChecks(
         `The poll attempt stamp at ${attempt} cannot be read, so pr checks cannot tell whether the last poll failed, and read GitHub directly. ${REFRESH}`,
       );
     }
-    if (started > read) {
+    const running = deps.clock.now().getTime() - started;
+    const inFlight = running >= 0 && running <= POLL_IN_FLIGHT_MS;
+    if (started > read && !inFlight) {
       return refuse(
         `A poll of GitHub started at ${new Date(started).toISOString()}, after the cache was read at ${cache.polledAt}, and wrote no newer cache, so pr checks read GitHub directly. Check gh auth status, then run harness ledger poll-read-cache.`,
       );

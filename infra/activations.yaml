@@ -194,6 +194,12 @@
       "environment": "local",
       "activatedAt": "2026-12-30T17:23:15.793Z",
       "proof": "0364"
+    },
+    {
+      "flag": "github-read-cache",
+      "environment": "local",
+      "activatedAt": "2027-01-02T05:12:41.681Z",
+      "proof": "measurement"
     }
   ]
 }
