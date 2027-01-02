@@ -137,6 +137,40 @@ describe("startTurn reuses the worktree of a slice", () => {
   });
 });
 
+// A kept branch: git holds the branch, no worktree is on it, and git refuses -b.
+function keptBranchAnswer(call: Call): string {
+  if (call.command !== "git") {
+    return hcAnswer(call);
+  }
+  if (call.args[0] === "branch") {
+    return `  ${BRANCH}\n`;
+  }
+  if (call.args[1] === "list") {
+    return "";
+  }
+  throw commandFailed(call, `fatal: a branch named '${BRANCH}' already exists`);
+}
+
+describe("startTurn refuses a kept branch that has no folder", () => {
+  it("names the state and the command that deletes the branch, and runs no hc run", async () => {
+    const { runner, calls } = fakeRunner(keptBranchAnswer);
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringMatching(
+        new RegExp(`Branch ${BRANCH} is kept with no folder.*git branch -d ${BRANCH}`),
+      ),
+    });
+    expect(calls.map((call) => [call.command, ...call.args].join(" "))).toEqual([
+      "hc ls --json --label kore-slice=10045",
+      "git worktree list --porcelain",
+      `git worktree add -b ${BRANCH} ${FOLDER} origin/main`,
+      `git branch --list ${BRANCH}`,
+    ]);
+  });
+});
+
 describe("startTurn decides whether a slice may start", () => {
   it("refuses a second start of a slice that has a live terminal, and makes no worktree", async () => {
     const live = '{"terminals":[{"address":"t3","state":"live"}]}';
@@ -177,7 +211,7 @@ describe("startTurn reports each failure it meets", () => {
     expect(result).toEqual({
       error: expect.stringContaining("Check git worktree list"),
     });
-    expect(calls.map((call) => call.command)).toEqual(["hc", "git", "git"]);
+    expect(calls.map((call) => call.command)).toEqual(["hc", "git", "git", "git"]);
   });
 
   it("keeps the worktree when hc cannot start the turn, and names it", async () => {

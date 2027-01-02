@@ -73,6 +73,24 @@ async function liveTerminals(
     .map((terminal: { address?: unknown }) => String(terminal.address));
 }
 
+async function isKeptBranch(
+  runner: Runner,
+  repoRoot: string,
+  branch: string,
+): Promise<boolean> {
+  try {
+    const { stdout } = await runner.run("git", ["branch", "--list", branch], {
+      cwd: repoRoot,
+    });
+    return stdout.trim() !== "";
+  } catch (error) {
+    if (error instanceof CommandError) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 async function makeWorktree(
   runner: Runner,
   repoRoot: string,
@@ -109,6 +127,11 @@ async function makeWorktree(
       { cwd: repoRoot },
     );
   } catch (error) {
+    if (await isKeptBranch(runner, repoRoot, branch)) {
+      return {
+        error: `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one. No terminal started. Run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`,
+      };
+    }
     return {
       error: `git could not make the worktree ${folder} on branch ${branch}: ${commandReason(error)}. No terminal started. Check git worktree list. Remove a stale worktree with git worktree remove ${folder}, and a stale branch with git branch -d ${branch}, which refuses unmerged work. Then start the slice again.`,
     };
