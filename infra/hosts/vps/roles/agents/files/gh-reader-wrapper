@@ -19,8 +19,86 @@ LOCK_WAIT_SECONDS=30
 MINT_COMMAND="${KORE_GH_READER_MINT:-}"
 
 args=("$@")
+words=()
+
+read_words() {
+  while [ $# -gt 0 ] && [ "${#words[@]}" -lt 2 ]; do
+    case "$1" in
+      -R | --repo | -X | --method | -H | --header | -f | --raw-field | \
+        -F | --field | -q | --jq | -t | --template | --input | --hostname | \
+        --cache | -p | --preview) shift ;;
+      -*) ;;
+      *) words+=("$1") ;;
+    esac
+    [ $# -eq 0 ] || shift
+  done
+}
+read_words "$@"
+
+guards_calls() {
+  [ "${KORE_GH_CALL_GUARD:-off}" = on ]
+}
+
+call_label() {
+  local part label="" path
+  if [ "${words[0]:-}" != api ]; then
+    printf '%s' "${words[*]:-gh}"
+    return
+  fi
+  path=${words[1]:-}
+  path=${path#/}
+  path=${path%%\?*}
+  while [ -n "$path" ]; do
+    part=${path%%/*}
+    case "$part" in
+      "" | *[!0-9]*) label+="/$part" ;;
+      *) label+="/:number" ;;
+    esac
+    [ "$part" != "$path" ] || break
+    path=${path#*/}
+  done
+  printf 'api %s' "${label#/}"
+}
+
+log_call() {
+  guards_calls && [ -n "${KORE_GH_CALL_LOG:-}" ] || return 0
+  local stamp label session=${CLAUDE_CODE_SESSION_ID:-${HC_TERMINAL_ID:-}}
+  label=$(call_label)
+  label=${label//[[:cntrl:]]/}
+  TZ=UTC printf -v stamp '%(%Y-%m-%dT%H:%M:%SZ)T' -1
+  {
+    [ -d "$KORE_GH_CALL_LOG" ] || mkdir -p "$KORE_GH_CALL_LOG"
+    printf '%s\t%s\t%s\t%s\t%s\n' "$stamp" "$1" "${session:--}" \
+      "${KORE_ROLE:--}" "${label:0:100}" \
+      >>"$KORE_GH_CALL_LOG/${stamp%%T*}.tsv"
+  } 2>/dev/null ||
+    echo "gh-reader: cannot write the call log $KORE_GH_CALL_LOG, so this call is not counted. Make that directory writable, or set KORE_GH_CALL_LOG to one that is." >&2
+}
+
+refuse_watch() {
+  guards_calls || return 0
+  log_call refused
+  echo "$1" >&2
+  exit 64
+}
+
+case "${words[*]}" in
+  "run watch")
+    refuse_watch 'gh run watch is refused: it polls GitHub every 3 seconds, and one watch can use the 5,000 calls an hour that every agent shares. This is not the result of the run. For the checks of a pull request, run `harness pr checks <pr> --wait` from a checkout of its repository. For another run, run `while s=$(gh run view <id> -R <owner/repo> --json status --jq .status) && [ "$s" != completed ]; do sleep 60; done` in the background, then read the run once. A failed read ends the loop, so check that the run is completed.'
+    ;;
+  "pr checks")
+    for argument in "${args[@]}"; do
+      case "$argument" in
+        --watch | --watch=true)
+          refuse_watch 'gh pr checks --watch is refused: it polls GitHub every 10 seconds for each agent that waits. This is not the result of the checks. Run `harness pr checks <pr> --wait`, which reads the cache that all agents share. Run it from a checkout of the repository that holds the pull request, because it reads the origin of that checkout.'
+          ;;
+      esac
+    done
+    ;;
+esac
 
 pass_through() {
+  log_call login
   exec 9>&-
   exec "$REAL_GH" "${args[@]}"
 }
@@ -299,6 +377,11 @@ mint_token() {
   local code
   token=$($MINT_COMMAND 2>/dev/null)
   code=$?
+  case "$(guards_calls && echo "$code")" in
+    126 | 127)
+      fall_back "could not start the command that mints the kore-reader token (exit $code). Check that the PATH of this caller has what KORE_GH_READER_MINT runs, or converge the agents role."
+      ;;
+  esac
   if [ "$code" -ne 0 ] || ! [[ "$token" =~ ^gh[a-z]_[A-Za-z0-9._-]+$ ]]; then
     hold_value "$FAILURE_KEY" "exit $code" "$FAILURE_KEEP_SECONDS"
     fall_back "could not mint the kore-reader token (exit $code). Run \`harness gh-reader token\` to see the error, then fix the identity as docs/operations/role-identities.md says."
@@ -330,5 +413,6 @@ if ! is_known_read "$@"; then
 fi
 
 reader_token
+log_call reader
 exec 9>&-
 GH_TOKEN=$token exec "$REAL_GH" "${args[@]}"

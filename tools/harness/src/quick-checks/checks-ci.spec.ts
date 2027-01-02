@@ -29,59 +29,6 @@ function job(name: string): string {
   return block.join("\n");
 }
 
-interface DocsRule {
-  patterns: RegExp[];
-  docsOnly: boolean;
-}
-
-function glob(pattern: string): RegExp {
-  const source = pattern
-    .replace(/[.+^${}()|[\]\\]/g, "\\$&")
-    .replace(/\*/g, ".*")
-    .replace(/\?/g, ".");
-  return new RegExp(`^${source}$`);
-}
-
-function docsRulesOf(changes: string): DocsRule[] {
-  const block = changes.match(/case "\$path" in([\s\S]*?)\n\s*esac/)?.[1];
-  if (block === undefined) {
-    throw new Error("check.yml has no docs-only case block");
-  }
-  return block
-    .trim()
-    .split("\n")
-    .map((line) => {
-      const match = line.match(/^\s*(.+)\)\s*(.*)$/);
-      const patterns = match?.[1];
-      const action = match?.[2];
-      if (patterns === undefined || action === undefined) {
-        throw new Error(`check.yml has an unknown docs-only line: ${line}`);
-      }
-      return {
-        patterns: patterns.split("|").map(glob),
-        docsOnly: !action.includes("docs_only=false"),
-      };
-    });
-}
-
-function docsOnly(
-  rules: readonly DocsRule[],
-  files: readonly string[],
-): boolean {
-  if (files.length === 0) {
-    return false;
-  }
-  return files.every((file) => {
-    const rule = rules.find((candidate) =>
-      candidate.patterns.some((pattern) => pattern.test(file)),
-    );
-    if (rule === undefined) {
-      throw new Error(`check.yml has no docs-only rule for ${file}`);
-    }
-    return rule.docsOnly;
-  });
-}
-
 function flagPatternsOf(changes: string): Map<string, RegExp> {
   const patterns = new Map<string, RegExp>();
   for (const match of changes.matchAll(
@@ -182,14 +129,6 @@ describe("the check workflow runs the knowledge base check on every pull request
 describe("static refusals match the check.yml static steps and their path sets", () => {
   const changes = job("changes");
   const patterns = flagPatternsOf(changes);
-  const docsFlags = new Set(
-    [
-      ...changes.matchAll(
-        /^          if \[ "\$docs_only" = true \]; then\n            (\w+)=true\n          fi/gm,
-      ),
-    ].flatMap((match) => (match[1] === undefined ? [] : [match[1]])),
-  );
-  const rules = docsRulesOf(changes);
   const steps = staticStepsOf(job("static-checks"));
 
   function expectedCommands(files: readonly string[]): string[] {
@@ -199,10 +138,7 @@ describe("static refusals match the check.yml static steps and their path sets",
       if (pattern === undefined) {
         throw new Error(`check.yml has no filter for ${step.flag}`);
       }
-      if (
-        files.some((file) => pattern.test(file)) ||
-        (docsFlags.has(step.flag) && docsOnly(rules, files))
-      ) {
+      if (files.some((file) => pattern.test(file))) {
         active.add(step.flag);
       }
     }

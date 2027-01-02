@@ -125,32 +125,21 @@ describe("quick checks run the CI static checks of the changed paths", () => {
   });
 });
 
-describe("quick checks run the tools static checks for a docs-only change", () => {
-  it("runs the tools static checks for a docs-only change, and not the hook, policy or OpenTofu checks", async () => {
+describe("quick checks run no static check for a docs-only change", () => {
+  it("runs no kore, harness, hook, policy or OpenTofu check", async () => {
     const { context, run } = contextWith(["docs/guide.md"], {});
     await runQuickChecks(context, VALID_BODY);
-    expect(run.mock.calls).toContainEqual(KORE_CHECK);
-    expect(run.mock.calls).toContainEqual(HARNESS_CHECK);
-    expect(run.mock.calls).toContainEqual([
-      ".claude/hooks/harness.sh",
-      ["hook", "unit-specs", "--package", "tools/kore"],
-      { cwd: "/repo" },
-    ]);
-    expect(run.mock.calls).toContainEqual([
-      ".claude/hooks/harness.sh",
-      ["hook", "unit-specs", "--package", "tools/harness"],
-      { cwd: "/repo" },
-    ]);
-    expect(run.mock.calls).not.toContainEqual([
-      "mise",
-      ["run", "validate-tofu"],
-      { cwd: "/repo" },
-    ]);
-    expect(run.mock.calls).not.toContainEqual([
-      ".claude/hooks/harness.sh",
-      ["hook", "skill-links", "--strict"],
-      { cwd: "/repo" },
-    ]);
+    const commands = run.mock.calls.map(([command, args]) =>
+      [command, ...args].join(" "),
+    );
+    expect(
+      commands.filter((command) =>
+        /^(npm |\.claude\/hooks\/harness\.sh |mise run (harness-check|test-|validate-tofu))/.test(
+          command,
+        ),
+      ),
+    ).toEqual([]);
+    expect(commands).toContain("mise run kb-check -- --strict");
   });
 });
 

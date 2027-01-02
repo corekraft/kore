@@ -123,8 +123,8 @@ description = "Run the tests of the flag service under pinned Gradle and Java. T
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
 
 [tasks.test-grants]
-description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
-run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
+description = "Run the tests, detekt and Spotless with ktlint and ktfmt of the Grants app under pinned Gradle and Java. Spotless checks each file that differs from origin/main, so fetch origin/main first. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants check"
 
 [tasks.test-agent-runtime]
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
@@ -258,6 +258,10 @@ run = "npm --prefix tools/kore run test:integration -- integration/config/platfo
 [tasks.test-integration-platform-keycloak-agent-and-cli-clients]
 description = "Run the config specs of the agent clients and of the kore-cli client in the platform Keycloak chart, rendered by helm alone: each Client keeps the orphan rule and is never pruned by a sync, and the mappers of an agent client with an audience keep it too. No cluster"
 run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-agent-clients.spec.ts integration/config/platform-keycloak-cli-client.spec.ts integration/config/platform-keycloak-lanes-token-scopes.spec.ts"
+
+[tasks.test-integration-platform-keycloak-lanes-person-sign-in]
+description = "Run the config spec of the Lanes owner gate in the platform Keycloak chart, rendered by helm alone: with the flag lanes-person-sign-in off no owner object renders; with it on and the owner user id set, the realm role lanes-owner maps to the scope open-lane and is assigned to the owner user id only, and no Keycloak client renders; an empty or malformed owner user id fails the render and names the value; the flag needs lanes-token-scopes. No cluster"
+run = "npm --prefix tools/kore run test:integration -- integration/config/platform-keycloak-lanes-person-sign-in.spec.ts"
 
 [tasks.test-integration-identity-lanes-platform-token]
 description = "Run the contract spec of the platform token of the Lanes pod, rendered by helm alone: with no value the pod projects no token for the platform realm audience, and the tests that expect the token with its audience, its 600-second life and a read-only mount are skipped until the Lanes chart delivers them. No cluster"
@@ -944,6 +948,13 @@ run = [".claude/hooks/harness.sh hook skill-links --strict", ".claude/hooks/harn
 [tasks.test-prod-answer]
 description = "Run the node:test spec of the prod answer decision that the prod-answer-check workflow runs every 30 minutes: no dependency, no network, no cluster"
 run = "node --test .github/scripts/prod-answer.test.mjs"
+
+[tasks.test-docs-readers]
+description = "Run the unit specs that read a real document under docs/ or the root README: the check of a docs-only change, in place of the whole unit tier"
+run = [
+  "npm --prefix tools/kore exec -- vitest run --root tools/kore src/cli/readme-commands.spec.ts src/config/agent-substrate-actor-directories-notice.spec.ts src/config/agent-substrate-actor-directories.spec.ts src/config/migration-ddl-credential-method.spec.ts src/config/own-target-refusal.spec.ts src/config/platform-changes-draft.spec.ts src/config/seaweedfs-runbook.spec.ts src/config/test-task.spec.ts",
+  "npm --prefix tools/harness exec -- vitest run --root tools/harness src/adr/argo-route-decision.spec.ts src/adr/delivery-source-decision.spec.ts src/decision/brief-form.spec.ts src/judge/none-rule-text.spec.ts src/products/render.spec.ts src/session/agent-tiers.spec.ts src/session/writer-rules.spec.ts src/skill/guidance-text.spec.ts src/skill/session-terms.spec.ts",
+]
 
 [tasks.test-barrel-rule]
 description = "Run the barrel-rule tests of tools/kore and tools/harness: oxlint over scratch fixtures, the domain list against src/, and the testing ban (integration tests, so they are outside the unit run and the commit hook)"

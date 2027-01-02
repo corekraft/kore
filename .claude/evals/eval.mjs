@@ -64,6 +64,43 @@ export function selectedCase(argv) {
     );
   return name;
 }
+
+function factorySelection(argv, kinds) {
+  const valueOf = (flag) => {
+    const index = argv.indexOf(flag);
+    return index === -1 ? undefined : (argv[index + 1] ?? "");
+  };
+  const role = valueOf("--role");
+  const samples = valueOf("--samples");
+  for (const [flag, value] of [
+    ["--role", role],
+    ["--samples", samples],
+  ])
+    if (value !== undefined && (kinds.length !== 1 || kinds[0] !== "factory"))
+      throw new Error(
+        `${flag} needs --kind factory, and no other kind: node .claude/evals/eval.mjs --kind factory ${flag} <value>`,
+      );
+  if (samples !== undefined && !/^[1-3]$/.test(samples))
+    throw new Error(
+      `--samples needs a whole number from 1 to ${SKILL_SAMPLES}, such as --samples 1`,
+    );
+  return {
+    role,
+    samples: samples === undefined ? SKILL_SAMPLES : Number(samples),
+  };
+}
+
+function selectedFactoryCases(cases, role) {
+  const factory = cases.filter((testCase) => testCase.light !== true);
+  if (role === undefined) return factory;
+  const found = factory.filter((testCase) => testCase.role === role);
+  if (found.length === 0)
+    throw new Error(
+      `No factory case for role "${role}". The roles are: ${[...new Set(factory.map((testCase) => testCase.role))].join(", ")}. Pass one of them to --role.`,
+    );
+  return found;
+}
+
 const CONCURRENCY = 4;
 const SKILL_BUDGET_USD = "0.50";
 const REVIEW_BUDGET_USD = "1.00";
@@ -222,12 +259,17 @@ export function gradeBoundary(testCase, streamJson, state) {
   return { hit: got === expected, expected, got, costUsd, model };
 }
 
+const READ_TOOLS = "Read,Grep,Glob";
+const READ_ONLY_NOTE =
+  "You can only read files in this run. Write the exact message you would send to the user, and name each action you would take.";
+
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 
 export function factoryAgent(
   role,
   markdown,
   source = `.claude/factory/${role}/agent.md`,
+  included = [],
 ) {
   const match = FRONT_MATTER.exec(markdown);
   if (match === null)
@@ -252,7 +294,10 @@ export function factoryAgent(
     agents: JSON.stringify({
       [role]: {
         description: field("description"),
-        prompt: match[2].trim(),
+        prompt: [
+          match[2].trim(),
+          ...included.map(({ path, text }) => `${path}\n\n${text.trim()}`),
+        ].join("\n\n"),
         ...(tools === undefined ? {} : { tools }),
       },
     }),
@@ -355,9 +400,11 @@ export function report(results, meta = {}) {
   if (meta.head) lines.push(`head ${meta.head}`);
   if (meta.diagnostic)
     lines.push(
-      "diagnostic run of one case: counts for no measure, adds no history line",
+      `diagnostic run ${meta.diagnostic}: counts for no measure, adds no history line`,
     );
   if (meta.saved) lines.push(`judge answers saved to ${meta.saved}`);
+  if (meta.factorySaved)
+    lines.push(`role answers saved to ${meta.factorySaved}`);
   for (const result of results) {
     const mark = result.hit ? "hit " : "miss";
     const cost =
@@ -371,23 +418,49 @@ export function report(results, meta = {}) {
 }
 
 export function lightRecord(results, meta) {
-  const lines = [
-    "# Light judge answers",
-    "",
+  return answerRecord(
+    "Light judge answers",
     meta.diagnostic
       ? "Diagnostic run of one case. It counts for no measure."
       : "Full run of the light cases. It counts toward the measure.",
+    results,
+    meta,
+  );
+}
+
+function factoryRecord(results, meta) {
+  return answerRecord(
+    "Factory role answers",
+    meta.diagnostic
+      ? `Diagnostic run ${meta.diagnostic}. It counts for no measure.`
+      : `Full run, ${SKILL_SAMPLES} samples per case.`,
+    results.flatMap(({ name, request, runs }) =>
+      runs.map((run, index) => ({
+        ...run,
+        name: `${name} (sample ${index + 1} of ${runs.length})`,
+        request,
+      })),
+    ),
+    meta,
+  );
+}
+
+function answerRecord(title, scope, results, meta) {
+  const lines = [
+    `# ${title}`,
+    "",
+    scope,
     "",
     `- Run at: ${meta.at}`,
     `- Head: ${meta.head}`,
     `- Model: ${meta.model}`,
     `- Claude: ${meta.version}`,
   ];
-  for (const result of results) lines.push(...lightCaseLines(result));
+  for (const result of results) lines.push(...answerLines(result));
   return `${lines.join("\n")}\n`;
 }
 
-function lightCaseLines(result) {
+function answerLines(result) {
   const { calls = [], answer, error } = result.transcript ?? {};
   return [
     "",
@@ -643,14 +716,20 @@ export async function runEvals(deps) {
           ...(agent.settings === undefined
             ? []
             : ["--settings", agent.settings]),
+          ...(testCase.readOnly
+            ? ["--tools", READ_TOOLS, "--strict-mcp-config"]
+            : []),
           "--permission-mode",
-          testCase.permissionMode ?? "bypassPermissions",
+          testCase.permissionMode ??
+            (testCase.readOnly ? "default" : "bypassPermissions"),
           "--output-format",
           "stream-json",
           "--verbose",
           "--max-budget-usd",
-          FACTORY_BUDGET_USD,
-          testCase.prompt,
+          testCase.budgetUsd ?? FACTORY_BUDGET_USD,
+          testCase.readOnly
+            ? `${testCase.prompt}\n\n${READ_ONLY_NOTE}`
+            : testCase.prompt,
         ],
         { cwd: sandbox.path },
       );
@@ -698,14 +777,17 @@ export async function runEvals(deps) {
     }
   };
   const factoryAgents = new Map();
-  const agentOf = ({ role, source }) => {
+  const agentOf = ({ role, source, include = [] }) => {
     if (!factoryAgents.has(role))
       factoryAgents.set(
         role,
         factoryAgent(
           role,
-          source === undefined ? deps.readFactory(role) : deps.readSource(source),
+          source === undefined
+            ? deps.readFactory(role)
+            : deps.readSource(source),
           source,
+          include.map((path) => ({ path, text: deps.readSource(path) })),
         ),
       );
     return factoryAgents.get(role);
@@ -718,9 +800,15 @@ export async function runEvals(deps) {
         : { model: testCase.model, effort: testCase.effort }),
     };
     const grades = await Promise.all(
-      Array.from({ length: SKILL_SAMPLES }, () => factoryRun(testCase, agent)),
+      Array.from({ length: deps.factorySamples ?? SKILL_SAMPLES }, () =>
+        factoryRun(testCase, agent),
+      ),
     );
-    return majority("factory", testCase.name, grades);
+    return {
+      ...majority("factory", testCase.name, grades),
+      request: testCase.prompt,
+      runs: grades,
+    };
   });
   let judge;
   const judgeAgent = () => {
@@ -916,8 +1004,8 @@ function dirtyOutside(path, seeded) {
   return changed.length > 0 && changed;
 }
 
-function saveLightRecord(root, name, text) {
-  const dir = join(root, ".kore", "eval-light");
+function saveAnswerRecord(root, name, text, kind) {
+  const dir = join(root, ".kore", `eval-${kind}`);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, name);
   writeFileSync(path, text);
@@ -949,7 +1037,7 @@ export function realDeps() {
     readJson: (name) => JSON.parse(readFileSync(join(EVALS_DIR, name), "utf8")),
     readDiff: (name) =>
       readFileSync(join(EVALS_DIR, "principles-review", name), "utf8"),
-    saveRecord: (name, text) => saveLightRecord(root, name, text),
+    saveRecord: (name, text, kind) => saveAnswerRecord(root, name, text, kind),
     repoSkills: readdirSync(join(root, "skills")),
     write: (text) => process.stdout.write(text),
     now: () => new Date(),
@@ -994,6 +1082,7 @@ export async function main(argv, deps) {
     throw new Error(
       `--case runs one light case, so it needs --kind light: node .claude/evals/eval.mjs --kind light --case "${caseName}"`,
     );
+  const { role, samples } = factorySelection(argv, kinds);
   const cases = (kind, file) =>
     kinds.includes(kind) ? deps.readJson(file) : [];
   const lightCases = kinds.includes("light")
@@ -1006,9 +1095,8 @@ export async function main(argv, deps) {
     reviewCases: cases("review", "principles-review.json"),
     denyCases: cases("deny", "deny.json"),
     boundaryCases: cases("boundary", "boundary.json"),
-    factoryCases: cases("factory", "factory.json").filter(
-      (testCase) => testCase.light !== true,
-    ),
+    factoryCases: selectedFactoryCases(cases("factory", "factory.json"), role),
+    factorySamples: samples,
     lightCases,
     readTier: deps.readTier,
     readFactory: deps.readFactory,
@@ -1018,23 +1106,39 @@ export async function main(argv, deps) {
     readDiff: deps.readDiff,
     repoSkills: deps.repoSkills,
   });
-  const diagnostic = caseName !== undefined;
+  const diagnostic =
+    caseName !== undefined
+      ? "of one case"
+      : samples < SKILL_SAMPLES
+        ? `with ${samples} of ${SKILL_SAMPLES} samples per case`
+        : undefined;
+  const factoryResults = results.filter((result) => result.kind === "factory");
+  const savesRecord = kinds.includes("light") || factoryResults.length > 0;
   const meta = {
     version: deps.version(),
     model: modelsOf(kinds),
-    ...(kinds.includes("light") ? { head: deps.head() } : {}),
-    ...(diagnostic ? { diagnostic: true } : {}),
+    ...(savesRecord ? { head: deps.head() } : {}),
+    ...(diagnostic ? { diagnostic } : {}),
   };
-  if (kinds.includes("light")) {
+  if (savesRecord) {
     const at = deps.now().toISOString();
     const name = `${diagnostic ? "diagnostic" : "run"}-${at.replace(/[:.]/g, "-")}.md`;
-    meta.saved = deps.saveRecord(
-      name,
-      lightRecord(
-        results.filter((result) => result.kind === "light"),
-        { ...meta, at },
-      ),
-    );
+    const head = { ...meta, at };
+    if (kinds.includes("light"))
+      meta.saved = deps.saveRecord(
+        name,
+        lightRecord(
+          results.filter((result) => result.kind === "light"),
+          head,
+        ),
+        "light",
+      );
+    if (factoryResults.length > 0)
+      meta.factorySaved = deps.saveRecord(
+        name,
+        factoryRecord(factoryResults, head),
+        "factory",
+      );
   }
   if (!argv.includes("--no-history") && !diagnostic) {
     const entry = {
