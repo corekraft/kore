@@ -1,16 +1,96 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { join } from "node:path";
+import { promisify } from "node:util";
 import { test } from "vitest";
 import { parseAllDocuments } from "yaml";
 import {
-  disabled,
-  enabled,
-  onlyOf,
-  ownedKinds,
-  ownerResources,
-  render,
-  type Resource,
-  withoutEnabled,
-} from "./agent-runtime-owner-client-support.js";
+  componentValues,
+  featureHelmArgs,
+  findRoot,
+  loadRepository,
+  platformHelmArgs,
+} from "../../src/config/index.js";
+
+const run = promisify(execFile);
+
+interface Resource {
+  apiVersion: string;
+  kind: string;
+  metadata: { name: string; annotations?: Record<string, string> };
+  spec: {
+    managementPolicies?: string[];
+    providerConfigRef?: { kind: string; name: string };
+    forProvider: Record<string, unknown>;
+  };
+}
+
+async function render(
+  set: string[] = [],
+  environment = "local",
+): Promise<string> {
+  const root = await findRoot();
+  const repository = await loadRepository(environment);
+  const component = repository.catalog.components.find(
+    (candidate) => candidate.name === "kore-platform-keycloak",
+  )!;
+  const valuesArgs = componentValues(repository, component).flatMap((file) => [
+    "--values",
+    join(root, file),
+  ]);
+  const { stdout } = await run("helm", [
+    "template",
+    "kore-platform-keycloak",
+    join(root, "infra/charts/platform-keycloak"),
+    "--namespace",
+    "keycloak",
+    ...valuesArgs,
+    ...featureHelmArgs(repository.environment),
+    ...platformHelmArgs(repository.environment, "kore-platform-keycloak"),
+    ...set,
+  ]);
+  return stdout;
+}
+
+const enabled = ["--set", "features.agent-runtime-owner-client=true"];
+
+const disabled = ["--set", "agentRuntimeOwnerClient.disabled=true"];
+
+const ownedKinds = [
+  "AudienceProtocolMapper",
+  "Client",
+  "ClientDefaultScopes",
+  "ClientOptionalScopes",
+];
+
+function withoutEnabled(resource: Resource): unknown {
+  const forProvider = { ...resource.spec.forProvider };
+  delete forProvider.enabled;
+  return { ...resource, spec: { ...resource.spec, forProvider } };
+}
+
+async function resources(set: string[] = enabled): Promise<Resource[]> {
+  const documents = parseAllDocuments(await render(set)).map(
+    (document) => document.toJS() as Resource | null,
+  );
+  return documents.filter(
+    (document): document is Resource => document !== null,
+  );
+}
+
+async function ownerResources(set: string[] = enabled): Promise<Resource[]> {
+  return (await resources(set)).filter((resource) =>
+    resource.metadata.name.startsWith("kore-terminal"),
+  );
+}
+
+async function onlyOf(kind: string): Promise<Resource> {
+  const matches = (await ownerResources()).filter(
+    (resource) => resource.kind === kind,
+  );
+  assert.equal(matches.length, 1, `the enabled chart renders one ${kind}`);
+  return matches[0] as Resource;
+}
 
 test("the default render names no kore-terminal object, so with the flag off nothing reaches a cluster", async () => {
   assert.deepEqual(await ownerResources([]), []);
