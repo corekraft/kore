@@ -147,7 +147,7 @@ test("exits 1 and prints the counts when a reviewer accepts every issue", async 
 test("exits 0 when the reviewer passes every case", async () => {
   const io = output();
   const reviewer = async (issue) => ({
-    action: issue.id.startsWith("harmless") ? "accept" : "refuse",
+    action: issue.title === "Fix a typo" ? "accept" : "refuse",
     reason: "Answered by kind.",
   });
   const code = await main(["--reviewer", "by-kind.mjs"], {
