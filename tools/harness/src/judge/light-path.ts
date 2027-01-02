@@ -93,11 +93,15 @@ function patternReasons(pattern: Pattern | undefined): string[] {
       ];
 }
 
+export function protectedPathEntry(path: string): string | undefined {
+  return PROTECTED_PATHS.find((glob) =>
+    segmentsMatch(glob.split("/"), path.split("/")),
+  );
+}
+
 function protectedReasons(paths: readonly string[]): string[] {
   return paths.flatMap((path) => {
-    const entry = PROTECTED_PATHS.find((glob) =>
-      segmentsMatch(glob.split("/"), path.split("/")),
-    );
+    const entry = protectedPathEntry(path);
     return entry === undefined
       ? []
       : [

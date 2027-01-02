@@ -172,6 +172,7 @@ const EXPORTED: readonly string[] = [
   "patternNoneOn",
   "postReview",
   "precheck",
+  "protectedPathEntry",
   "proveRelease",
   "readAuthors",
   "readChangeCommits",
