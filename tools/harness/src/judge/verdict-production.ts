@@ -89,6 +89,10 @@ export function featureFlaggedMismatch(h: Hints): string | undefined {
   if (h["flagPresentAndOff"] === true) {
     return undefined;
   }
+  const appRefusals = h["appDeclaredRefusals"] as string[] | undefined;
+  if (appRefusals !== undefined && appRefusals.length > 0) {
+    return `feature-flagged, but ${appRefusals.join("; ")}`;
+  }
   const production = h["productionTurnOns"] as FlagChange[] | undefined;
   if (production !== undefined && production.length > 0) {
     return productionTurnOnMismatch(production);

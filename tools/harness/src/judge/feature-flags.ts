@@ -9,6 +9,11 @@ import {
 } from "./hints-feature.js";
 import { ACTIVATION_RECORDS } from "../flag/index.js";
 import { APP_FLAG_FILE } from "./overlay-features.js";
+export {
+  appAccepted,
+  appDeclaredReadingOf,
+  appRefused,
+} from "./app-declared-flags.js";
 
 export function existingFlags(
   files: readonly ChangedFile[],
@@ -129,6 +134,19 @@ function recordedHere(files: readonly ChangedFile[], label: string): boolean {
   const records = files.find((f) => f.path === ACTIVATION_RECORDS);
   return [...addedText(records).matchAll(RECORD)].some(
     (m) => `${m[1]}@${m[2]}` === label,
+  );
+}
+
+export function productionTurnOns(
+  flags: readonly FlagChange[],
+  overlays: readonly BaseOverlay[],
+): FlagChange[] {
+  return flags.filter(
+    (f) =>
+      f.value &&
+      overlays.some(
+        (o) => o.environment === f.environment && o.production === true,
+      ),
   );
 }
 
