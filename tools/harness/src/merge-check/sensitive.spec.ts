@@ -53,6 +53,28 @@ describe("sensitiveKinds", () => {
     ).toEqual(["security", "secrets", "workflows"]);
   });
 
+  it.each([
+    ["infra/charts/platform-apis/templates/namespace-rbac.yaml", "rights"],
+    ["infra/charts/platform-apis/templates/appproject-rbac.yaml", "rights"],
+    ["infra/tofu/stacks/openbao-vault/signin-test-job-policy.hcl", "guards"],
+    [
+      "infra/charts/golden-path-workload/templates/service-env-secrets.yaml",
+      "secrets",
+    ],
+    [".sops.yaml", "secrets"],
+    [
+      "apps/lanes/src/main/kotlin/dev/kore/lanes/security/LaneGate.kt",
+      "security",
+    ],
+    [
+      "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/signin/SecurityConfiguration.kt",
+      "security",
+    ],
+    ["apps/grants/src/main/approvers/ApprovalRights.kt", "rights"],
+  ])("marks %s as %s", (path, kind) => {
+    expect(sensitiveKinds([path])).toEqual([kind]);
+  });
+
   it("marks nothing for an empty change", () => {
     expect(sensitiveKinds([])).toEqual([]);
   });

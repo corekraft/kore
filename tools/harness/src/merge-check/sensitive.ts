@@ -8,17 +8,58 @@ const SENSITIVE_KINDS = [
 
 export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
 
-const SENSITIVE_PATTERNS: Readonly<Record<SensitiveKind, RegExp>> = {
-  security: /(^|\/)security([-./]|$)/i,
-  secrets: /(^|\/)secrets?([-./]|$)/i,
-  rights: /(^|\/)(access|rights?|permissions?|rbac|identity)([-./]|$)/i,
-  guards:
-    /(^|\/)(guards?|guardrails?|policy|policies|gatekeeper|merge-check|\.husky|\.claude)([-./]|$)/i,
-  workflows: /(^|\/)\.github([-./]|$)/i,
+const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
+  security: new Set(["security"]),
+  secrets: new Set(["secret", "secrets", "sops"]),
+  rights: new Set([
+    "access",
+    "right",
+    "rights",
+    "permission",
+    "permissions",
+    "rbac",
+    "identity",
+    "grant",
+    "grants",
+  ]),
+  guards: new Set([
+    "guard",
+    "guards",
+    "guardrail",
+    "guardrails",
+    "policy",
+    "policies",
+    "gatekeeper",
+  ]),
+  workflows: new Set(["workflow", "workflows"]),
 };
+
+const SENSITIVE_FOLDERS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> =
+  {
+    security: new Set(),
+    secrets: new Set(),
+    rights: new Set(),
+    guards: new Set([".husky", ".claude", "merge-check"]),
+    workflows: new Set([".github"]),
+  };
+
+function words(path: string): string[] {
+  return path
+    .split(/[/\\_.-]|(?<=[a-z0-9])(?=[A-Z])/)
+    .filter((word) => word.length > 0)
+    .map((word) => word.toLowerCase());
+}
+
+function touches(kind: SensitiveKind, path: string): boolean {
+  const folders = path.split("/").map((folder) => folder.toLowerCase());
+  if (folders.some((folder) => SENSITIVE_FOLDERS[kind].has(folder))) {
+    return true;
+  }
+  return words(path).some((word) => SENSITIVE_WORDS[kind].has(word));
+}
 
 export function sensitiveKinds(paths: readonly string[]): SensitiveKind[] {
   return SENSITIVE_KINDS.filter((kind) =>
-    paths.some((path) => SENSITIVE_PATTERNS[kind].test(path)),
+    paths.some((path) => touches(kind, path)),
   );
 }
