@@ -16,7 +16,7 @@ Refines: [Every pull request carries evidence tied to its head commit](0195-ever
 
 The principle [Fail closed](../principles/platform/fail-closed.md) refuses an action when Kore cannot prove that it is safe. Today a test job on GitHub gives that proof for each head commit. GitHub runs for each push take too long to keep up with 200 merges in one hour. The plan lets an agent run the tests before its push and attach the result. The test job can then rest on that result.
 
-The attached result changes the evidence rule of the refined record. That rule asks for a test run on GitHub for each head. This record lets a test job pass on a result that an agent attached for one commit, while the flag main-group-run is on.
+The refined record asks for evidence that a tool makes locally, in a clean checkout of each head commit, and it never pays for CI. The GitHub test job is not part of that evidence. It belongs to the current checks, not to that record. The attached result changes that test job. This record lets it pass on a result that an agent attached for one commit. This applies while the flag main-group-run is on.
 
 A simulation in the research [five-minute merges: the facts behind the plan](../../docs/research/five-minute-merges.md) measured the effect. With short checks on GitHub only, 53 percent of the merges are in time. With attached results, 91.5 percent are in time with one machine. These numbers use planned job times that are not verified.
 
