@@ -1,0 +1,21 @@
+{
+  "repository": "corekraft/kore",
+  "issues": [
+    {
+      "number": 1,
+      "title": "Read this test issue",
+      "text": "The first test issue. Lanes reads its title.",
+      "author": "lanes-proof-tester",
+      "labels": ["ready-for-agent"],
+      "blockedBy": []
+    },
+    {
+      "number": 2,
+      "title": "Second test issue, blocked by the first",
+      "text": "The second test issue. It lists issue 1 as its blocker.",
+      "author": "lanes-proof-tester",
+      "labels": ["ready-for-agent", "product-lanes"],
+      "blockedBy": [1]
+    }
+  ]
+}
