@@ -1,9 +1,11 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
+import { withEnvironmentLock } from "../runtime/index.js";
 import { keepHandoff, readHandoff } from "./handoff.js";
 
 vi.mock("node:fs/promises");
+vi.mock("../runtime/index.js");
 
 const root = "/repo";
 const slice = 10046;
@@ -33,6 +35,36 @@ beforeEach(() => {
   vi.mocked(writeFile).mockResolvedValue(undefined);
   vi.mocked(rename).mockResolvedValue(undefined);
   vi.mocked(readFile).mockRejectedValue(withCode("ENOENT"));
+  vi.mocked(withEnvironmentLock).mockImplementation(
+    async (_root, _name, work) => await work(),
+  );
+});
+
+test("checks and writes the handoff under the slice's environment lock", async () => {
+  await keepHandoff(root, slice, title, 3, "kept");
+
+  expect(withEnvironmentLock).toHaveBeenCalledWith(
+    root,
+    "relay-handoff-10046",
+    expect.any(Function),
+    { waitMs: 5000 },
+  );
+  const locked = vi.mocked(withEnvironmentLock).mock.invocationCallOrder[0];
+  expect(locked).toBeLessThan(
+    vi.mocked(writeFile).mock.invocationCallOrder[0] ?? Infinity,
+  );
+});
+
+test("refuses a keep when the slice lock cannot be taken, and writes nothing", async () => {
+  vi.mocked(withEnvironmentLock).mockRejectedValueOnce(
+    new Error("the lock is held by another call"),
+  );
+
+  await expect(keepHandoff(root, slice, title, 3, "blocked")).rejects.toThrow(
+    "the lock is held by another call",
+  );
+  expect(writeFile).not.toHaveBeenCalled();
+  expect(rename).not.toHaveBeenCalled();
 });
 
 test("refuses a handoff of 1,001 characters and names the excess of 1", async () => {

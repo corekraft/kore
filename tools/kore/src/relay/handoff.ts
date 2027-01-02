@@ -1,8 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
+import { withEnvironmentLock } from "../runtime/index.js";
 
 const HANDOFF_LIMIT = 1000;
+const KEEP_WAIT_MS = 5000;
 
 interface HandoffRecord {
   turn: number;
@@ -90,20 +92,27 @@ export async function keepHandoff(
     );
   }
   await mkdir(dirname(file), { recursive: true });
-  const stored = await readRecord(root, slice, title);
-  if (stored && stored.turn > turn) {
-    throw new Error(
-      `The handoff of "${title}" is from turn ${stored.turn}, newer than turn ${turn}, so this call is late and the stored handoff stays. Read the stored handoff and start from turn ${stored.turn}. ${issueLink(slice)}`,
-    );
-  }
-  if (stored && stored.turn === turn && stored.text !== text) {
-    throw new Error(
-      `The stored handoff of "${title}" is turn ${turn} with other text. Keep the new text as turn ${turn + 1}. ${issueLink(slice)}`,
-    );
-  }
-  const temp = `${file}.${randomUUID()}.tmp`;
-  await writeFile(temp, JSON.stringify({ turn, text }), "utf8");
-  await rename(temp, file);
+  await withEnvironmentLock(
+    root,
+    `relay-handoff-${slice}`,
+    async () => {
+      const stored = await readRecord(root, slice, title);
+      if (stored && stored.turn > turn) {
+        throw new Error(
+          `The handoff of "${title}" is from turn ${stored.turn}, newer than turn ${turn}, so this call is late and the stored handoff stays. Read the stored handoff and start from turn ${stored.turn}. ${issueLink(slice)}`,
+        );
+      }
+      if (stored && stored.turn === turn && stored.text !== text) {
+        throw new Error(
+          `The stored handoff of "${title}" is turn ${turn} with other text. Keep the new text as turn ${turn + 1}. ${issueLink(slice)}`,
+        );
+      }
+      const temp = `${file}.${randomUUID()}.tmp`;
+      await writeFile(temp, JSON.stringify({ turn, text }), "utf8");
+      await rename(temp, file);
+    },
+    { waitMs: KEEP_WAIT_MS },
+  );
 }
 
 export async function readHandoff(
