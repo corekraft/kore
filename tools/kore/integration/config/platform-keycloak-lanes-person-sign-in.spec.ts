@@ -123,8 +123,10 @@ test("with the flag on the render holds one public Client kore-lanes-person that
       oauth2DeviceAuthorizationGrantEnabled:
         forProvider.oauth2DeviceAuthorizationGrantEnabled,
       standardFlowEnabled: forProvider.standardFlowEnabled,
+      implicitFlowEnabled: forProvider.implicitFlowEnabled,
       directAccessGrantsEnabled: forProvider.directAccessGrantsEnabled,
       serviceAccountsEnabled: forProvider.serviceAccountsEnabled,
+      standardTokenExchangeEnabled: forProvider.standardTokenExchangeEnabled,
       fullScopeAllowed: forProvider.fullScopeAllowed,
       accessTokenLifespan: forProvider.accessTokenLifespan,
     },
@@ -133,11 +135,29 @@ test("with the flag on the render holds one public Client kore-lanes-person that
       accessType: "PUBLIC",
       oauth2DeviceAuthorizationGrantEnabled: true,
       standardFlowEnabled: false,
+      implicitFlowEnabled: false,
       directAccessGrantsEnabled: false,
       serviceAccountsEnabled: false,
+      standardTokenExchangeEnabled: false,
       fullScopeAllowed: false,
       accessTokenLifespan: "300",
     },
+  );
+});
+
+test("the optional scope open-lane syncs in a later wave than the role mapper that gates it", async () => {
+  const rendered = await render(gateFlagOn);
+  const [mapper] = objectsOf(rendered, "RoleMapper").filter(
+    (object) => object.metadata.name === "lanes-owner-open-lane",
+  );
+  const [optional] = objectsOf(rendered, "ClientOptionalScopes").filter(
+    (object) => object.metadata.name === "kore-lanes-person-optional-scopes",
+  );
+  const waveOf = (object: RenderedObject | undefined): number =>
+    Number(object?.metadata.annotations?.["argocd.argoproj.io/sync-wave"]);
+  assert.ok(
+    waveOf(optional) > waveOf(mapper),
+    `The optional scope wave ${waveOf(optional)} must follow the role mapper wave ${waveOf(mapper)}`,
   );
 });
 

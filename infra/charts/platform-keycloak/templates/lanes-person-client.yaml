@@ -54,6 +54,7 @@ metadata:
   namespace: {{ .Release.Namespace }}
   annotations:
     argocd.argoproj.io/sync-options: Prune=false
+    argocd.argoproj.io/sync-wave: "1"
 spec:
   managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
   providerConfigRef:
