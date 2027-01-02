@@ -17,6 +17,7 @@ const repo = resolve(here, "../../..");
 const SCRIPT = ".github/scripts/wait-release-gate.sh";
 import {
   CHECK,
+  GROUP,
   INT,
   OWN_REPO,
   PENDING_LABEL,
@@ -54,6 +55,8 @@ key="$(jq -r --arg url "$url" --arg page "$page" '
     "integrationRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
   elif ($url | contains("/actions/workflows/check.yml/runs")) then
     "checkRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
+  elif ($url | contains("/actions/workflows/main-suite.yml/runs")) then
+    "groupRuns" + (($url | sub(".*head_sha="; "") | sub("&.*$"; "")) as $sha | if $sha == $ENV.SHA then "" else "@" + $sha end)
   else ($url | capture("/actions/runs/(?<id>[0-9]+)/jobs").id) as $id
     | "jobs-" + $id
   end
@@ -134,6 +137,7 @@ export type PendingPull = {
   merge: string | null;
   integrationRuns: RunList;
   checkRuns: RunList;
+  groupRuns: RunList;
 };
 
 export function pull(
@@ -144,6 +148,7 @@ export function pull(
     head?: PendingPull["head"];
     integrationRuns?: RunList;
     checkRuns?: RunList;
+    groupRuns?: RunList;
   } = {},
 ): PendingPull {
   const state = options.state ?? "merged";
@@ -156,26 +161,31 @@ export function pull(
     merge,
     integrationRuns: options.integrationRuns ?? runList(),
     checkRuns: options.checkRuns ?? runList(),
+    groupRuns: options.groupRuns ?? runList(),
   };
 }
 
 export function fixture({
   integrationRuns = runList(run(INT)),
   checkRuns = runList(run(CHECK)),
+  groupRuns = runList(),
   integrationJobs = [
     job("integration-kore"),
     job("integration-harness"),
     job("integration"),
   ],
   checkJobs = [job("check")],
+  groupJobs = [job("group-run")],
   extraJobs = {},
   faults = {},
   pulls = [],
 }: {
   integrationRuns?: RunList;
   checkRuns?: RunList;
+  groupRuns?: RunList;
   integrationJobs?: ReturnType<typeof job>[];
   checkJobs?: ReturnType<typeof job>[];
+  groupJobs?: ReturnType<typeof job>[];
   extraJobs?: Record<string, ReturnType<typeof jobs>>;
   faults?: Record<string, Fault[]>;
   pulls?: PendingPull[];
@@ -187,6 +197,7 @@ export function fixture({
         : [
             [`integrationRuns@${pending.merge}`, pending.integrationRuns],
             [`checkRuns@${pending.merge}`, pending.checkRuns],
+            [`groupRuns@${pending.merge}`, pending.groupRuns],
           ],
     ),
   );
@@ -202,11 +213,13 @@ export function fixture({
     runs: {
       integrationRuns,
       checkRuns,
+      groupRuns,
       ...pendingRuns,
     },
     jobs: {
       [INT]: jobs(...integrationJobs),
       [CHECK]: jobs(...checkJobs),
+      [GROUP]: jobs(...groupJobs),
       ...extraJobs,
     },
     faults,
