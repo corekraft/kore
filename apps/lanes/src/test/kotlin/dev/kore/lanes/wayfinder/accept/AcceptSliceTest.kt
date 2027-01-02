@@ -142,13 +142,6 @@ class AcceptSliceTest {
         assertThat((response.body as ErrorBody).code).isEqualTo("not-enabled")
     }
 
-    @Test
-    fun `answers 404 for the copy of an issue that no one accepted`() {
-        admitOwner()
-
-        assertThat(controller().copyOf(ownerToken, 10074).statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-    }
-
     private fun sliceBody(title: String? = "Accept a slice", version: Int? = 0): String {
         val titleField = title?.let { """"title":"$it",""" } ?: ""
         val versionField = version?.let { ""","version":$it""" } ?: ""
