@@ -34,7 +34,7 @@ capabilities:
       flag-reason: "The flag of this capability comes with its first implementation ticket.",
       products: [lanes],
       items: [],
-      decided-by: [318],
+      decided-by: [318, 516],
       environments: {},
     },
     {
@@ -104,4 +104,4 @@ requires. Each of these capabilities except `turn-relay` comes from
 [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md).
 Each one's flag comes with its first implementation ticket.
 
-`turn-relay` comes from [Wayfinder orders the accepted work, and the merge of each turn starts the next](../../decisions/0516-wayfinder-orders-the-accepted-work-and-the-merge-of-each-turn-starts-the-next.md), which also changes `wayfinder`. The ticket that names the other seven, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).
+`turn-relay` comes from [Wayfinder orders the accepted work, and the merge of each turn starts the next](../../decisions/0516-wayfinder-orders-the-accepted-work-and-the-merge-of-each-turn-starts-the-next.md), which also changes `wayfinder` and `weights-and-queues`. The ticket that names the other seven, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).

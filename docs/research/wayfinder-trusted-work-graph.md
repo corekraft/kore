@@ -82,8 +82,8 @@ A blocker edge is not the only reason that two ready slices are unsafe together.
 | Two products share a file | A shared-file link between products is refused. A contract ticket is necessary (`shared-file.ts` lines 70 to 93) | The product of each slice |
 | A wrong or absent file list | [spec(lanes): Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814) asks how to handle it | A check of the result against the list |
 | Database migration versions | Lanes migrations carry ticket numbers as versions, and [Migrate.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/migration/Migrate.kt) does not set `outOfOrder`. The Flyway default is false ([Out of order setting](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-out-of-order-setting)). A lower version that merges later can fail | A rule that one migration slice of a service runs at a time, or versions set at merge |
-| Same work, or work already built | The side-by-side spec reports one case of each on 2026-12-30 | A judgment by a lead or an envoy |
-| A narrow resource | The same spec names heavy test runs, live proofs and reviews, each with its own limit | A count and a limit for each resource |
+| Same work, or work already built | [spec(lanes): Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814) reports one case of each on 2026-12-30 | A judgment by a lead or an envoy |
+| A narrow resource | [spec(lanes): Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814) names heavy test runs, live proofs and reviews, each with its own limit | A count and a limit for each resource |
 
 agent-runtime already has a check of a result against the file list. With ticket files, it refuses a changed path that the `## Files` section does not permit ([StoredTicketWork.kt](../../apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/work/StoredTicketWork.kt) lines 260 to 283). It also refuses some path names and folders completely ([TicketFiles.kt](../../apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/work/TicketFiles.kt) lines 16 to 35). Thus some ready slices cannot run in a sandbox. Wayfinder must know that before it gives the slice.
 
@@ -266,7 +266,7 @@ The body of the [map: one ticket goes from Lanes through an agent sandbox to Und
 - Whether a template adds its labels for an author with no Triage role.
 - Whether the Lanes service runs in a cluster now. This note read no live system.
 - Whether a late migration with a lower version fails the Lanes migrate command. Nobody ran it.
-- The full text of the overlapping tickets, except the side-by-side spec. This note read only part of the one-ticket map. The other entries rest on their titles.
+- The full text of the overlapping tickets, except [spec(lanes): Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814). This note read only part of [map: one ticket goes from Lanes through an agent sandbox to Undercurrent](https://github.com/corekraft/kore/issues/9371). The other entries rest on their titles.
 - The count of open issues by outside authors. The plan says that members wrote all open issues.
 - Whether a docs check needs a line for this note in `docs/index.md`. This note changed no other file.
 
