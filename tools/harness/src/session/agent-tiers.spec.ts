@@ -130,6 +130,7 @@ describe("every agent definition runs on Haiku or Sonnet", () => {
       "release-gate",
       "researcher",
       "ticket-review",
+      "wayfinder-reviewer",
       "writer",
     ]);
   });

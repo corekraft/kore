@@ -47,6 +47,7 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Goal lock](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Accept](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Trusted account](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Wayfinder reviewer](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Turn](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Packet](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Handoff](docs/domains/lanes/GLOSSARY.md): Lanes
