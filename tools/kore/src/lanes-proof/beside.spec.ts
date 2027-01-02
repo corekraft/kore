@@ -143,7 +143,7 @@ test("the command refuses --beside with a word after it, and runs nothing", asyn
 test("up --beside refuses a checkout with changes, and builds nothing", async () => {
   const { runner, calls } = fakeRunner({ dirty: " M src/a.ts\n?? b.txt\n" });
   await expect(beside(runner)).rejects.toThrow(
-    "lanes-proof up needs a clean checkout: M src/a.ts, ?? b.txt differ from HEAD. Commit them, then run `kore lanes-proof up` again.",
+    "lanes-proof up needs a clean checkout: M src/a.ts, ?? b.txt differ from HEAD. Commit them, then run `kore lanes-proof up --beside` again.",
   );
   expect(lines(calls).some((line) => line.includes("jibDockerBuild"))).toBe(false);
 });

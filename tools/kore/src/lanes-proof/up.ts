@@ -140,11 +140,12 @@ async function publishedAddress(
 
 async function startLanes(scope: LanesProofScope, beside: boolean) {
   const { root, runner } = scope;
+  const again = beside ? "up --beside" : "up";
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
   const dirty = await gitOutput(runner, root, ["status", "--porcelain"]);
   if (dirty !== "") {
     throw new Error(
-      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`kore lanes-proof up\` again.`,
+      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`kore lanes-proof ${again}\` again.`,
     );
   }
   const commit = await gitOutput(runner, root, ["rev-parse", "HEAD"]);
@@ -235,7 +236,6 @@ async function startLanes(scope: LanesProofScope, beside: boolean) {
         ...services,
         ...rest,
       ];
-  const again = beside ? "up --beside" : "up";
   for (const [label, step] of steps) {
     await step().catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
