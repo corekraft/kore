@@ -30,8 +30,8 @@ A disposable Keycloak 26.8.2 container, at the pinned digest, gave this result. 
 ## Consequences
 
 - A person who signs in without the role gets no `open-lane` in the token, so a request that needs it is refused.
-- The owner's user id is set in the environment overlay, not committed. An empty or malformed id fails the render.
+- The value of the owner's user id is empty now. Activation commits the owner's user id to `infra/environments/<env>/values/platform-keycloak.yaml`. An empty or malformed id fails the render.
 - The proof for the pull request is a disposable Keycloak with settings set by a script, not rendered from the chart. kore-local must pass before the flag goes on.
 - No Lanes route requires `open-lane` yet, so the Lanes answer for that scope is proven by a later slice.
 - The objects of the client carry `Prune=false` and no delete, so turning the flag off does not remove the client. To take it back, turn the flag off and sync, delete the three objects of `kore-lanes-person` (the Client, the audience mapper and the optional scopes), then disable or delete the client `kore-lanes-person` in the Keycloak console. Check these steps on kore-local before the flag goes on.
-- The optional scope `open-lane` syncs in a later wave than the role mapper `lanes-owner-open-lane`, so Argo CD applies the mapping first. Argo CD does not wait for the mapper's Ready condition, so before the flag goes on, kore-local must show the mapper Ready ahead of the optional scope. Until a health check reads Ready, that check is a step of activation.
+- The optional scope `open-lane` syncs in a later wave than the role mapper `lanes-owner-open-lane`, so Argo CD applies the mapping first. Argo CD does not wait for the mapper's Ready condition. Before the flag goes on in any environment, that environment must show the mapper Ready ahead of the optional scope. A health check that makes Argo CD wait for Ready is an open decision for the owner.
