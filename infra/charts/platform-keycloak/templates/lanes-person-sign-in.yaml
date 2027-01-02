@@ -1,0 +1,66 @@
+{{- if index (.Values.features | default dict) "lanes-person-sign-in" }}
+{{- if not (index (.Values.features | default dict) "lanes-token-scopes") }}
+{{- fail "The Lanes person sign-in needs the scope open-lane, which the flag lanes-token-scopes declares. Turn on lanes-token-scopes with lanes-person-sign-in, or turn lanes-person-sign-in off." }}
+{{- end }}
+{{- $ownerUserId := .Values.lanesPersonClient.ownerUserId | default "" }}
+{{- if eq $ownerUserId "" }}
+{{- fail "The Lanes person sign-in has no owner user id. Set lanesPersonClient.ownerUserId to the Keycloak user id of the owner, a UUID, in the environment's infra/environments/<env>/values/platform-keycloak.yaml. Until then, turn lanes-person-sign-in off." }}
+{{- end }}
+{{- if not (regexMatch "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" $ownerUserId) }}
+{{- fail (printf "The Lanes person sign-in has the owner user id %q, which is not a Keycloak user id. Set lanesPersonClient.ownerUserId to the UUID that Keycloak gives the owner, with lowercase letters and digits." $ownerUserId) }}
+{{- end }}
+apiVersion: role.keycloak.m.crossplane.io/v1alpha1
+kind: Role
+metadata:
+  name: lanes-owner
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    name: lanes-owner
+    description: Holds the Lanes scope open-lane. Only the owner has it.
+---
+apiVersion: client.keycloak.m.crossplane.io/v1alpha1
+kind: RoleMapper
+metadata:
+  name: lanes-owner-open-lane
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    clientScopeIdRef:
+      name: lanes-scope-open-lane
+    roleIdRef:
+      name: lanes-owner
+---
+apiVersion: user.keycloak.m.crossplane.io/v1alpha1
+kind: Roles
+metadata:
+  name: lanes-owner-roles
+  namespace: {{ .Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false
+spec:
+  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
+  providerConfigRef:
+    kind: ClusterProviderConfig
+    name: keycloak
+  forProvider:
+    realmId: platform
+    userId: {{ $ownerUserId | quote }}
+    exhaustive: false
+    roleIdsRefs:
+      - name: lanes-owner
+{{- end }}

@@ -53,6 +53,8 @@ cliClient:
   clientId: kore-cli
 agentRuntimeOwnerClient:
   disabled: false
+lanesPersonClient:
+  ownerUserId: ""
 publicGateway:
   name: kore-gateway-external
   namespace: kore-system
