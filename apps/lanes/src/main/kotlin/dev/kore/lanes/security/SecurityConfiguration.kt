@@ -84,6 +84,7 @@ class SecurityConfiguration {
                     "/wayfinder/goals/*/next",
                     "/wayfinder/slices",
                     "/wayfinder/slices/*",
+                    "/wayfinder/reviews",
                     "/weights",
                     "/weights/*",
                     "/slots",
