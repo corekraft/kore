@@ -7,3 +7,8 @@ export {
   type RoomPorts,
   type Verdict,
 } from "./room.js";
+export {
+  runRelatedTests,
+  type RelatedRun,
+  type RelatedTestPorts,
+} from "./run.js";
