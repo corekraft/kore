@@ -27,9 +27,9 @@ describe("the git reader of the list check", () => {
   it("reads each list as it is at the base and at the head", () => {
     answersFrom({
       [`diff --name-only origin/main...HEAD`]: `${list}\n`,
-      [`ls-tree --name-only origin/main -- ${list}`]: `${list}\n`,
+      [`ls-tree --full-tree --name-only origin/main -- ${list}`]: `${list}\n`,
       [`show origin/main:${list}`]: "a\n",
-      [`ls-tree --name-only HEAD -- ${list}`]: `${list}\n`,
+      [`ls-tree --full-tree --name-only HEAD -- ${list}`]: `${list}\n`,
       [`show HEAD:${list}`]: "a\nb\n",
     });
     const reader = gitBaselineReader(options);
@@ -41,7 +41,7 @@ describe("the git reader of the list check", () => {
 
   it("reads no base text for a list that the base does not have", () => {
     answersFrom({
-      [`ls-tree --name-only origin/main -- ${list}`]: "",
+      [`ls-tree --full-tree --name-only origin/main -- ${list}`]: "",
     });
     const reader = gitBaselineReader(options);
 
@@ -65,5 +65,18 @@ describe("the git reader of the list check", () => {
     expect(() => reader.changedPaths()).toThrow(
       "git diff --name-only origin/main...HEAD failed in /checkout: fatal: ambiguous argument 'origin/main...HEAD'. Fetch origin/main in that checkout, then rerun the check.",
     );
+  });
+
+  it("passes an error that is not an unknown base or head unchanged", () => {
+    const notARepository = Object.assign(new Error("git failed"), {
+      stderr: "fatal: not a git repository",
+    });
+    answersFrom({
+      [`diff --name-only origin/main...HEAD`]: notARepository,
+    });
+    const reader = gitBaselineReader(options);
+
+    expect(() => reader.changedPaths()).toThrow(notARepository);
+    expect(() => reader.changedPaths()).not.toThrow(/Fetch/);
   });
 });

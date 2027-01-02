@@ -7,6 +7,9 @@ export interface GitBaselineOptions {
   head: string;
 }
 
+const UNKNOWN_REF =
+  /unknown revision|ambiguous argument|not a valid object name|bad revision/;
+
 function stderrOf(error: unknown): string {
   const stderr = (error as { stderr?: unknown }).stderr;
   return stderr === undefined ? String(error) : String(stderr).trim();
@@ -21,13 +24,23 @@ export function gitBaselineReader(options: GitBaselineOptions): BaselineReader {
         stdio: ["ignore", "pipe", "pipe"],
       });
     } catch (error) {
+      if (!UNKNOWN_REF.test(stderrOf(error))) {
+        throw error;
+      }
       throw new Error(
         `git ${args.join(" ")} failed in ${options.cwd}: ${stderrOf(error)}. Fetch ${options.base} in that checkout, then rerun the check.`,
       );
     }
   };
   const readAt = (ref: string, path: string): string | undefined => {
-    const listed = git(["ls-tree", "--name-only", ref, "--", path]);
+    const listed = git([
+      "ls-tree",
+      "--full-tree",
+      "--name-only",
+      ref,
+      "--",
+      path,
+    ]);
     return listed.trim() === "" ? undefined : git(["show", `${ref}:${path}`]);
   };
   return {
