@@ -81,6 +81,7 @@ class ChangeGoalTest {
         val next = errorOf(change().body).next
 
         assertThat(next).contains("goal-1").contains("complete").contains("ask the owner")
+        assertThat(next).contains("that step works now").contains("cannot yet open a second lane for a product")
     }
 
     @Test

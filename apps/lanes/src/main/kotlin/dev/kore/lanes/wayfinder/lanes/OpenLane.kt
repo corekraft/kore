@@ -78,7 +78,7 @@ private class LaneHistory(history: List<StoredChange>) {
         }
     }
 
-    fun open(): List<OpenedLane> = opened.filter { it.lane !in closed }
+    fun open(): List<OpenedLane> = opened.filter { it.lane !in closed }.associateBy { it.lane }.values.toList()
 
     fun withKey(key: String): OpenedLane? = opened.firstOrNull { it.key == key }
 }
