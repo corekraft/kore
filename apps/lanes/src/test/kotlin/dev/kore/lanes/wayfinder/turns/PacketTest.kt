@@ -71,15 +71,15 @@ class PacketTest {
     }
 
     @Test
-    fun `answers 403 and gives no packet when the token lacks make-claim`() {
-        given(gate.check(ownerToken, "make-claim")).willReturn(
-            GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "m", "n")),
-        )
+    fun `answers 403 with the gate's refusal and gives no packet when the token lacks make-claim`() {
+        val refusal = ErrorBody("forbidden", "The token lacks the scope make-claim.", "Ask for a token with make-claim.")
+        given(gate.check(ownerToken, "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, refusal))
         given(accepted.copyOf(10079)).willReturn(sliceWithBlockers())
 
         val response = controller().packet(ownerToken, 10079)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(response.body).isEqualTo(refusal)
     }
 
     @Test
