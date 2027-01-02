@@ -16,21 +16,21 @@ GitHub holds many issues, and anyone can file one. Wayfinder is the trusted list
 - **Entry.** An issue enters by itself when it has a trusted account, a goal and a narrow file list. The account of the owner and the four kore apps have trust. A name in the text is only a label.
 - **Outside issues.** A reviewer with no tools recommends one action in a fixed form. The owner or the product envoy decides. The envoy writes the slice again, so outside text never reaches a working agent.
 - **Order.** Wayfinder calculates it: open blockers, then the order of the owner, then the work that a slice unblocks. The same version always gives the same answer.
-- **Skip to a slice.** The owner can move a slice to the top of its goal through the API at any time. If it has open blockers, Wayfinder moves them up with it and says so. Work in progress does not change.
+- **Skip to a slice.** The owner can move a slice to the top of its goal through the API at any time. If the slice has open blockers, Wayfinder moves them up with it and says so. Work in progress does not change.
 - **Start.** The text becomes final at the start. No agent hands out the work (section 2).
-- **The agent of the owner.** It can do all of this for the owner, with a token that the owner gave it. The record shows "owner, through an agent".
+- **The agent of the owner.** This agent can do each of these acts for the owner. It needs a token that the owner gave it. The record shows "owner, through an agent".
 - **Storage.** Lanes keeps numbered versions in its database. Each answer names its version.
 
 Evidence: the [research note](../../docs/research/wayfinder-trusted-work-graph.md) and two prototypes that the owner used.
 
 ## 2. The relay: no orchestrator
 
-Each slice is one turn of a new agent. The end of a turn starts the next turn. Plain code does this, and no agent or person leads it.
+A slice is one leaf of the [Lanes glossary](../../docs/domains/lanes/GLOSSARY.md). Each slice is the turn of one new agent. The merge of a slice starts the next turn. Plain code does this, and no agent or person leads it.
 
-1. **The packet.** Lanes starts an agent with three parts only. The brief holds the bigger picture of the goal. The slice holds the work. The handoff holds the state from the turn before, in 1,000 characters at most.
+1. **The packet.** Lanes starts an agent with a packet of three parts. The goal brief holds the bigger picture. The slice holds the work. The handoff holds the state from the turn before, in 1,000 characters at most.
 2. **The work.** The agent does the slice, opens the pull request and posts the runtime proof.
-3. **The handoff.** The agent sends its handoff as its last call. It says what is true now, what surprised it and what the next agent must know. Wayfinder refuses 1,001 characters and does not cut the text.
-4. **The merge.** The judge is also a short turn, which the pull request starts. The merge makes the handoff final.
+3. **The handoff.** The agent sends its handoff as its last call, and then it stops. It does not wait for the merge. It says what is true now, what surprised it and what the next agent must know. Wayfinder refuses 1,001 characters and does not cut the text.
+4. **The merge.** The pull request starts a short turn for the judge. The judge merges the pull request or sends it back. The merge ends the slice and makes the handoff final.
 5. **The trigger.** Wayfinder calculates the next slice, and Lanes starts its turn with a new packet. Then the steps repeat.
 
 What happens at the edges:
@@ -41,7 +41,7 @@ What happens at the edges:
 - **A turn that stops.** If a turn ends with no handoff, a timer starts the same slice again with the same packet. After the second failure, the slice shows in "Needs you".
 - **Repeats.** One merge starts each next turn only once, also when the event comes twice.
 - **Safety.** A handoff is data and not an instruction. It cannot change the slice, the order or the rights of the next agent.
-- **Roles.** The lane lead no longer starts or follows work. The product envoy still writes the briefs, ranks the goals and decides the outside issues.
+- **Roles.** The lane lead does not start or follow work. The product envoy writes the goal briefs, ranks the goals and decides the outside issues.
 
 ## 3. Rules for each slice
 
@@ -62,7 +62,7 @@ Each ticket follows the `writing-for-agents` skill and passes the `asd-ste100` c
 - **Needs:** "Give the next slice" is on main.
 - **First test:** After a skip to slice C, the next slice is C.
 - **Proof:** Run `lanes-proof` at your commit. The owner skips to C and gets C. An agent with no right gets 403, and the next slice stays A.
-- **Done when:** The pull request is on main, its proof comment is there, and you sent your handoff.
+- **Done when:** The checks of the pull request are green, its proof comment is there, and you sent your handoff. Then stop. The judge merges.
 
 ## 5. The streams
 
@@ -72,7 +72,7 @@ The streams that start at once are Relay, Proof, Record, Foundation, Identity, U
 
 ### Relay
 
-Folder: `tools/kore/src/relay`. Start: starts at once.
+Folder: `tools/kore/src/relay`. Start: at once.
 
 1. **Print the next slice.** It reads the trusted tickets of one goal and prints the slices with no open blocker. Proof: a ticket from an outside account does not show.
 2. **Build a packet.** It joins the goal brief, the slice and the handoffs. Proof: the printed packet holds these three parts only.
@@ -84,7 +84,7 @@ Folder: `tools/kore/src/relay`. Start: starts at once.
 
 ### Proof
 
-Folder: `tools/kore/src/lanes-proof`. Start: starts at once.
+Folder: `tools/kore/src/lanes-proof`. Start: at once.
 
 1. **Start Lanes in Docker Compose.** It starts the image of one commit with its database. Proof: `GET /health` answers, and the command removes all its parts.
 2. **Add two users.** It gives a token to an inside user and an outside user from a mock of Identity. Proof: Lanes accepts both tokens and refuses a changed one.
@@ -94,14 +94,14 @@ Folder: `tools/kore/src/lanes-proof`. Start: starts at once.
 
 ### Record
 
-Folder: `docs`. Start: starts at once.
+Folder: `docs`. Start: at once.
 
 1. **Record the decision.** It replaces the one-lane rule, the envoy order and the start duty of the lane lead. It also ends GitHub as the truth. Proof: the document checks pass and each link opens.
 2. **Land the Lanes words.** It merges the glossary, the capabilities and the charter that this grilling wrote. Proof: the document checks pass and the new terms show in the index.
 
 ### Foundation
 
-Folder: `W`. Start: starts at once.
+Folder: `W`. Start: at once.
 
 1. **Add the flag and an empty answer.** It adds `lanes-wayfinder`, off, and `GET /wayfinder`. Proof: the route answers with the flag on and gives 404 with it off.
 2. **Store a change.** It adds one table that only grows, where the row number is the version. Proof: a change is still there after a restart.
@@ -122,7 +122,7 @@ Folder: `W/goals`. Start: needs Foundation.
 Folder: `W/accept`. Start: needs Foundation.
 
 1. **Accept a slice.** It copies its text and files under one goal. Proof: the copy comes back with the name of the person who accepted it.
-2. **Refuse a slice with no files.** It says which section to add. Proof: the same slice passes after the repair.
+2. **Refuse a slice with no files.** It names the section to add. Proof: the same slice passes after you add the section.
 3. **Refuse a whole service folder.** It names the wide path. Proof: `apps/lanes` gets a refusal and a narrow folder passes.
 4. **Refuse a slice with no proof or end.** It names the section. Proof: the refusal tells the next step.
 5. **Refuse a long sentence.** It uses the `asd-ste100` length limits. Proof: the refusal names the line.
@@ -189,7 +189,7 @@ Folder: `W/review`. Start: needs Foundation.
 
 ### Identity
 
-Folder: `infra/charts/platform-keycloak`. Start: request to Identity, starts at once.
+Folder: `infra/charts/platform-keycloak`. Start: request to Identity, at once.
 
 1. **Add the scope to open a lane.** It gives it to the owner only. Proof: a token with no scope gets 403.
 2. **Add the scope to accept work.** It gives it to the owner and the envoys. Proof: a worker agent gets 403.
@@ -206,7 +206,7 @@ Folder: apps/agent-runtime, in `work`. Start: request to agent-runtime, needs Tu
 
 ### Undercurrent
 
-Folder: apps/undercurrent, in new `wayfinder` folders. Start: request to Undercurrent, starts at once.
+Folder: apps/undercurrent, in new `wayfinder` folders. Start: request to Undercurrent, at once.
 
 1. **Define the graph message.** It writes its schema with one example. Proof: a wrong message gets a refusal.
 2. **Store the graph.** It keeps the last version for each lane. Proof: an older version does not replace a newer one.
@@ -216,7 +216,7 @@ Folder: apps/undercurrent, in new `wayfinder` folders. Start: request to Undercu
 
 ### Reviewer
 
-Folder: `.claude/agents`. Start: request to Factory, starts at once.
+Folder: `.claude/agents`. Start: request to Factory, at once.
 
 1. **Write the injection examples.** It collects ten hostile issues as an eval. Proof: the eval fails with no reviewer role.
 2. **Write the reviewer role.** It has no tools and answers in the fixed form. Proof: all ten examples give a recommendation and no action.
@@ -235,7 +235,7 @@ Each one connects two streams that are on main. They run side by side.
 8. **Add the agent tool for the next slice.** `apps/lanes/mcp`, `next` package. Proof: an agent reads the next slice as itself.
 9. **Add the agent tool to skip.** `apps/lanes/mcp`, `skip` package. Proof: an agent with the token of the owner can skip, and one without it cannot.
 10. **Add the agent tool to accept.** `apps/lanes/mcp`, `accept` package. Proof: an accept through an agent names the owner and the agent.
-11. **Start the sandbox from the trigger.** `W/sandbox`. Proof: a merge starts a sandbox with the correct packet.
+11. **Start the sandbox from the trigger.** `W/sandbox`. Proof: a merge starts a sandbox with the packet of the next slice.
 
 ### Live
 
