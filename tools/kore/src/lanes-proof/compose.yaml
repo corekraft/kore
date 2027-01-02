@@ -22,7 +22,7 @@ services:
       interval: 2s
       retries: 30
     ports:
-      - "127.0.0.1:18081:8081"
+      - "127.0.0.1:${LANES_PROOF_IDENTITY_PORT-18081}:8081"
   github:
     image: node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
     command: ["node", "/app/github-mock.ts"]
@@ -65,7 +65,7 @@ services:
       identity: { condition: service_healthy }
       github: { condition: service_healthy }
     ports:
-      - "127.0.0.1:18080:8080"
+      - "127.0.0.1:${LANES_PROOF_LANES_PORT-18080}:8080"
 
 configs:
   lanes-flags:

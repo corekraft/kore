@@ -6,6 +6,7 @@ import {
   type Runner,
 } from "../runtime/index.js";
 import { lanesProofDownRun } from "./down-run.js";
+import { newRunName } from "./run-name.js";
 
 const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
@@ -16,6 +17,7 @@ const healthTries = 60;
 const notReady = [7, 22, 28, 52, 56];
 const notReached = [7, 28, 52, 56];
 const httpRefusal = 22;
+const buildLockWaitMs = 60 * 60_000;
 export const lanesProofJdbcUrl = `jdbc:${"postgresql"}://db:5432/lanes`;
 
 export interface LanesProofScope {
@@ -23,12 +25,21 @@ export interface LanesProofScope {
   runner: Runner;
   pause?: (ms: number) => Promise<void>;
   withLock?: <T>(operation: () => Promise<T>) => Promise<T>;
+  withBuildLock?: <T>(operation: () => Promise<T>) => Promise<T>;
+  announce?: (line: string) => void;
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
 const checkoutPath = "tools/kore/src/lanes-proof";
 const workingDirLabel = "com.docker.compose.project.working_dir";
+
+const checkoutBuildLock =
+  (root: string) =>
+  <T>(operation: () => Promise<T>) =>
+    withEnvironmentLock(root, "lanes-proof-build", operation, {
+      waitMs: buildLockWaitMs,
+    });
 
 async function refuseOtherRuns(runner: Runner, root: string, commit: string) {
   const listed = await runner.run("docker", [
@@ -74,12 +85,47 @@ export async function lanesProofUp(scope: LanesProofScope) {
     scope.withLock ??
     (<T>(operation: () => Promise<T>) =>
       withEnvironmentLock(hostRoot(), project, operation));
-  return await withLock(() => startLanes(scope));
+  return await withLock(() => startLanes(scope, false));
+}
+
+export async function lanesProofUpBeside(scope: LanesProofScope) {
+  return await startLanes(scope, true);
 }
 
 const gitOutput = async (runner: Runner, root: string, args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
 
-async function startLanes(scope: LanesProofScope) {
+async function refuseMovedCheckout(runner: Runner, root: string, commit: string) {
+  const head = await gitOutput(runner, root, ["rev-parse", "HEAD"]);
+  if (head !== commit) {
+    throw new Error(
+      `HEAD is ${head}, not ${commit}, because the checkout changed while up waited for the build lock. Check out ${commit}, then run \`kore lanes-proof up --beside\` again.`,
+    );
+  }
+  const status = await gitOutput(runner, root, ["status", "--porcelain"]);
+  if (status !== "") {
+    throw new Error(
+      `the checkout has changes made while up waited for the build lock: ${status.split("\n").join(", ")}. Commit or undo them, then run \`kore lanes-proof up --beside\` again.`,
+    );
+  }
+}
+
+async function publishedAddress(
+  run: (args: string[]) => Promise<{ stdout: string }>,
+  service: string,
+  port: number,
+  hint: string,
+) {
+  const published = (await run(["port", service, String(port)])).stdout.trim();
+  const found = /:(\d+)$/.exec(published)?.[1];
+  if (found === undefined) {
+    throw new Error(
+      `Compose printed "${published}" for the port of ${service}. ${hint}`,
+    );
+  }
+  return `http://127.0.0.1:${found}`;
+}
+
+async function startLanes(scope: LanesProofScope, beside: boolean) {
   const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
   const dirty = await gitOutput(runner, root, ["status", "--porcelain"]);
@@ -89,20 +135,30 @@ async function startLanes(scope: LanesProofScope) {
     );
   }
   const commit = await gitOutput(runner, root, ["rev-parse", "HEAD"]);
-  await refuseOtherRuns(runner, root, commit);
+  if (!beside) {
+    await refuseOtherRuns(runner, root, commit);
+  }
+  const name = beside ? newRunName(commit) : project;
+  if (beside) {
+    (scope.announce ?? ((line: string) => process.stderr.write(`${line}\n`)))(
+      `Run ${name} starts. To stop it, run \`kore lanes-proof down ${name}\`.`,
+    );
+  }
   const tag = `${image}:${commit}`;
   const env = {
     ...process.env,
     LANES_IMAGE: tag,
     LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
     LANES_PROOF_JDBC_URL: lanesProofJdbcUrl,
+    ...(beside ? { LANES_PROOF_LANES_PORT: "", LANES_PROOF_IDENTITY_PORT: "" } : {}),
   };
   const run = (args: string[]) =>
-    runner.run(compose, ["-p", project, "-f", file, ...args], { env });
+    runner.run(compose, ["-p", name, "-f", file, ...args], { env });
+  let healthUrl = url;
   const healthy = async () => {
     for (let tries = 1; ; tries += 1) {
       const answered = await runner
-        .run("curl", ["--fail", "--silent", "--max-time", "2", url])
+        .run("curl", ["--fail", "--silent", "--max-time", "2", healthUrl])
         .then(
           () => true,
           (error: { result?: { code: number } }) =>
@@ -115,39 +171,60 @@ async function startLanes(scope: LanesProofScope) {
       }
       if (tries === healthTries) {
         throw new Error(
-          `${url} did not answer after ${healthTries} tries. Run \`${compose} -p ${project} -f ${file} logs lanes\` to read why Lanes stopped.`,
+          `${healthUrl} did not answer after ${healthTries} tries. Run \`${compose} -p ${name} -f ${file} logs lanes\` to read why Lanes stopped.`,
         );
       }
       await (scope.pause ?? sleep)(2000);
     }
   };
+  const buildLock = beside ? (scope.withBuildLock ?? checkoutBuildLock(root)) : <T>(operation: () => Promise<T>) => operation();
+  const build = () =>
+    buildLock(async () => {
+      if (beside) {
+        await refuseMovedCheckout(runner, root, commit);
+      }
+      return await runner.run(
+        "./gradlew",
+        ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
+        { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
+      );
+    });
   const steps: [string, () => Promise<unknown>][] = [
-    ["the clean start", () => run(["down", "--volumes", "--remove-orphans"])],
-    [
-      "the image build",
-      () =>
-        runner.run(
-          "./gradlew",
-          ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
-          { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
-        ),
-    ],
+    ...(beside ? [] : [["the clean start", () => run(["down", "--volumes", "--remove-orphans"])] as [string, () => Promise<unknown>]]),
+    ["the image build", build],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
     ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
     ["the GitHub mock start", () => run(["up", "-d", "--wait", "github"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
+    ...(beside
+      ? [[
+          "the Lanes address",
+          async () => {
+            const address = await publishedAddress(
+              run,
+              "lanes",
+              8080,
+              `Run \`${compose} -p ${name} -f ${file} ps\` to read the ports.`,
+            );
+            healthUrl = `${address}/health`;
+          },
+        ] as [string, () => Promise<unknown>]]
+      : []),
     ["the health check", healthy],
   ];
+  const again = beside ? "up --beside" : "up";
   for (const [label, step] of steps) {
     await step().catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${project} -f ${file} logs\`, correct the cause above, then run \`kore lanes-proof up\` again; up starts clean.`,
+        `lanes-proof up stopped at ${label}: ${cause}. Read the logs with \`${compose} -p ${name} -f ${file} logs\`, correct the cause above, then run \`kore lanes-proof ${again}\` again${beside ? `, which starts a new run. To remove this run, run \`kore lanes-proof down ${name}\`` : "; up starts clean"}.`,
       );
     });
   }
-  return { commit, image: tag, url };
+  return beside
+    ? { run: name, commit, image: tag, url: healthUrl }
+    : { commit, image: tag, url };
 }
 
 export async function lanesProofDown({ root, runner }: LanesProofScope) {
@@ -167,11 +244,15 @@ export async function lanesProofDown({ root, runner }: LanesProofScope) {
 }
 
 export async function lanesProofToken({
+  root,
   runner,
+  run,
   scopes,
   user,
 }: {
+  root?: string | undefined;
   runner: Runner;
+  run?: string | undefined;
   scopes: string | undefined;
   user?: string | undefined;
 }): Promise<string> {
@@ -180,6 +261,22 @@ export async function lanesProofToken({
       "No scopes were given. Run `kore lanes-proof token --scopes read` to get a token that holds the scope read.",
     );
   }
+  const address =
+    run === undefined
+      ? identityUrl
+      : await publishedAddress(
+          (args) =>
+            runner.run(compose, [
+              "-p",
+              run,
+              "-f",
+              join(root ?? "", "tools/kore/src/lanes-proof/compose.yaml"),
+              ...args,
+            ]),
+          "identity",
+          8081,
+          `Run \`${compose} -p ${run} -f ${join(root ?? "", "tools/kore/src/lanes-proof/compose.yaml")} ps\` to read the ports of the run.`,
+        );
   const query = new URLSearchParams({ scope: scopes, ...(user ? { user } : {}) });
   try {
     const answered = await runner.run("curl", [
@@ -188,7 +285,7 @@ export async function lanesProofToken({
       "--show-error",
       "--max-time",
       "2",
-      `${identityUrl}/token?${query}`,
+      `${address}/token?${query}`,
     ]);
     return answered.stdout.trim();
   } catch (error) {
@@ -199,7 +296,7 @@ export async function lanesProofToken({
     if (failed.result !== undefined && notReached.includes(failed.result.code)) {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `The identity mock did not answer at ${identityUrl}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
+        `The identity mock did not answer at ${address}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
       );
     }
     throw error;
@@ -214,7 +311,10 @@ export async function lanesProofCommand(input: {
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
-    const started = await lanesProofUp(scope);
+    const beside = input.parsed?.flags.get("beside") === true;
+    const started = beside
+      ? await lanesProofUpBeside(scope)
+      : await lanesProofUp(scope);
     process.stdout.write(`${JSON.stringify(started, null, 2)}\n`);
     return 0;
   }
@@ -229,10 +329,13 @@ export async function lanesProofCommand(input: {
   }
   if (input.action === "token") {
     const flags = input.parsed?.flags;
+    const run = flags?.get("run");
     const scopes = flags?.get("scopes");
     const user = flags?.get("user");
     const token = await lanesProofToken({
+      root: input.repository.root,
       runner: input.runner,
+      run: typeof run === "string" ? run : undefined,
       scopes: typeof scopes === "string" ? scopes : undefined,
       user: typeof user === "string" ? user : undefined,
     });
