@@ -97,3 +97,32 @@ test("a failed read of the sub-issues names the parent and the command to run", 
     `Could not read the sub-issues of issue ${PARENT}. Run \`gh api repos/corekraft/kore/issues/${PARENT}/sub_issues\` to see the error.`,
   );
 });
+
+test("a failed read of a slice's blockers refuses the whole list, naming that slice", async () => {
+  const gh = vi.fn(async (args: readonly string[]) => {
+    const path = args[args.length - 1] ?? "";
+    if (path.includes("/sub_issues")) {
+      return JSON.stringify([slice(101, owner), slice(102, owner)]);
+    }
+    if (path.includes("/issues/101/")) {
+      throw new Error("HTTP 502");
+    }
+    return JSON.stringify([]);
+  });
+  await expect(nextSlices(PARENT, { owner: OWNER, gh })).rejects.toThrow(
+    "Could not read the blockers of issue 101. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the error.",
+  );
+});
+
+test("a blocker answer that is not a list refuses the whole list, naming that slice", async () => {
+  const gh = vi.fn(async (args: readonly string[]) => {
+    const path = args[args.length - 1] ?? "";
+    if (path.includes("/sub_issues")) {
+      return JSON.stringify([slice(101, owner)]);
+    }
+    return JSON.stringify({ message: "Not Found" });
+  });
+  await expect(nextSlices(PARENT, { owner: OWNER, gh })).rejects.toThrow(
+    "Could not read the blockers of issue 101. The answer is not a list. Run `gh api repos/corekraft/kore/issues/101/dependencies/blocked_by` to see the answer.",
+  );
+});
