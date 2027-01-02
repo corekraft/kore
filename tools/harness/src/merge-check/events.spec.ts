@@ -98,6 +98,19 @@ describe("pullRequestEvents gives each change of one pull request's checks", () 
   });
 });
 
+describe("pullRequestEvents tells each run of a check apart", () => {
+  it("gives an event for a rerun of a finished check, which has its own url", async () => {
+    const rerun: CheckChange = {
+      ...finishedUnit,
+      url: "https://github.com/corekraft/kore/actions/runs/1002",
+    };
+    const events = await collect({
+      changes: feedOf([finishedUnit, rerun]),
+    });
+    expect(events.map((event) => event.url)).toEqual([URL, rerun.url]);
+  });
+});
+
 describe("pullRequestEvents reads the feed as it arrives, and only when the flag is on", () => {
   it("gives a change as the feed delivers it, without waiting for the feed to end", async () => {
     let release: () => void = () => {};

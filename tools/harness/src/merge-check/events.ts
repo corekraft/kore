@@ -39,7 +39,7 @@ export async function* pullRequestEvents(
       continue;
     }
     assertStatus(change);
-    const key = JSON.stringify([change.head, change.name]);
+    const key = JSON.stringify([change.head, change.name, change.url]);
     const state = JSON.stringify([change.status, change.conclusion]);
     if (lastSeen.get(key) === state) {
       continue;
