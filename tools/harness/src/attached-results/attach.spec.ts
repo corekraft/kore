@@ -8,6 +8,8 @@ const PR = 10215;
 const REPO = "corekraft/kore";
 const ROOT = "/repo";
 const COMMENT_URL = `https://github.com/${REPO}/pull/${PR}#issuecomment-1`;
+const EXISTING_URL = `https://github.com/${REPO}/pull/${PR}#issuecomment-2`;
+const OTHER_URL = `https://github.com/${REPO}/pull/${PR}#issuecomment-3`;
 const COMMAND =
   "mise run test-related tools/harness/src/attached-results/attach.spec.ts";
 const SENDER_LINE = "sender: the main session (pr attach)";
@@ -21,9 +23,24 @@ const PASSED: AttachedResult = {
 };
 
 const POSTED: RunResult = { code: 0, stdout: `${COMMENT_URL}\n`, stderr: "" };
+const NO_COMMENTS: RunResult = {
+  code: 0,
+  stdout: '{"comments":[]}',
+  stderr: "",
+};
 
-function portsWith(answer: RunResult = POSTED, env = {}) {
-  const run = vi.fn<Runner["run"]>(async () => answer);
+function listingOf(...comments: { body: string; url: string }[]): RunResult {
+  return { code: 0, stdout: JSON.stringify({ comments }), stderr: "" };
+}
+
+function portsWith(
+  answer: RunResult = POSTED,
+  env = {},
+  listing: RunResult = NO_COMMENTS,
+) {
+  const run = vi.fn<Runner["run"]>(async (_command, args) =>
+    args[0] === "pr" && args[1] === "view" ? listing : answer,
+  );
   const ports: AttachPorts = {
     runner: { run } as Runner,
     env,
@@ -33,8 +50,14 @@ function portsWith(answer: RunResult = POSTED, env = {}) {
   return { ports, run };
 }
 
-function bodyOf(run: ReturnType<typeof portsWith>["run"]): string {
-  const args = run.mock.calls[0]?.[1] ?? [];
+type RunMock = ReturnType<typeof portsWith>["run"];
+
+function postsOf(run: RunMock) {
+  return run.mock.calls.filter(([, args]) => args[1] === "comment");
+}
+
+function bodyOf(run: RunMock): string {
+  const args = postsOf(run)[0]?.[1] ?? [];
   return args[args.indexOf("--body") + 1] ?? "";
 }
 
@@ -49,7 +72,7 @@ describe("attachResult: the record reaches GitHub as one pull request comment", 
 
     await attachResult(ports, PR, PASSED);
 
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(postsOf(run)).toHaveLength(1);
     expect(run).toHaveBeenCalledWith(
       "gh",
       [
@@ -76,7 +99,7 @@ describe("attachResult: the record reaches GitHub as one pull request comment", 
 
     await attachResult(ports, PR, PASSED);
 
-    expect(run.mock.calls.map(([command]) => command)).toEqual(["gh"]);
+    expect(run.mock.calls.map(([command]) => command)).toEqual(["gh", "gh"]);
   });
 });
 
@@ -122,6 +145,69 @@ describe("attachResult: the comment holds the record that the test run wrote", (
   });
 });
 
+describe("attachResult: a record that GitHub already holds is not posted twice", () => {
+  it("returns the link of the comment that holds the same record, and posts nothing", async () => {
+    const first = portsWith();
+    await attachResult(first.ports, PR, PASSED);
+    const sent = bodyOf(first.run);
+    const again = portsWith(
+      POSTED,
+      {},
+      listingOf({ body: sent, url: EXISTING_URL }),
+    );
+
+    await expect(attachResult(again.ports, PR, PASSED)).resolves.toBe(
+      EXISTING_URL,
+    );
+    expect(postsOf(again.run)).toHaveLength(0);
+  });
+
+  it("posts the record when the listed comments hold other text", async () => {
+    const { ports, run } = portsWith(
+      POSTED,
+      {},
+      listingOf({ body: "another comment", url: OTHER_URL }),
+    );
+
+    await expect(attachResult(ports, PR, PASSED)).resolves.toBe(COMMENT_URL);
+    expect(postsOf(run)).toHaveLength(1);
+  });
+
+  it("refuses and posts nothing when GitHub cannot list the comments", async () => {
+    const { ports, run } = portsWith(
+      POSTED,
+      {},
+      {
+        code: 1,
+        stdout: "",
+        stderr: "HTTP 502: Bad Gateway",
+      },
+    );
+
+    await expect(attachResult(ports, PR, PASSED)).rejects.toThrow(
+      /could not read the comments.*nothing is posted.*HTTP 502/s,
+    );
+    expect(postsOf(run)).toHaveLength(0);
+  });
+
+  it("refuses and posts nothing when the comment list is not JSON", async () => {
+    const { ports, run } = portsWith(
+      POSTED,
+      {},
+      {
+        code: 0,
+        stdout: "<html>",
+        stderr: "",
+      },
+    );
+
+    await expect(attachResult(ports, PR, PASSED)).rejects.toThrow(
+      "not JSON, so nothing is posted",
+    );
+    expect(postsOf(run)).toHaveLength(0);
+  });
+});
+
 describe("attachResult: a refused record attaches nothing", () => {
   it("says that nothing is attached when GitHub refuses the comment", async () => {
     const { ports, run } = portsWith({
@@ -133,7 +219,7 @@ describe("attachResult: a refused record attaches nothing", () => {
     await expect(attachResult(ports, PR, PASSED)).rejects.toThrow(
       /nothing is attached.*HTTP 404.*gh auth status/s,
     );
-    expect(run).toHaveBeenCalledTimes(1);
+    expect(postsOf(run)).toHaveLength(1);
   });
 
   it("refuses a record with no full commit, and posts nothing", async () => {

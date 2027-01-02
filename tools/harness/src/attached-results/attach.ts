@@ -53,6 +53,43 @@ function reasonOf(stderr: string): string {
   return stderr.trim() === "" ? NO_REASON : stderr.trim();
 }
 
+interface ListedComment {
+  body: string;
+  url: string;
+}
+
+function commentsOf(stdout: string, pr: number): ListedComment[] {
+  let listed: unknown;
+  try {
+    listed = JSON.parse(stdout);
+  } catch {
+    throw new CommandError(
+      `gh printed the comments of PR #${pr} in a form that is not JSON, so nothing is posted. Run \`gh pr view ${pr} --json comments\` to check it, then attach the result again.`,
+    );
+  }
+  const { comments = [] } = (listed ?? {}) as { comments?: ListedComment[] };
+  return comments;
+}
+
+async function postedLinkOf(
+  ports: AttachPorts,
+  pr: number,
+  body: string,
+): Promise<string | undefined> {
+  const listed = await ports.runner.run(
+    "gh",
+    ["pr", "view", String(pr), "--repo", ports.repo, "--json", "comments"],
+    { cwd: ports.root },
+  );
+  if (listed.code !== 0) {
+    throw new CommandError(
+      `gh could not read the comments on PR #${pr}, so nothing is posted: ${reasonOf(listed.stderr)}. Check \`gh auth status\` and the pull request number, then attach the result again.`,
+    );
+  }
+  return commentsOf(listed.stdout, pr).find((comment) => comment.body === body)
+    ?.url;
+}
+
 export async function attachResult(
   ports: AttachPorts,
   pr: number,
@@ -63,6 +100,10 @@ export async function attachResult(
   const signed = signedBody(ports.env, COMMAND, bodyOf(result));
   if ("error" in signed) {
     throw new CommandError(signed.error);
+  }
+  const posted = await postedLinkOf(ports, pr, signed.body);
+  if (posted !== undefined) {
+    return posted;
   }
   const done = await ports.runner.run(
     "gh",
