@@ -252,6 +252,7 @@ const checkNeeds = new RegExp(
     "flag-service-flagger",
     "validate-catalogs",
     "undercurrent",
+    "undercurrent-frontend",
     "static-checks",
     "unit-kore-shard-1",
     "unit-kore-shard-2",
@@ -591,7 +592,8 @@ test("check.yml runs the fast set, the scans and the release image build only", 
     "mise exec python@3.13.5 -- python3 -B -m unittest discover -s tools/image-secret-scan",
     "bash .github/scripts/resolve-check-range.sh",
     "bash .github/scripts/build-release-images.sh",
-    "mise exec java@temurin-25.0.2+10.0.LTS -- mise run test-undercurrent",
+    "mise exec java@temurin-25.0.2+10.0.LTS -- sh scripts/check.sh bff",
+    "sh scripts/check.sh frontend",
     "npm exec -- playwright-core install chromium-headless-shell",
     "npm run test:layout",
     "mise run test-lanes",
@@ -616,21 +618,95 @@ test("check.yml runs the fast set, the scans and the release image build only", 
   ]);
 });
 
-test("the undercurrent job installs the browser and then runs the layout test, with no way to skip it", () => {
+test("the undercurrent-frontend job installs the browser and then runs the layout test, and neither Undercurrent job can skip its checks", () => {
   const text = check();
-  const job = text.slice(
+  const bff = text.slice(
     text.indexOf("\n  undercurrent:\n"),
+    text.indexOf("\n  undercurrent-frontend:\n"),
+  );
+  const frontend = text.slice(
+    text.indexOf("\n  undercurrent-frontend:\n"),
     text.indexOf("\n  flag-service:\n"),
   );
-  const checks = job.indexOf("mise run test-undercurrent");
-  const install = job.indexOf(
+  const checks = bff.indexOf("sh scripts/check.sh bff");
+  const frontendChecks = frontend.indexOf("run: sh scripts/check.sh frontend");
+  const install = frontend.indexOf(
     "run: npm exec -- playwright-core install chromium-headless-shell",
   );
-  const layout = job.indexOf("run: npm run test:layout");
+  const layout = frontend.indexOf("run: npm run test:layout");
   assert.ok(checks > 0, "the job runs the Undercurrent checks");
-  assert.ok(install > checks, "the browser install follows the checks");
+  assert.ok(frontendChecks > 0, "the frontend job runs the frontend checks");
+  assert.ok(install > frontendChecks, "the browser install follows the checks");
   assert.ok(layout > install, "the layout test follows the browser install");
-  assert.doesNotMatch(job.slice(checks), /^\s+(if|continue-on-error):/m);
+  assert.doesNotMatch(
+    bff.slice(checks),
+    /^\s+(if|continue-on-error):/m,
+  );
+  assert.doesNotMatch(
+    frontend.slice(frontendChecks),
+    /^\s+(if|continue-on-error):/m,
+  );
+});
+
+const runUndercurrentGuard = (needs, undercurrent) =>
+  spawnSync(
+    "bash",
+    [
+      "-ec",
+      stepRun(
+        checkJob("check"),
+        "Fail unless every changed Undercurrent job ran and passed",
+      ),
+    ],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        NEEDS: JSON.stringify(needs),
+        UNDERCURRENT: undercurrent,
+      },
+    },
+  );
+
+test("check.yml fails when a changed Undercurrent job failed, skipped, cancelled or was missing", () => {
+  const passed = {
+    undercurrent: { result: "success" },
+    "undercurrent-frontend": { result: "success" },
+  };
+  for (const [label, needs] of [
+    ["failed undercurrent", { ...passed, undercurrent: { result: "failure" } }],
+    [
+      "skipped undercurrent-frontend",
+      { ...passed, "undercurrent-frontend": { result: "skipped" } },
+    ],
+    ["cancelled job", { ...passed, undercurrent: { result: "cancelled" } }],
+    ["missing job", { undercurrent: { result: "success" } }],
+  ]) {
+    const run = runUndercurrentGuard(needs, "true");
+    assert.notEqual(
+      run.status,
+      0,
+      `check.yml passed the Undercurrent guard for a ${label}; it must fail with stdout: ${run.stdout} stderr: ${run.stderr}`,
+    );
+  }
+  const skipped = runUndercurrentGuard(
+    {
+      undercurrent: { result: "skipped" },
+      "undercurrent-frontend": { result: "skipped" },
+    },
+    "false",
+  );
+  assert.equal(
+    skipped.status,
+    0,
+    `check.yml failed the Undercurrent guard when no Undercurrent change applies; stdout: ${skipped.stdout} stderr: ${skipped.stderr}`,
+  );
+  const success = runUndercurrentGuard(passed, "true");
+  assert.equal(
+    success.status,
+    0,
+    `check.yml failed the Undercurrent guard when both jobs passed; stdout: ${success.stdout} stderr: ${success.stderr}`,
+  );
 });
 
 test("the flag-service job of check.yml and of full.yml each has timeout-minutes 25", () => {

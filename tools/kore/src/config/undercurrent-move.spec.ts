@@ -99,7 +99,8 @@ test("reads the undercurrent-images flag in images.yml when that workflow exists
 test("runs the Undercurrent checks in the check workflow behind a path filter for apps/undercurrent", async () => {
   const check = await read(".github/workflows/check.yml");
   assert.match(check, /\^\(apps\/undercurrent\//);
-  assert.match(check, /mise run test-undercurrent/);
+  assert.match(check, /sh scripts\/check\.sh bff/);
+  assert.match(check, /sh scripts\/check\.sh frontend/);
 });
 
 test("defines the mise task that runs the Undercurrent checks in apps/undercurrent", async () => {
