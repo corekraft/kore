@@ -64,18 +64,19 @@ test("the judge role and the network rules name the same judge bridge", async ()
   assert.equal(networkBridge, judgeBridge);
 });
 
-test("no VM bridge forwards a new connection to the judge bridge", async () => {
+test("the forward chain drops each new connection to the judge bridge before any VM rule accepts one", async () => {
   const template = await readHost(
     "roles/epyc-network/templates/nftables.conf.j2",
   );
-  assert.ok(
-    template
-      .split("\n")
-      .map((line) => line.trim())
-      .includes(
-        'iifname "{{ vm.bridge }}" oifname != { {% for other in epyc_vms %}"{{ other.bridge }}", {% endfor %}"{{ epyc_network_judge_bridge }}" } accept',
-      ),
+  const lines = template.split("\n").map((line) => line.trim());
+  const drop = lines.indexOf(
+    'oifname "{{ epyc_network_judge_bridge }}" ct state new drop',
   );
+  const vmEgress = lines.indexOf(
+    'iifname "{{ vm.bridge }}" oifname != { {% for other in epyc_vms %}"{{ other.bridge }}"{{ ", " if not loop.last else "" }}{% endfor %} } accept',
+  );
+  assert.ok(drop >= 0, "the drop line exists");
+  assert.ok(vmEgress > drop, "the drop comes before the VM egress rule");
 });
 
 test("the judge bridge gets DNS and DHCP from the host", async () => {

@@ -58,8 +58,9 @@ same with the flag off. A flag that the overlay does not name is off.
 
 The judge role runs in the play of kore-epyc in `infra/hosts/vps/epyc.yaml`, and it makes
 the VM `kore-judge` there. The host kore-vps expired, so it no longer answers. The
-`--judge` option of `identities.sh` takes the host that reaches the VM, so use
-`--judge debian@kore-epyc`. The decision
+`--judge` option of `identities.sh` takes the host that reaches the VM. The script
+runs `incus exec` on that host without sudo, so the user there needs Incus access. That
+access on kore-epyc is not proven. The decision
 [The judge machine moves from kore-vps to kore-epyc, because the old server expired](../domains/factory/decisions/0531-the-judge-machine-moves-from-kore-vps-to-kore-epyc-because-the-old-server-expired.md)
 records the move.
 
