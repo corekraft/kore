@@ -111,6 +111,30 @@ class StartSliceTest {
     }
 
     @Test
+    fun `refuses a slice whose accepted text names an open blocker`() {
+        accept(slice = "write-example", text = "the text", blockers = listOf("define-kinds"))
+        val before = changes.lastVersion()
+
+        val outcome = starts.start(slice = "write-example", key = "key-1", caller = "agent") as StartOutcome.Refused
+
+        assertThat(outcome.error.code).isEqualTo("open-blocker")
+        assertThat(changes.lastVersion()).isEqualTo(before)
+    }
+
+    @Test
+    fun `refuses the same key from another caller and gives no text`() {
+        accept(slice = "define-kinds", text = "the text")
+        starts.start(slice = "define-kinds", key = "key-1", caller = "agent")
+        val before = changes.lastVersion()
+
+        val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "other-agent") as StartOutcome.Refused
+
+        assertThat(outcome.error.code).isEqualTo("slice-already-started")
+        assertThat(outcome.error.message).doesNotContain("the text")
+        assertThat(changes.lastVersion()).isEqualTo(before)
+    }
+
+    @Test
     fun `refuses a slice that has no accepted text`() {
         val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
 
@@ -131,8 +155,8 @@ class StartSliceTest {
         assertThat(startedChanges()).isEmpty()
     }
 
-    private fun accept(slice: String, text: String) {
-        changes.append("slice-accepted", mapOf("slice" to slice, "text" to text, "goal" to "prove-the-example-goal", "title" to "t", "files" to listOf("a.kt"), "blockers" to emptyList<String>(), "by" to "owner"), "owner")
+    private fun accept(slice: String, text: String, blockers: List<String> = emptyList()) {
+        changes.append("slice-accepted", mapOf("slice" to slice, "text" to text, "goal" to "prove-the-example-goal", "title" to "t", "files" to listOf("a.kt"), "blockers" to blockers, "by" to "owner"), "owner")
     }
 
     private fun blockerAdded(slice: String, blocker: String) {

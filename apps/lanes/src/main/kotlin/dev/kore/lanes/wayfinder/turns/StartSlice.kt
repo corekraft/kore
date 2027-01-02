@@ -63,9 +63,12 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
     private fun openBlockers(log: List<StoredChange>, slice: String): List<String> {
         val finished = log.filter { it.kind == SLICE_FINISHED }.map { it.body["slice"].toString() }.toSet()
         val open = linkedSetOf<String>()
-        log.filter { (it.kind == BLOCKER_ADDED || it.kind == BLOCKER_REMOVED) && it.body.isSlice(slice) }.forEach {
-            val blocker = it.body["blocker"].toString()
-            if (it.kind == BLOCKER_ADDED) open.add(blocker) else open.remove(blocker)
+        log.filter { it.kind in BLOCKER_KINDS && it.body.isSlice(slice) }.forEach {
+            when (it.kind) {
+                SLICE_ACCEPTED -> (it.body["blockers"] as? List<*>)?.forEach { blocker -> open.add(blocker.toString()) }
+                BLOCKER_ADDED -> open.add(it.body["blocker"].toString())
+                else -> open.remove(it.body["blocker"].toString())
+            }
         }
         return open.filter { it !in finished }
     }
@@ -86,7 +89,7 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
         ErrorBody(
             code = "slice-already-started",
             message = "The slice `$slice` already started at version $version, so its text is final. Nothing was stored.",
-            next = "Read the text that the start of `$slice` gave. To start another slice, call the start of that slice.",
+            next = "Only the caller that started `$slice`, with the same Idempotency-Key, gets its text again. To start another slice, call the start of that slice.",
         )
 
     private fun openBlocker(slice: String, blockers: List<String>) =
@@ -111,6 +114,7 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
         const val SLICE_FINISHED = "slice-finished"
         const val BLOCKER_ADDED = "blocker-added"
         const val BLOCKER_REMOVED = "blocker-removed"
+        private val BLOCKER_KINDS = setOf(SLICE_ACCEPTED, BLOCKER_ADDED, BLOCKER_REMOVED)
         private const val VERSION_STALE = "version-stale"
         private const val TEXT = "text"
         private const val KEY = "key"
