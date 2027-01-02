@@ -147,6 +147,10 @@ read_group_run_flag() {
     | if type == "boolean" then (if . then "on" else "off" end)
       else error("main-group-run is not true or false") end
   ' "$overlay" 2>&1)" || status=$?
+  if [ "$status" -eq 0 ] && [ -z "$out" ]; then
+    out="the file holds no JSON value"
+    status=1
+  fi
   if [ "$status" -ne 0 ]; then
     error_text="The release gate cannot read the flag main-group-run in $overlay: $(one_line "$out"). Fix that file, then start release.yaml again."
     return 1
@@ -251,7 +255,11 @@ check_workflow() {
         wait_on "" "$commit" "$workflow has no push run on $commit"
       else
         waiting+=("${scope}$workflow has no push run on $commit")
-        add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
+        if [ "$group_run" = 1 ]; then
+          add_advice "If $commit has no group run, a new release run does not clear it. Run main-suite.yml on $commit, wait for its group run to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
+        else
+          add_advice "If $commit has no push run, a new release run does not clear it. Wait for its push run on main to end with success, then start release.yaml again, or ask owner-main how to clear release pull request #$pull_number."
+        fi
       fi
       return
     fi

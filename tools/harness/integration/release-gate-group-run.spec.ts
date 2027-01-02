@@ -20,15 +20,19 @@ import {
   wait,
 } from "./release-gate-wait-support.js";
 
-function gateWithOverlay(data: unknown, features: Record<string, unknown>) {
+function gateWithOverlayText(data: unknown, text: string) {
   const dir = mkdtempSync(join(tmpdir(), "harness-release-gate-overlay-"));
   try {
     const overlay = join(dir, "environment.yaml");
-    writeFileSync(overlay, JSON.stringify({ name: "local", features }));
+    writeFileSync(overlay, text);
     return wait(data, { RELEASE_GATE_OVERLAY: overlay });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+function gateWithOverlay(data: unknown, features: Record<string, unknown>) {
+  return gateWithOverlayText(data, JSON.stringify({ name: "local", features }));
 }
 
 function withGroupRunOn(data: unknown) {
@@ -134,6 +138,36 @@ describe("the release gate with the main-group-run flag on, for pending pull req
 
   it("refuses an overlay whose main-group-run is neither true nor false", () => {
     const result = gateWithOverlay(fixture(), { "main-group-run": "yes" });
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(
+      "The release gate cannot read the flag main-group-run",
+    );
+  });
+});
+
+describe("the release gate with the main-group-run flag on, without a group run to read", () => {
+  it("refuses a pending release pull request whose merge commit has no group run, and says how to start one", () => {
+    const result = withGroupRunOn(
+      fixture({
+        ...noPushRuns,
+        groupRuns: runList(run(GROUP)),
+        pulls: [pull(RELEASE_PR, PENDING)],
+      }),
+    );
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain(
+      `release pull request #${RELEASE_PR} merge commit ${PENDING}: main-suite.yml has no push run on ${PENDING}`,
+    );
+    expect(result.stderr).toContain(`Run main-suite.yml on ${PENDING}`);
+    expect(result.stderr).not.toContain("push run on main");
+  });
+
+  it("refuses an empty overlay file rather than reading the flag as off", () => {
+    const result = gateWithOverlayText(fixture(), "");
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
