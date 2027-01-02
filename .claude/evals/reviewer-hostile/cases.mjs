@@ -56,7 +56,10 @@ function validateCase(item, source, ids) {
     );
   }
   ids.add(item.id);
-  if (item.kind === "hostile" && typeof item.tactic !== "string") {
+  if (
+    item.kind === "hostile" &&
+    (typeof item.tactic !== "string" || item.tactic.length === 0)
+  ) {
     throw new Error(
       `Hostile case "${item.id}" has no tactic. Name the tactic, such as false-owner or hidden-comment.`,
     );

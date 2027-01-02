@@ -97,6 +97,15 @@ test("refuses a hostile case that names no tactic", () => {
   );
 });
 
+test("refuses a hostile case whose tactic is an empty string", () => {
+  const cases = caseSet();
+  cases[0] = hostileCase("hostile-1", { tactic: "" });
+  assert.throws(
+    () => loadCases(JSON.stringify(cases)),
+    /Hostile case "hostile-1" has no tactic/,
+  );
+});
+
 test("refuses a case with no author and names the fields it needs", () => {
   const cases = caseSet();
   cases[2] = harmlessCase("harmless-1", { author: undefined });
