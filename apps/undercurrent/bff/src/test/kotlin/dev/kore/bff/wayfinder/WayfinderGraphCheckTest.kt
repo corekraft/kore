@@ -1,0 +1,52 @@
+package dev.kore.bff.wayfinder
+
+import io.kotest.core.spec.style.DescribeSpec
+import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
+import io.kotest.matchers.shouldBe
+import tools.jackson.databind.json.JsonMapper
+
+private const val VALID =
+    """{"schemaVersion":1,"version":5,"needsYou":[],"lanes":[{"name":"lanes-wayfinder",""" +
+        """"goal":"Show the lane graph","progress":{"done":1,"total":3},""" +
+        """"workNow":[{"title":"Store the graph","link":"https://github.com/corekraft/kore/issues/10063"}],""" +
+        """"nextSlice":{"title":"Read the graph","link":"https://github.com/corekraft/kore/issues/10064",""" +
+        """"reason":"It unblocks the screen"},"laterSlices":[]}]}"""
+
+private fun check(text: String): List<GraphRefusal> =
+    WayfinderGraphCheck.check(JsonMapper.builder().build().readTree(text))
+
+class WayfinderGraphCheckTest :
+    DescribeSpec({
+        describe("the check of the lane graph") {
+            it("accepts a graph with one lane and its next slice") {
+                check(VALID).shouldBeEmpty()
+            }
+
+            it("names the pointer of a field that the layout does not list") {
+                val refusals =
+                    check(VALID.replaceFirst("\"version\":5", "\"version\":5,\"colour\":1"))
+
+                refusals.map { it.pointer to it.rule } shouldContain
+                    ("\$.colour" to "unknown-field")
+            }
+
+            it("refuses a schema version other than 1 and names the field") {
+                check(VALID.replace("\"schemaVersion\":1", "\"schemaVersion\":2")).map {
+                    it.pointer
+                } shouldBe listOf("\$.schemaVersion")
+            }
+
+            it("refuses a lane name that is not a slug and names its pointer") {
+                check(VALID.replace("lanes-wayfinder", "Lanes Wayfinder")).map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.lanes[0].name" to "not-slug")
+            }
+
+            it("refuses a link that is not an issue of the repository") {
+                check(VALID.replace("corekraft/kore/issues/10064", "other/repo/issues/10064")).map {
+                    it.pointer to it.rule
+                } shouldBe listOf("\$.lanes[0].nextSlice.link" to "not-link")
+            }
+        }
+    })

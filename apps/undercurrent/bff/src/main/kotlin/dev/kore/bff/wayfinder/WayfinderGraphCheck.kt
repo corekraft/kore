@@ -1,0 +1,162 @@
+package dev.kore.bff.wayfinder
+
+import tools.jackson.databind.JsonNode
+
+data class GraphRefusal(
+    val pointer: String,
+    val rule: String,
+    val fix: String,
+)
+
+private val TOP_FIELDS = setOf("schemaVersion", "version", "lanes", "needsYou")
+private val LANE_FIELDS = setOf("name", "goal", "progress", "workNow", "nextSlice", "laterSlices")
+private val PROGRESS_FIELDS = setOf("done", "total")
+private val SLICE_FIELDS = setOf("title", "link")
+private val NOTE_FIELDS = setOf("title", "link", "reason")
+private val SLUG = Regex("^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$")
+private val LINK = Regex("^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$")
+private val MARKS = listOf("ghp_", "github_pat_", "-----BEGIN", "/home/", "/Users/", "~/")
+private const val TITLE_MAX = 120
+private const val REASON_MAX = 240
+
+object WayfinderGraphCheck {
+    fun check(json: JsonNode): List<GraphRefusal> {
+        val found = mutableListOf<GraphRefusal>()
+        if (!shape(json, TOP_FIELDS, "\$", found)) return found
+        if (json.get("schemaVersion")?.takeIf { it.isIntegralNumber }?.asLong() != 1L) {
+            found += GraphRefusal("\$.schemaVersion", "schema-version", SCHEMA_FIX)
+        }
+        whole(json.get("version"), "\$.version", found)
+        list(json.get("lanes"), "\$.lanes", found) { lane, pointer -> lane(lane, pointer, found) }
+        list(json.get("needsYou"), "\$.needsYou", found) { item, pointer ->
+            slice(item, pointer, NOTE_FIELDS, found)
+        }
+        return found
+    }
+
+    private fun lane(
+        node: JsonNode,
+        pointer: String,
+        found: MutableList<GraphRefusal>,
+    ) {
+        if (!shape(node, LANE_FIELDS, pointer, found)) return
+        pattern(node.get("name"), "$pointer.name", SLUG, "not-slug", SLUG_FIX, found)
+        text(node.get("goal"), "$pointer.goal", TITLE_MAX, found)
+        val progress = "$pointer.progress"
+        if (shape(node.get("progress"), PROGRESS_FIELDS, progress, found)) {
+            whole(node.get("progress").get("done"), "$progress.done", found)
+            whole(node.get("progress").get("total"), "$progress.total", found)
+        }
+        list(node.get("workNow"), "$pointer.workNow", found) { slice, at ->
+            slice(slice, at, SLICE_FIELDS, found)
+        }
+        node
+            .get("nextSlice")
+            ?.takeUnless { it.isNull }
+            ?.let {
+                slice(it, "$pointer.nextSlice", NOTE_FIELDS, found)
+            }
+        list(node.get("laterSlices"), "$pointer.laterSlices", found) { slice, at ->
+            slice(slice, at, SLICE_FIELDS, found)
+        }
+    }
+
+    private fun slice(
+        node: JsonNode,
+        pointer: String,
+        names: Set<String>,
+        found: MutableList<GraphRefusal>,
+    ) {
+        if (!shape(node, names, pointer, found)) return
+        text(node.get("title"), "$pointer.title", TITLE_MAX, found)
+        pattern(node.get("link"), "$pointer.link", LINK, "not-link", LINK_FIX, found)
+        if ("reason" in names) text(node.get("reason"), "$pointer.reason", REASON_MAX, found)
+    }
+
+    private fun shape(
+        node: JsonNode?,
+        names: Set<String>,
+        pointer: String,
+        found: MutableList<GraphRefusal>,
+    ): Boolean {
+        if (node == null || !node.isObject) {
+            found += GraphRefusal(pointer, "not-object", "Send an object at $pointer.")
+            return false
+        }
+        names
+            .filter { node.get(it) == null }
+            .forEach { found += GraphRefusal("$pointer.$it", "missing-field", "Add $it.") }
+        node
+            .properties()
+            .map { it.key }
+            .filter { it !in names }
+            .forEach {
+                found +=
+                    GraphRefusal(
+                        "$pointer.$it",
+                        "unknown-field",
+                        "Remove $it. The layout names only ${names.sorted().joinToString(", ")}.",
+                    )
+            }
+        return true
+    }
+
+    private fun list(
+        node: JsonNode?,
+        pointer: String,
+        found: MutableList<GraphRefusal>,
+        each: (JsonNode, String) -> Unit,
+    ) {
+        if (node == null || !node.isArray) {
+            found += GraphRefusal(pointer, "not-list", "Send a list at $pointer, empty if none.")
+            return
+        }
+        node.forEachIndexed { index, item -> each(item, "$pointer[$index]") }
+    }
+
+    private fun whole(
+        node: JsonNode?,
+        pointer: String,
+        found: MutableList<GraphRefusal>,
+    ) {
+        if (node == null || !node.isIntegralNumber || node.asLong() < 0) {
+            found += GraphRefusal(pointer, "not-whole-number", "Send a whole number of 0 or more.")
+        }
+    }
+
+    private fun text(
+        node: JsonNode?,
+        pointer: String,
+        max: Int,
+        found: MutableList<GraphRefusal>,
+    ) {
+        val value = node?.takeIf { it.isString }?.asString()
+        when {
+            value == null || value.isEmpty() || value.length > max -> {
+                found += GraphRefusal(pointer, "not-text", "Send text of 1 to $max characters.")
+            }
+
+            MARKS.any { value.contains(it) } -> {
+                found += GraphRefusal(pointer, "token-or-path", TOKEN_FIX)
+            }
+        }
+    }
+
+    private fun pattern(
+        node: JsonNode?,
+        pointer: String,
+        regex: Regex,
+        rule: String,
+        fix: String,
+        found: MutableList<GraphRefusal>,
+    ) {
+        val value = node?.takeIf { it.isString }?.asString()
+        if (value == null || !regex.matches(value)) found += GraphRefusal(pointer, rule, fix)
+    }
+}
+
+private const val SCHEMA_FIX = "Set schemaVersion to the integer 1."
+private const val SLUG_FIX = "Use a lowercase name of 1 to 40 letters, digits and hyphens."
+private const val LINK_FIX =
+    "Use an issue or pull request link of https://github.com/corekraft/kore/."
+private const val TOKEN_FIX = "Remove the token, path or key. Send the text again."
