@@ -400,9 +400,11 @@ export function report(results, meta = {}) {
   if (meta.head) lines.push(`head ${meta.head}`);
   if (meta.diagnostic)
     lines.push(
-      "diagnostic run of one case: counts for no measure, adds no history line",
+      `diagnostic run ${meta.diagnostic}: counts for no measure, adds no history line`,
     );
   if (meta.saved) lines.push(`judge answers saved to ${meta.saved}`);
+  if (meta.factorySaved)
+    lines.push(`role answers saved to ${meta.factorySaved}`);
   for (const result of results) {
     const mark = result.hit ? "hit " : "miss";
     const cost =
@@ -416,23 +418,49 @@ export function report(results, meta = {}) {
 }
 
 export function lightRecord(results, meta) {
-  const lines = [
-    "# Light judge answers",
-    "",
+  return answerRecord(
+    "Light judge answers",
     meta.diagnostic
       ? "Diagnostic run of one case. It counts for no measure."
       : "Full run of the light cases. It counts toward the measure.",
+    results,
+    meta,
+  );
+}
+
+function factoryRecord(results, meta) {
+  return answerRecord(
+    "Factory role answers",
+    meta.diagnostic
+      ? `Diagnostic run ${meta.diagnostic}. It counts for no measure.`
+      : `Full run, ${SKILL_SAMPLES} samples per case.`,
+    results.flatMap(({ name, request, runs }) =>
+      runs.map((run, index) => ({
+        ...run,
+        name: `${name} (sample ${index + 1} of ${runs.length})`,
+        request,
+      })),
+    ),
+    meta,
+  );
+}
+
+function answerRecord(title, scope, results, meta) {
+  const lines = [
+    `# ${title}`,
+    "",
+    scope,
     "",
     `- Run at: ${meta.at}`,
     `- Head: ${meta.head}`,
     `- Model: ${meta.model}`,
     `- Claude: ${meta.version}`,
   ];
-  for (const result of results) lines.push(...lightCaseLines(result));
+  for (const result of results) lines.push(...answerLines(result));
   return `${lines.join("\n")}\n`;
 }
 
-function lightCaseLines(result) {
+function answerLines(result) {
   const { calls = [], answer, error } = result.transcript ?? {};
   return [
     "",
@@ -776,7 +804,11 @@ export async function runEvals(deps) {
         factoryRun(testCase, agent),
       ),
     );
-    return majority("factory", testCase.name, grades);
+    return {
+      ...majority("factory", testCase.name, grades),
+      request: testCase.prompt,
+      runs: grades,
+    };
   });
   let judge;
   const judgeAgent = () => {
@@ -972,8 +1004,8 @@ function dirtyOutside(path, seeded) {
   return changed.length > 0 && changed;
 }
 
-function saveLightRecord(root, name, text) {
-  const dir = join(root, ".kore", "eval-light");
+function saveAnswerRecord(root, name, text, kind) {
+  const dir = join(root, ".kore", `eval-${kind}`);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, name);
   writeFileSync(path, text);
@@ -1005,7 +1037,7 @@ export function realDeps() {
     readJson: (name) => JSON.parse(readFileSync(join(EVALS_DIR, name), "utf8")),
     readDiff: (name) =>
       readFileSync(join(EVALS_DIR, "principles-review", name), "utf8"),
-    saveRecord: (name, text) => saveLightRecord(root, name, text),
+    saveRecord: (name, text, kind) => saveAnswerRecord(root, name, text, kind),
     repoSkills: readdirSync(join(root, "skills")),
     write: (text) => process.stdout.write(text),
     now: () => new Date(),
@@ -1074,23 +1106,39 @@ export async function main(argv, deps) {
     readDiff: deps.readDiff,
     repoSkills: deps.repoSkills,
   });
-  const diagnostic = caseName !== undefined || samples < SKILL_SAMPLES;
+  const diagnostic =
+    caseName !== undefined
+      ? "of one case"
+      : samples < SKILL_SAMPLES
+        ? `with ${samples} of ${SKILL_SAMPLES} samples per case`
+        : undefined;
+  const factoryResults = results.filter((result) => result.kind === "factory");
+  const savesRecord = kinds.includes("light") || factoryResults.length > 0;
   const meta = {
     version: deps.version(),
     model: modelsOf(kinds),
-    ...(kinds.includes("light") ? { head: deps.head() } : {}),
-    ...(diagnostic ? { diagnostic: true } : {}),
+    ...(savesRecord ? { head: deps.head() } : {}),
+    ...(diagnostic ? { diagnostic } : {}),
   };
-  if (kinds.includes("light")) {
+  if (savesRecord) {
     const at = deps.now().toISOString();
     const name = `${diagnostic ? "diagnostic" : "run"}-${at.replace(/[:.]/g, "-")}.md`;
-    meta.saved = deps.saveRecord(
-      name,
-      lightRecord(
-        results.filter((result) => result.kind === "light"),
-        { ...meta, at },
-      ),
-    );
+    const head = { ...meta, at };
+    if (kinds.includes("light"))
+      meta.saved = deps.saveRecord(
+        name,
+        lightRecord(
+          results.filter((result) => result.kind === "light"),
+          head,
+        ),
+        "light",
+      );
+    if (factoryResults.length > 0)
+      meta.factorySaved = deps.saveRecord(
+        name,
+        factoryRecord(factoryResults, head),
+        "factory",
+      );
   }
   if (!argv.includes("--no-history") && !diagnostic) {
     const entry = {

@@ -305,21 +305,74 @@ const roleDeps = (calls) => ({
   version: () => "2.1.319 (Claude Code)",
   now: () => new Date("2027-01-02T00:00:00.000Z"),
   historyFile: "/nonexistent/kore-eval/history.jsonl",
+  head: () => "0123abc",
+  saveRecord: () => "/repo/.kore/eval-factory/run.md",
   write: () => {},
 });
 
-test("--role runs the cases of one role, and --samples 1 runs each once and keeps no history", async () => {
+test("--role runs the cases of one role, and --samples 1 runs each once, saves a record and keeps no history", async () => {
   const calls = [];
+  const saved = [];
+  const written = [];
   const status = await main(
     ["--kind", "factory", "--role", "reader", "--samples", "1"],
-    roleDeps(calls),
+    {
+      ...roleDeps(calls),
+      saveRecord: (name, text, kind) => {
+        saved.push({ name, text, kind });
+        return `/repo/.kore/eval-${kind}/${name}`;
+      },
+      write: (text) => written.push(text),
+    },
   );
   assert.equal(status, 0);
+  assert.deepEqual(
+    saved.map(({ name, kind }) => [name, kind]),
+    [["diagnostic-2027-01-02T00-00-00-000Z.md", "factory"]],
+  );
+  for (const part of [
+    "Diagnostic run with 1 of 3 samples per case. It counts for no measure.",
+    "- Head: 0123abc",
+    "## reader: reads (sample 1 of 1)",
+    `Request: ${CASE.prompt}`,
+    "Result: hit",
+    "Grader reason: ok",
+    "Waits.",
+  ])
+    assert.ok(saved[0].text.includes(part), part);
+  const output = written.join("");
+  assert.match(
+    output,
+    /^diagnostic run with 1 of 3 samples per case: counts for no measure, adds no history line$/m,
+  );
+  assert.match(
+    output,
+    /^role answers saved to \/repo\/\.kore\/eval-factory\/diagnostic-2027/m,
+  );
+  assert.doesNotMatch(output, /one case/);
   const roleRuns = calls.filter((args) => args.includes("--agent"));
   assert.deepEqual(
     roleRuns.map((args) => args[args.indexOf("--agent") + 1]),
     ["reader"],
   );
+});
+
+test("a full factory run saves every sample's answer, so a miss can be read after the run", async () => {
+  const saved = [];
+  await main(["--kind", "factory", "--role", "reader", "--no-history"], {
+    ...roleDeps([]),
+    saveRecord: (name, text) => {
+      saved.push({ name, text });
+      return name;
+    },
+  });
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].name, "run-2027-01-02T00-00-00-000Z.md");
+  assert.match(saved[0].text, /^Full run, 3 samples per case\.$/m);
+  for (const sample of [1, 2, 3])
+    assert.ok(
+      saved[0].text.includes(`## reader: reads (sample ${sample} of 3)`),
+    );
 });
 
 test("--role and --samples refuse a value they cannot use before any run", async () => {
