@@ -23,6 +23,16 @@ services:
       retries: 30
     ports:
       - "127.0.0.1:18081:8081"
+  github:
+    image: node:26.15.1-alpine3.24@sha256:dd6f241b9c59c6b93629e3b597f4581a834bce342b9834a68cd6cb264abe113f
+    command: ["node", "/app/github-mock.ts"]
+    volumes:
+      - ./github-mock.ts:/app/github-mock.ts:ro
+      - ./github-issues.json:/app/github-issues.json:ro
+    healthcheck:
+      test: node -e "fetch('http://127.0.0.1:8082/health').then((answer) => answer.ok || process.exit(1), () => process.exit(1))"
+      interval: 2s
+      retries: 30
   migrate:
     image: ${LANES_IMAGE:-kore-lanes-proof:none}
     entrypoint:
@@ -46,12 +56,14 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
       LANES_PLATFORM_ISSUER: "http://identity:8081"
       LANES_PLATFORM_JWK_SET_URI: "http://identity:8081/jwks"
+      LANES_GITHUB_BASE_URL: "http://github:8082"
     configs:
       - source: lanes-flags
         target: /etc/kore/flags/flags.json
     depends_on:
       db: { condition: service_healthy }
       identity: { condition: service_healthy }
+      github: { condition: service_healthy }
     ports:
       - "127.0.0.1:18080:8080"
 
