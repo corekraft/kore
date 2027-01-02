@@ -24,10 +24,28 @@ class StartSliceTest {
     private val changes: ChangeLog = InMemoryChangeLog(Clock.systemUTC())
     private val starts = SliceStarts(changes, writeTo(changes))
 
+    private fun start(slice: String, key: String, caller: String) = starts.start(slice, key, caller, changes.lastVersion())
+
+    @Test
+    fun `refuses a late retry that names a version before a newer change and stores nothing`() {
+        accept(slice = "define-kinds", text = "first text")
+        val asked = changes.lastVersion()
+        accept(slice = "define-kinds", text = "changed text")
+        val before = changes.lastVersion()
+
+        val late = starts.start(slice = "define-kinds", key = "key-1", caller = "agent", version = asked) as StartOutcome.Refused
+
+        assertThat(late.error.code).isEqualTo("version-stale")
+        assertThat(startedChanges()).isEmpty()
+        assertThat(changes.lastVersion()).isEqualTo(before)
+        val current = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
+        assertThat(current.text).isEqualTo("changed text")
+    }
+
     @Test
     fun `keeps the started text when the accepted text changes after the start`() {
         accept(slice = "define-kinds", text = "first text")
-        val started = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
+        val started = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
 
         accept(slice = "define-kinds", text = "changed text")
 
@@ -39,7 +57,7 @@ class StartSliceTest {
     fun `starts a free slice with its accepted text and gives the new version`() {
         accept(slice = "define-kinds", text = "the text")
 
-        val started = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
+        val started = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
 
         assertThat(started.text).isEqualTo("the text")
         assertThat(started.version).isEqualTo(changes.lastVersion())
@@ -51,7 +69,7 @@ class StartSliceTest {
         blockerAdded(slice = "write-example", blocker = "define-kinds")
         val before = changes.lastVersion()
 
-        val outcome = starts.start(slice = "write-example", key = "key-1", caller = "agent") as StartOutcome.Refused
+        val outcome = start(slice = "write-example", key = "key-1", caller = "agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("open-blocker")
         assertThat(outcome.error.message).contains("define-kinds")
@@ -64,7 +82,7 @@ class StartSliceTest {
         blockerAdded(slice = "write-example", blocker = "define-kinds")
         finished(slice = "define-kinds")
 
-        val outcome = starts.start(slice = "write-example", key = "key-1", caller = "agent")
+        val outcome = start(slice = "write-example", key = "key-1", caller = "agent")
 
         assertThat(outcome).isInstanceOf(StartOutcome.Started::class.java)
     }
@@ -75,7 +93,7 @@ class StartSliceTest {
         blockerAdded(slice = "write-example", blocker = "define-kinds")
         blockerRemoved(slice = "write-example", blocker = "define-kinds")
 
-        val outcome = starts.start(slice = "write-example", key = "key-1", caller = "agent")
+        val outcome = start(slice = "write-example", key = "key-1", caller = "agent")
 
         assertThat(outcome).isInstanceOf(StartOutcome.Started::class.java)
     }
@@ -83,10 +101,10 @@ class StartSliceTest {
     @Test
     fun `refuses a slice that already started under another key and appends no change`() {
         accept(slice = "define-kinds", text = "the text")
-        starts.start(slice = "define-kinds", key = "key-1", caller = "agent")
+        start(slice = "define-kinds", key = "key-1", caller = "agent")
         val before = changes.lastVersion()
 
-        val outcome = starts.start(slice = "define-kinds", key = "key-2", caller = "agent") as StartOutcome.Refused
+        val outcome = start(slice = "define-kinds", key = "key-2", caller = "agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("slice-already-started")
         assertThat(changes.lastVersion()).isEqualTo(before)
@@ -95,11 +113,11 @@ class StartSliceTest {
     @Test
     fun `gives the first start again for the same key and appends no change`() {
         accept(slice = "define-kinds", text = "the text")
-        val first = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
+        val first = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Started
         accept(slice = "define-kinds", text = "changed text")
         val before = changes.lastVersion()
 
-        val again = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Replayed
+        val again = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Replayed
 
         assertThat(again.version).isEqualTo(first.version)
         assertThat(again.text).isEqualTo("the text")
@@ -111,7 +129,7 @@ class StartSliceTest {
         accept(slice = "write-example", text = "the text", blockers = listOf("define-kinds"))
         val before = changes.lastVersion()
 
-        val outcome = starts.start(slice = "write-example", key = "key-1", caller = "agent") as StartOutcome.Refused
+        val outcome = start(slice = "write-example", key = "key-1", caller = "agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("open-blocker")
         assertThat(changes.lastVersion()).isEqualTo(before)
@@ -120,10 +138,10 @@ class StartSliceTest {
     @Test
     fun `refuses the same key from another caller and gives no text`() {
         accept(slice = "define-kinds", text = "the text")
-        starts.start(slice = "define-kinds", key = "key-1", caller = "agent")
+        start(slice = "define-kinds", key = "key-1", caller = "agent")
         val before = changes.lastVersion()
 
-        val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "other-agent") as StartOutcome.Refused
+        val outcome = start(slice = "define-kinds", key = "key-1", caller = "other-agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("slice-already-started")
         assertThat(outcome.error.message).doesNotContain("the text")
@@ -132,7 +150,7 @@ class StartSliceTest {
 
     @Test
     fun `refuses a slice that has no accepted text`() {
-        val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
+        val outcome = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("slice-not-accepted")
         assertThat(startedChanges()).isEmpty()
@@ -142,7 +160,7 @@ class StartSliceTest {
     fun `refuses a slice whose accepted blockers are not a list and stores no slice-started`() {
         changes.append("slice-accepted", mapOf("slice" to "define-kinds", "text" to "the text", "blockers" to "write-example"), "owner")
 
-        val outcome = starts.start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
+        val outcome = start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("blockers-unreadable")
         assertThat(startedChanges()).isEmpty()
@@ -156,12 +174,12 @@ class StartSliceTest {
             writeTo(changes).append(key, kind, body, caller, expectedVersion)
         }
 
-        val outcome = SliceStarts(changes, racing).start(slice = "define-kinds", key = "key-1", caller = "agent") as StartOutcome.Refused
+        val outcome = SliceStarts(changes, racing).start(slice = "define-kinds", key = "key-1", caller = "agent", version = changes.lastVersion()) as StartOutcome.Refused
 
         assertThat(outcome.error.code).isEqualTo("start-raced")
         assertThat(startedChanges()).isEmpty()
 
-        val retried = SliceStarts(changes, writeTo(changes)).start(slice = "define-kinds", key = "key-1", caller = "agent")
+        val retried = SliceStarts(changes, writeTo(changes)).start(slice = "define-kinds", key = "key-1", caller = "agent", version = changes.lastVersion())
 
         assertThat(retried).isInstanceOf(StartOutcome.Started::class.java)
         assertThat(startedChanges()).hasSize(1)
@@ -190,7 +208,7 @@ class StartSliceControllerTest {
     fun `answers 404 and asks no gate while the lanes-wayfinder flag is off`() {
         val controller = StartSliceController(gate, { false }, SliceStarts(changes, writeTo(changes)))
 
-        val response = controller.start("define-kinds", "Bearer any-token", "key-1")
+        val response = controller.start("define-kinds", "Bearer any-token", "key-1", 1L)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         verifyNoInteractions(gate)
@@ -201,10 +219,21 @@ class StartSliceControllerTest {
         val controller = StartSliceController(gate, { flagName -> flagName == "lanes-wayfinder" }, SliceStarts(changes, writeTo(changes)))
         given(gate.check("Bearer any-token", "make-claim")).willReturn(GateVerdict.Admitted("agent"))
 
-        val response = controller.start("define-kinds", "Bearer any-token", null)
+        val response = controller.start("define-kinds", "Bearer any-token", null, 1L)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat((response.body as ErrorBody).message).contains("Idempotency-Key")
+    }
+
+    @Test
+    fun `answers 400 and names the version parameter when the call has no version`() {
+        val controller = StartSliceController(gate, { flagName -> flagName == "lanes-wayfinder" }, SliceStarts(changes, writeTo(changes)))
+        given(gate.check("Bearer any-token", "make-claim")).willReturn(GateVerdict.Admitted("agent"))
+
+        val response = controller.start("define-kinds", "Bearer any-token", "key-1", null)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).message).contains("version")
     }
 
     @Test
@@ -213,7 +242,7 @@ class StartSliceControllerTest {
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
         given(gate.check("Bearer any-token", "make-claim")).willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, error))
 
-        val response = controller.start("define-kinds", "Bearer any-token", "key-1")
+        val response = controller.start("define-kinds", "Bearer any-token", "key-1", 1L)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
         assertThat(response.body).isEqualTo(error)
@@ -225,7 +254,7 @@ class StartSliceControllerTest {
         changes.append("slice-accepted", mapOf("slice" to "define-kinds", "text" to "the text", "blockers" to emptyList<String>()), "owner")
         given(gate.check("Bearer any-token", "make-claim")).willReturn(GateVerdict.Admitted("agent"))
 
-        val response = controller.start("define-kinds", "Bearer any-token", "key-1")
+        val response = controller.start("define-kinds", "Bearer any-token", "key-1", 1L)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CREATED)
         assertThat(response.body).isEqualTo(StartedSlice(slice = "define-kinds", text = "the text", version = 2))
@@ -236,7 +265,7 @@ class StartSliceControllerTest {
         val controller = StartSliceController(gate, { flagName -> flagName == "lanes-wayfinder" }, SliceStarts(NoDatabaseChangeLog(), writeTo(changes)))
         given(gate.check("Bearer any-token", "make-claim")).willReturn(GateVerdict.Admitted("agent"))
 
-        val response = controller.start("define-kinds", "Bearer any-token", "key-1")
+        val response = controller.start("define-kinds", "Bearer any-token", "key-1", 1L)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         assertThat((response.body as ErrorBody).code).isEqualTo("not-enabled")

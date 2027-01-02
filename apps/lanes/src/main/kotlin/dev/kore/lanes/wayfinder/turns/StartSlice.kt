@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 data class StartedSlice(val slice: String, val text: String, val version: Long)
@@ -41,11 +42,12 @@ fun interface SliceWrite {
 
 class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite) {
     @Synchronized
-    fun start(slice: String, key: String, caller: String): StartOutcome {
-        val version = changes.lastVersion()
-        val log = changes.read(version)
+    fun start(slice: String, key: String, caller: String, version: Long): StartOutcome {
+        val current = changes.lastVersion()
+        val log = changes.read(current)
         log.firstOrNull { it.kind == SLICE_STARTED && it.body.isSlice(slice) && it.body[KEY] == key && it.caller == caller }
             ?.let { return replayed(slice, it) }
+        if (version != current) return refused(versionStale(version, current))
         val accepted = log.lastOrNull { it.kind == SLICE_ACCEPTED && it.body.isSlice(slice) } ?: return refused(notAccepted(slice))
         val text = accepted.body[TEXT] as? String ?: return refused(notAccepted(slice))
         if (accepted.body["blockers"] !is List<*>) return refused(blockersUnreadable(slice))
@@ -53,7 +55,7 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
             ?.let { return refused(alreadyStarted(slice, it.version)) }
         val blockers = openBlockers(log, slice)
         if (blockers.isNotEmpty()) return refused(openBlocker(slice, blockers))
-        return when (val appended = write.append(key, SLICE_STARTED, mapOf("slice" to slice, TEXT to text, KEY to key), caller, version)) {
+        return when (val appended = write.append(key, SLICE_STARTED, mapOf("slice" to slice, TEXT to text, KEY to key), caller, current)) {
             is KeyedAppend.Stored -> StartOutcome.Started(slice, text, appended.change.version)
             is KeyedAppend.Replayed -> StartOutcome.Replayed(slice, text, appended.change.version)
             is KeyedAppend.Refused ->
@@ -106,6 +108,13 @@ class SliceStarts(private val changes: ChangeLog, private val write: SliceWrite)
             next = "Finish each blocker first, or remove it from `$slice` with a blocker-removed change. Then call the start of `$slice` again.",
         )
 
+    private fun versionStale(asked: Long, current: Long) =
+        ErrorBody(
+            code = "version-stale",
+            message = "The call starts from version $asked, but the log is at version $current, so nothing was stored.",
+            next = "Read GET /wayfinder, then call the start again with the version it gives. The same Idempotency-Key can be used, because nothing was stored.",
+        )
+
     private fun raced(slice: String) =
         ErrorBody(
             code = "start-raced",
@@ -154,6 +163,7 @@ class StartSliceController(
         @PathVariable slice: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         @RequestHeader(IDEMPOTENCY_KEY_HEADER, required = false) idempotencyKey: String?,
+        @RequestParam("version", required = false) version: Long?,
     ): ResponseEntity<*> {
         if (!isOn(WayfinderController.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, MAKE_CLAIM_SCOPE)
@@ -162,8 +172,9 @@ class StartSliceController(
         if (idempotencyKey.isNullOrEmpty() || idempotencyKey.length > MAX_KEY_CHARACTERS) {
             return ResponseEntity.badRequest().body(badKey())
         }
+        if (version == null) return ResponseEntity.badRequest().body(badVersion())
         return try {
-            when (val outcome = starts.start(slice, idempotencyKey, caller)) {
+            when (val outcome = starts.start(slice, idempotencyKey, caller, version)) {
                 is StartOutcome.Started ->
                     ResponseEntity.status(HttpStatus.CREATED).body(StartedSlice(outcome.slice, outcome.text, outcome.version))
                 is StartOutcome.Replayed ->
@@ -174,6 +185,13 @@ class StartSliceController(
             ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(unavailable.error)
         }
     }
+
+    private fun badVersion() =
+        ErrorBody(
+            code = "bad-request",
+            message = "The call has no version. Send the query parameter version with the version that GET /wayfinder gives. Nothing was stored.",
+            next = "Read GET /wayfinder, then call the start again with ?version=<that version>.",
+        )
 
     private fun badKey() =
         ErrorBody(
