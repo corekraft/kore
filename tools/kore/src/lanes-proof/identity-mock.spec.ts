@@ -13,9 +13,8 @@ function claimsOf(token: string): Record<string, unknown> {
 }
 
 test("a token with the scope read holds the audience lanes, azp, sub and the scope", () => {
-  const mock = new IdentityMock(issuer);
   expect(
-    claimsOf(mock.token({ scopes: ["read"], user: "inside-user" })),
+    claimsOf(signingMock.token({ scopes: ["read"], user: "inside-user" })),
   ).toMatchObject({
     aud: "lanes",
     azp: expect.any(String),
@@ -63,11 +62,7 @@ test("the lanes service reads the key set of the identity mock, and mounts the f
 });
 
 test("the token route refuses a request with no scope, and names the scope to send", () => {
-  const answer = answerOf(
-    new IdentityMock(issuer),
-    "/token",
-    new URLSearchParams(),
-  );
+  const answer = answerOf(signingMock, "/token", new URLSearchParams());
   expect(answer.status).toBe(400);
   expect(answer.body).toContain("scope=read");
 });
