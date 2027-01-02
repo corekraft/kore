@@ -6,10 +6,8 @@ import dev.kore.lanes.security.BearerGate
 import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.ChangeLog
 import dev.kore.lanes.wayfinder.ChangeLogUnavailable
-import dev.kore.lanes.wayfinder.InMemoryChangeLog
 import dev.kore.lanes.wayfinder.KeyedAppend
 import dev.kore.lanes.wayfinder.StoredChange
-import java.time.Clock
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.mockito.BDDMockito.given
@@ -18,19 +16,20 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.http.HttpStatus
 
 class AddBlockerTest {
-    private val changes: ChangeLog = InMemoryChangeLog(Clock.systemUTC())
+    private val changes = mock(ChangeLog::class.java)
     private val keyed = mock(KeyedChangeWriter::class.java)
     private val blockers = AddBlocker(changes, keyed)
     private val link = mapOf("slice" to "write-example", "blocker" to "define-kinds")
+    private val at = "2027-01-02T10:00:00Z"
 
     @Test
     fun `shows the link on both slices after slice 1 blocks slice 2`() {
-        acceptSlice("define-kinds")
-        acceptSlice("write-example")
+        logOf(accepted("define-kinds", "write-example"))
         given(keyed.append("key-1", "blocker-added", link, "caller", 2L))
-            .willAnswer { KeyedAppend.Stored(changes.append("blocker-added", it.getArgument(2), "caller")) }
+            .willReturn(KeyedAppend.Stored(StoredChange(3L, "blocker-added", link, "caller", at)))
 
         val added = blockers.add("write-example", "key-1", "define-kinds", 2L, "caller")
+        logOf(accepted("define-kinds", "write-example") + StoredChange(3L, "blocker-added", link, "caller", at))
 
         assertThat(added).isEqualTo(AddOutcome.Added("write-example", "define-kinds", 3L))
         assertThat(blockers.linksOf("write-example"))
@@ -41,7 +40,7 @@ class AddBlockerTest {
 
     @Test
     fun `refuses a slice that no accepted change names, and sends nothing to the keyed writer`() {
-        acceptSlice("define-kinds")
+        logOf(accepted("define-kinds"))
 
         val added = blockers.add("ghost", "key-1", "define-kinds", 1L, "caller") as AddOutcome.Refused
 
@@ -52,7 +51,7 @@ class AddBlockerTest {
 
     @Test
     fun `refuses a blocker that no accepted change names, and sends nothing to the keyed writer`() {
-        acceptSlice("write-example")
+        logOf(accepted("write-example"))
 
         val added = blockers.add("write-example", "key-1", "typo", 1L, "caller") as AddOutcome.Refused
 
@@ -62,10 +61,9 @@ class AddBlockerTest {
 
     @Test
     fun `gives the version of the first link again when its key comes back`() {
-        acceptSlice("define-kinds")
-        acceptSlice("write-example")
-        val stored = StoredChange(3L, "blocker-added", link, "caller", "2027-01-02T10:00:00Z")
-        given(keyed.append("key-1", "blocker-added", link, "caller", 2L)).willReturn(KeyedAppend.Replayed(stored))
+        logOf(accepted("define-kinds", "write-example"))
+        given(keyed.append("key-1", "blocker-added", link, "caller", 2L))
+            .willReturn(KeyedAppend.Replayed(StoredChange(3L, "blocker-added", link, "caller", at)))
 
         val added = blockers.add("write-example", "key-1", "define-kinds", 2L, "caller")
 
@@ -74,8 +72,7 @@ class AddBlockerTest {
 
     @Test
     fun `passes the key refusal of the keyed writer on unchanged`() {
-        acceptSlice("define-kinds")
-        acceptSlice("write-example")
+        logOf(accepted("define-kinds", "write-example"))
         val refusal = ErrorBody(code = "key-reused", message = "m", next = "n")
         given(keyed.append("key-1", "blocker-added", link, "caller", 2L)).willReturn(KeyedAppend.Refused(refusal))
 
@@ -84,13 +81,19 @@ class AddBlockerTest {
 
     @Test
     fun `refuses to read the links of a slice that no accepted change names`() {
+        logOf(accepted("define-kinds"))
+
         val links = blockers.linksOf("ghost") as LinksOutcome.UnknownSlice
 
         assertThat(links.error.code).isEqualTo("unknown-slice")
     }
 
-    private fun acceptSlice(slice: String) {
-        changes.append("slice-accepted", mapOf("slice" to slice, "goal" to "g"), "owner")
+    private fun accepted(vararg slices: String): List<StoredChange> =
+        slices.mapIndexed { index, slice -> StoredChange(index + 1L, "slice-accepted", mapOf("slice" to slice, "goal" to "g"), "owner", at) }
+
+    private fun logOf(entries: List<StoredChange>) {
+        given(changes.lastVersion()).willReturn(entries.size.toLong())
+        given(changes.read(entries.size.toLong())).willReturn(entries)
     }
 }
 
