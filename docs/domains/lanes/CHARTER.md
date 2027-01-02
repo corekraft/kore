@@ -18,6 +18,9 @@ The decision is
 It refines
 [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md).
 
+[Wayfinder orders the accepted work, and the merge of each turn starts the next](../../decisions/0516-wayfinder-orders-the-accepted-work-and-the-merge-of-each-turn-starts-the-next.md)
+refines both for the work order, the lanes of a product and the start of work.
+
 Read [`AGENTS.md`](../../../AGENTS.md), then the
 [context map](../context-map.md), then the
 [product lanes terms](../product-lanes.md), then this charter, then this

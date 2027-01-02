@@ -12,7 +12,7 @@ capabilities:
       flag-reason: "The flag of this capability comes with its first implementation ticket.",
       products: [lanes],
       items: [],
-      decided-by: [318],
+      decided-by: [318, 516],
       environments: {},
     },
     {
@@ -23,12 +23,12 @@ capabilities:
       flag-reason: "The flag of this capability comes with its first implementation ticket.",
       products: [lanes],
       items: [],
-      decided-by: [318],
+      decided-by: [516],
       environments: {},
     },
     {
       id: weights-and-queues,
-      title: "The owner sets one weight for each product, an envoy orders its queue, and a free slot goes to the product furthest below its share",
+      title: "The owner sets one weight for each product, a product ranks its goals, Wayfinder orders its queue, and a free slot goes to the product furthest below its share",
       status: decided,
       flag: none,
       flag-reason: "The flag of this capability comes with its first implementation ticket.",
@@ -100,8 +100,8 @@ capabilities:
 A capability enters this file when the first ticket names it, with its slug and
 its state, as
 [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md)
-requires. The eight capabilities above are each decided by
+requires. Each of these capabilities except `turn-relay` comes from
 [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md).
 Each one's flag comes with its first implementation ticket.
 
-`turn-relay` came later, from the [Wayfinder plan](../../../infra/plans/29-wayfinder.md). The ticket that names the other seven, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).
+`turn-relay` comes from [Wayfinder orders the accepted work, and the merge of each turn starts the next](../../decisions/0516-wayfinder-orders-the-accepted-work-and-the-merge-of-each-turn-starts-the-next.md), which also changes `wayfinder`. The ticket that names the other seven, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).

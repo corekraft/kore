@@ -5,7 +5,7 @@ last-verified: 2027-01-01
 
 # Research: evidence for the design of Wayfinder
 
-Ticket: none yet. This note is part of the Wayfinder shaping on the branch `research/wayfinder-shape`. The code lines are from commit `eb630a04b7`. The note gives trade-offs. It gives no recommendation.
+Ticket: [spec(lanes): Wayfinder is the trusted, ordered graph of work, and the merge of each turn starts the next](https://github.com/corekraft/kore/issues/10042). This note is part of the Wayfinder shaping. The code lines are from commit `eb630a04b7`. The note gives trade-offs. It gives no recommendation.
 
 The web facts come from search summaries of the named pages. Nobody read the full pages for this note. Check a web fact on its page before you build on it. The one exception is the payload schema of an edited issue, which the main session checked.
 
@@ -17,8 +17,8 @@ The web facts come from search summaries of the named pages. Nobody read the ful
 4. **No person can get a Lanes token today.** An agent that acts for the owner calls as itself. Thus Wayfinder records the agent, not the owner. Section 4 gives the evidence.
 5. **Undercurrent must not scan.** The owner of a subject pushes it ([Undercurrent charter](../domains/undercurrent/CHARTER.md), lines 40 to 41 and 81 to 83). The settled direct read is a pull, which is new for this service.
 6. **Shape C does not fit the settled entry rule.** Shape C makes a merge the accept. The settled rule makes one API call the accept. Shape C fits only if that API call makes the commit.
-7. **A third rule says that GitHub is the truth.** The [work shape decision](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) says so (line 60). The new decision must change it too, beside the two rules that the plan names.
-8. **The present code puts work in the queue with no accept.** The queue shows each open leaf with the product label, from any author. `next-claim` can grant such a leaf when no stored order exists. The commit is `84d99df2c4`, and its [ticket](https://github.com/corekraft/kore/issues/9538) is still open.
+7. **A third rule says that GitHub is the truth.** The [Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) says so (line 60). The new decision must change it too, beside the two rules that the plan names.
+8. **The present code puts work in the queue with no accept.** The queue shows each open leaf with the product label, from any author. `next-claim` can grant such a leaf when no stored order exists. The commit is `84d99df2c4`, and its [feat(lanes): a new issue enters the queue with no session, and the queue names each missing label](https://github.com/corekraft/kore/issues/9538) is still open.
 
 ## 1. Order
 
@@ -47,7 +47,7 @@ The web facts come from search summaries of the named pages. Nobody read the ful
 - **The harness ready list** sorts by priority, unblock count, age and number ([lanes-ready.ts](../../tools/harness/src/queue/lanes-ready.ts) lines 63 to 93). The unblock count includes indirect work. With a ranking, the sort is class, score, unblock count, age and number. Edges for a shared file do not count ([unblock.ts](../../tools/harness/src/queue/unblock.ts) line 22).
 - **Critical path.** The harness has a longest-chain function with a number tie-break. It returns nothing when the graph has a cycle ([critical-path.ts](../../tools/harness/src/plan/graph-rules/critical-path.ts) lines 59 to 113).
 - **Cycles.** The harness finds each cycle with strongly connected components and names the links to remove ([cycles.ts](../../tools/harness/src/plan/graph-rules/cycles.ts)).
-- **The decision.** The [work shape decision](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) already sets a sort (lines 45 to 49).
+- **The decision.** The [Work is shaped as decision, contract, flagged implementation, live proof and activation](../decisions/0192-work-is-shaped-as-decision-contract-flagged-implementation-live-proof-and-activation.md) already sets a sort (lines 45 to 49).
 - **Lanes has two orders.** `GET /queues` shows the stored list and then the other open leaves by number ([QueueView.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/queues/QueueView.kt) lines 40 to 41). `POST /next-claim` reads only the stored list when that list is not empty ([NextClaimController.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/claims/NextClaimController.kt) lines 239 to 245). One function must give both answers if two readers must agree.
 
 ### Cycle handling: three choices
@@ -80,7 +80,7 @@ A blocker edge is not the only reason that two ready slices are unsafe together.
 | Same file or folder | The harness reports an error for two open, unblocked tickets that share a path and have no link ([shared-file.ts](../../tools/harness/src/plan/graph-rules/shared-file.ts) lines 4 to 60). The [issue tracker rules](../agents/issue-tracker.md) define `## Files` and `edge:hot-file` (lines 50 to 56) | A path list for each slice, compared by prefix |
 | A file that most changes touch | 43 commits from 2026-12-18 changed `apps/lanes/README.md` or `apps/lanes/flags.yaml` (`git log` on the two paths) | A list of shared registry files, or a merge rule for them |
 | Two products share a file | A shared-file link between products is refused. A contract ticket is necessary (`shared-file.ts` lines 70 to 93) | The product of each slice |
-| A wrong or absent file list | [The side-by-side spec](https://github.com/corekraft/kore/issues/9814) asks how to handle it | A check of the result against the list |
+| A wrong or absent file list | [spec(lanes): Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814) asks how to handle it | A check of the result against the list |
 | Database migration versions | Lanes migrations carry ticket numbers as versions, and [Migrate.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/migration/Migrate.kt) does not set `outOfOrder`. The Flyway default is false ([Out of order setting](https://documentation.red-gate.com/flyway/reference/configuration/flyway-namespace/flyway-out-of-order-setting)). A lower version that merges later can fail | A rule that one migration slice of a service runs at a time, or versions set at merge |
 | Same work, or work already built | The side-by-side spec reports one case of each on 2026-12-30 | A judgment by a lead or an envoy |
 | A narrow resource | The same spec names heavy test runs, live proofs and reviews, each with its own limit | A count and a limit for each resource |
@@ -154,7 +154,7 @@ Today one eligible candidate costs up to four REST reads. It also costs one page
 | `queues` | A version for each product, a refusal of a stale version, safe repeats ([QueueBoard.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/queues/QueueBoard.kt) lines 33 to 55) | It orders leaves, not goals, and has no pin and no caller. Only weights and slots write the audit log. The lock works in one process only |
 | `claims` | One open claim for each leaf in the database, safe repeats, sandbox start ([Lanes starts the sandbox of a claim and binds the claim to its holder](../domains/lanes/decisions/0476-lanes-starts-the-sandbox-of-a-claim-and-binds-the-claim-to-its-holder.md)) | `POST /claims` fixes the product and the lane to `lanes` ([ClaimsController.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/claims/ClaimsController.kt) lines 545 to 547). A claim stores no work definition |
 | `requests` | The states of a request. A goal is near to an accepted request | Requests live in memory and hold no issue body ([Request.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/requests/Request.kt) lines 7 to 19, [Lanes README](../../apps/lanes/README.md) line 52) |
-| `lane_records` | A brief and a state for each product, versioned, at most 32 KiB, with a check for secrets | It has no record for one slice. The handover needs one |
+| `lane_records` | A brief and a state for each product, versioned, at most 32 KiB, with a check for secrets | It has no record for one slice. The handoff needs one |
 | `work` | A give call with the ticket number and the hash ([LaneTicketWork.kt](../../apps/lanes/src/main/kotlin/dev/kore/lanes/work/LaneTicketWork.kt) lines 12 to 18) | No route calls it in the main code. It sends no copy of the text |
 | MCP server | Six tools that send the token of the caller | The application does not include the module ([MCP README](../../apps/lanes/mcp/README.md) line 16). It has no accept tool |
 | agent-runtime `work` | `TicketSources` is a seam for a second text source (`Seams.kt` lines 17 to 21) | It needs the accepted copy, or a hash from Wayfinder on each path. It sends title and body to the sandbox only, with no brief (`StoredTicketWork.kt` lines 153 to 163) |
@@ -173,11 +173,11 @@ The service offers no action ([Undercurrent charter](../domains/undercurrent/CHA
 - **Clients.** Only an agent client can ask for the audience `lanes` ([agent-clients.yaml](../../infra/charts/platform-keycloak/templates/agent-clients.yaml) lines 16 and 41 to 51). The only declared clients are two test clients for kore-local ([local values](../../infra/environments/local/values/platform-keycloak.yaml)). The flag `lanes-token-scopes` is off in local and nonprod.
 - **The owner.** The [Kore CLI client](../../infra/charts/platform-keycloak/templates/cli-client.yaml) has no `lanes` audience. The [Kore terminal client](../../infra/charts/platform-keycloak/templates/agent-runtime-owner-client.yaml) has the audience `agent-runtime` only.
 - **The envoy.** The queue route accepts only the caller that `lanes.envoy-of.<product>` names. The main configuration names an example product only ([application.yaml](../../apps/lanes/src/main/resources/application.yaml) lines 20 to 22).
-- **On behalf of the owner.** An agent acts for a person only by token exchange ([agent identity decision](../domains/identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md)). The chart turns the exchange off for a client with an audience (`agent-clients.yaml` line 94). The [consent decision](../domains/identity/decisions/0437-lanes-gives-tickets-under-a-consent-of-the-signed-in-person.md) is a second pattern. The service calls as itself under a recorded permit.
+- **On behalf of the owner.** An agent acts for a person only by token exchange ([Agents have their own identity for each role and act for a person only by token exchange](../domains/identity/decisions/0310-agents-have-their-own-identity-for-each-role-and-act-for-a-person-only-by-token-exchange.md)). The chart turns the exchange off for a client with an audience (`agent-clients.yaml` line 94). The [Lanes gives tickets under a consent of the signed-in person](../domains/identity/decisions/0437-lanes-gives-tickets-under-a-consent-of-the-signed-in-person.md) is a second pattern. The service calls as itself under a recorded permit.
 - **Grants.** The Lanes main code calls no Grants API. The flag `grants-service` is off in each environment.
 - **MCP.** No MCP tool reaches a running service from the Lanes application.
 
-The open ticket for this part is [the grants for Lanes callers and the sign-in for the lanes view](https://github.com/corekraft/kore/issues/7730).
+The open ticket for this part is [request(identity): the grants for Lanes callers and the sign-in for the lanes view (request from Lanes)](https://github.com/corekraft/kore/issues/7730).
 
 ## 5. Storage
 
@@ -186,10 +186,10 @@ The open ticket for this part is [the grants for Lanes callers and the sign-in f
 - Lanes has a PostgreSQL database claim with backup and `Retain`, for kore-local only ([lanes.yaml](../../infra/environments/local/records/lanes.yaml)).
 - Tables: claims and claim requests, lane records, queue entries, weight entries, audit entries and stream events ([migrations](../../apps/lanes/migrations)). No table holds an issue, an edge or a goal.
 - The code adds a row for each claim event, queue change and weight change. It does not change an old row.
-- The database holds the queue orders when it exists ([queue storage decision](../domains/lanes/decisions/0492-the-queue-orders-their-retry-keys-and-their-versions-live-in-the-lanes-database-when-the-database-exists.md)). It also holds the weights, the events and the audit trail ([weight storage decision](../domains/lanes/decisions/0495-the-weights-the-events-and-the-audit-trail-live-in-the-lanes-database-when-the-database-exists.md)).
-- Requests and timeline lines are in memory ([timeline store decision](../domains/lanes/decisions/0494-the-timeline-store-keeps-the-lines-in-memory-until-a-durable-store-holds-them.md)).
-- Work order is Lanes data, with an audit entry for each change ([product envoy decision](../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md), lines 84 to 87).
-- The restore of this database has an open ticket: [the backup and the tested restore of the Lanes database](https://github.com/corekraft/kore/issues/7732).
+- The database holds the queue orders when it exists ([The queue orders, their retry keys and their versions live in the Lanes database when the database exists](../domains/lanes/decisions/0492-the-queue-orders-their-retry-keys-and-their-versions-live-in-the-lanes-database-when-the-database-exists.md)). It also holds the weights, the events and the audit trail ([The weights, the events and the audit trail live in the Lanes database when the database exists](../domains/lanes/decisions/0495-the-weights-the-events-and-the-audit-trail-live-in-the-lanes-database-when-the-database-exists.md)).
+- Requests and timeline lines are in memory ([The timeline store keeps the lines in memory until a durable store holds them](../domains/lanes/decisions/0494-the-timeline-store-keeps-the-lines-in-memory-until-a-durable-store-holds-them.md)).
+- Work order is Lanes data, with an audit entry for each change ([A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md), lines 84 to 87).
+- The restore of this database has an open ticket: [request(data protection): the backup and the tested restore of the Lanes database (request from Lanes)](https://github.com/corekraft/kore/issues/7732).
 
 ### The three shapes
 
@@ -203,7 +203,7 @@ Points that hold for all three shapes:
 
 - The work definition at work start must be a row or a file that nothing changes later.
 - A copy of outside text can hold a secret. A database with backup keeps it, and a comment publishes it again. Check the text at accept.
-- A replica-safe write needs a database rule, not a process lock. See [the queue entries refuse two changed rows with one version](https://github.com/corekraft/kore/issues/9941).
+- A replica-safe write needs a database rule, not a process lock. See [fix(lanes): the queue entries refuse two changed rows with one version in the database](https://github.com/corekraft/kore/issues/9941).
 - The restore drill must be proven before the store is the only truth.
 
 ## 6. Overlap
@@ -212,7 +212,7 @@ This list comes from one `gh issue list` query for open issues with the label `p
 
 An open ticket can have merged code. The git log has commits with the titles of the queue entry, round cache and sandbox work tickets below.
 
-The body of the [one-ticket map](https://github.com/corekraft/kore/issues/9371) holds a guideline of the product owner with eight parts. Three parts touch this design:
+The body of the [map: one ticket goes from Lanes through an agent sandbox to Undercurrent](https://github.com/corekraft/kore/issues/9371) holds a guideline of the product owner with eight parts. Three parts touch this design:
 
 - Wayfinder gives the tickets in a fixed order.
 - agent-runtime gets the brief, the state and the ticket, and runs an agent in a sandbox.
@@ -220,41 +220,41 @@ The body of the [one-ticket map](https://github.com/corekraft/kore/issues/9371) 
 
 **Same ground as Wayfinder**
 
-- [Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814). It asks how two leaves collide, and it puts the picture in Undercurrent through the push.
-- [A new issue enters the queue with no session](https://github.com/corekraft/kore/issues/9538). It conflicts with entry by accept.
-- [The queue reads the open leaves of a product with the GitHub list call](https://github.com/corekraft/kore/issues/9640).
-- [Lanes reads GitHub with no credential and keeps a round for 5 minutes](https://github.com/corekraft/kore/issues/9641).
-- [Show the queue and the open claims of a product on its page](https://github.com/corekraft/kore/issues/7689).
+- [spec(lanes): Lanes shows which tickets can start side by side, why a free slot stays empty, and which claim does not move](https://github.com/corekraft/kore/issues/9814). It asks how two leaves collide, and it puts the picture in Undercurrent through the push.
+- [feat(lanes): a new issue enters the queue with no session, and the queue names each missing label](https://github.com/corekraft/kore/issues/9538). It conflicts with entry by accept.
+- [feat(lanes): the queue reads the open leaves of a product with the GitHub list call](https://github.com/corekraft/kore/issues/9640).
+- [feat(lanes): Lanes reads GitHub with no credential, keeps a round for 5 minutes and shows its age](https://github.com/corekraft/kore/issues/9641).
+- [feat(lanes): show the queue and the open claims of a product on its page](https://github.com/corekraft/kore/issues/7689).
 
 **Storage and order**
 
-- [Keep queue orders, slots and grant times in the Lanes database](https://github.com/corekraft/kore/issues/9375)
-- [A durable store holds the requests and the spend rows](https://github.com/corekraft/kore/issues/9927)
-- [Audit each queue change](https://github.com/corekraft/kore/issues/7554)
-- [The leaves of a stop-the-line request skip the weights](https://github.com/corekraft/kore/issues/7562)
-- [A closed or steered request stops new claims on its leaves](https://github.com/corekraft/kore/issues/7504)
-- [A label change between the read and the insert can still grant a leaf](https://github.com/corekraft/kore/issues/9755)
-- [A queue entry with a changed product label can go to the old product](https://github.com/corekraft/kore/issues/9746)
-- [One next-claim call reads the open pull requests once](https://github.com/corekraft/kore/issues/9962)
-- [A give-back keeps its reason](https://github.com/corekraft/kore/issues/9657). The handover needs this reason.
-- [The ticket for the lane and product of a claim](https://github.com/corekraft/kore/issues/9758)
-- [Two Lanes replicas can start two sandboxes for one leaf](https://github.com/corekraft/kore/issues/9751)
+- [feat(lanes): keep queue orders, slots and grant times in the Lanes database](https://github.com/corekraft/kore/issues/9375)
+- [feat(lanes): a durable store holds the requests and the spend rows, so a restart keeps them](https://github.com/corekraft/kore/issues/9927)
+- [feat(lanes): audit each queue change, and prove that a rerank never touches an open claim](https://github.com/corekraft/kore/issues/7554)
+- [feat(lanes): the leaves of a stop-the-line request skip the weights](https://github.com/corekraft/kore/issues/7562)
+- [feat(lanes): a closed or steered request stops new claims on its leaves](https://github.com/corekraft/kore/issues/7504)
+- [fix(lanes): a label change between the read and the insert can still grant a leaf](https://github.com/corekraft/kore/issues/9755)
+- [fix(lanes): a queue entry with a changed product label can go to the old product](https://github.com/corekraft/kore/issues/9746)
+- [fix(lanes): one next-claim call reads the open pull requests once, not once for each leaf](https://github.com/corekraft/kore/issues/9962)
+- [feat(lanes): a give-back keeps its reason, and only the opener of the claim may give it back](https://github.com/corekraft/kore/issues/9657). The handoff needs this reason.
+- [fix(lanes): lane and product are fixed for a claim](https://github.com/corekraft/kore/issues/9758)
+- [fix(lanes): two Lanes replicas can start two sandboxes for one leaf or key](https://github.com/corekraft/kore/issues/9751)
 
 **GitHub read and write**
 
-- [Read the blocked-by links of the lane sub-issues within 15 calls each hour](https://github.com/corekraft/kore/issues/8729)
-- [Read the sub-issues, open pull requests and asks of each request once each hour](https://github.com/corekraft/kore/issues/8728)
-- [Read the requests of the line from GitHub](https://github.com/corekraft/kore/issues/8449)
-- [The real GitHub event intake with a signature check](https://github.com/corekraft/kore/issues/7513)
-- [The GitHub intake turns a check run and a digest comment into events](https://github.com/corekraft/kore/issues/7688)
-- [The claim mirror in dry-run](https://github.com/corekraft/kore/issues/7472), [the real GitHub write adapter for the claim mirror](https://github.com/corekraft/kore/issues/7474) and [the claim mirror writes through the port](https://github.com/corekraft/kore/issues/7550)
+- [feat(lanes): read the blocked-by links of the lane sub-issues within 15 calls each hour](https://github.com/corekraft/kore/issues/8729)
+- [feat(lanes): read the sub-issues, open pull requests and asks of each request once each hour](https://github.com/corekraft/kore/issues/8728)
+- [feat(lanes): read the requests of the line from GitHub, with or with no credential](https://github.com/corekraft/kore/issues/8449)
+- [feat(lanes): the real GitHub event intake with a signature check, for merged pull requests](https://github.com/corekraft/kore/issues/7513)
+- [feat(lanes): the GitHub intake turns a finished check run and an owner digest comment into events](https://github.com/corekraft/kore/issues/7688)
+- [feat(lanes): the claim mirror in dry-run: record the writes that it would make](https://github.com/corekraft/kore/issues/7472), [feat(lanes): the real GitHub write adapter for the claim mirror, for pilot leaves only](https://github.com/corekraft/kore/issues/7474) and [feat(lanes): the claim mirror writes through the GitHub port when its flag is on, and a read call lists the dry-run records](https://github.com/corekraft/kore/issues/7550)
 
 **Start of work**
 
-- [Lanes gives a ticket to an agent sandbox and takes its result](https://github.com/corekraft/kore/issues/9514)
-- [Lanes counts the tickets of a consent](https://github.com/corekraft/kore/issues/9515)
-- [next-claim without a sandbox starts one](https://github.com/corekraft/kore/issues/9759)
-- [Map: one ticket goes from Lanes through an agent sandbox to Undercurrent](https://github.com/corekraft/kore/issues/9371)
+- [feat(lanes): Lanes gives a ticket to an agent sandbox and takes its result, behind an off flag](https://github.com/corekraft/kore/issues/9514)
+- [feat(lanes): Lanes counts the tickets of a consent and refuses past the number, the end time or a stop](https://github.com/corekraft/kore/issues/9515)
+- [feat(lanes): next-claim without a sandbox starts one](https://github.com/corekraft/kore/issues/9759)
+- [map: one ticket goes from Lanes through an agent sandbox to Undercurrent](https://github.com/corekraft/kore/issues/9371)
 
 ## Not verified
 
@@ -272,16 +272,4 @@ The body of the [one-ticket map](https://github.com/corekraft/kore/issues/9371) 
 
 ## Sources
 
-The web sources are the links above. The code and document sources are the paths above, at commit `eb630a04b7`. The glossary terms goal, accept and queue come from the branch `research/wayfinder-shape`, in the [Lanes glossary](../domains/lanes/GLOSSARY.md).
-
-Full titles of the decisions that the text cites by a short name:
-
-| Short name | Full title |
-| --- | --- |
-| Work shape decision | Work is shaped as decision, contract, flagged implementation, live proof and activation |
-| Product envoy decision | A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events |
-| Agent identity decision | Agents have their own identity for each role and act for a person only by token exchange |
-| Consent decision | Lanes gives tickets under a consent of the signed-in person |
-| Queue storage decision | The queue orders, their retry keys and their versions live in the Lanes database when the database exists |
-| Weight storage decision | The weights, the events and the audit trail live in the Lanes database when the database exists |
-| Timeline store decision | The timeline store keeps the lines in memory until a durable store holds them |
+The web sources are the links above. The code and document sources are the paths above, at commit `eb630a04b7`. The glossary terms goal, accept and queue are in the [Lanes glossary](../domains/lanes/GLOSSARY.md).

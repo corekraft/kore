@@ -25,6 +25,7 @@ _Avoid_: Lock, assignment, bead
 **Leaf**:
 A ticket with no sub-tickets that one Haiku writer can finish. Only an
 unblocked leaf that passed ticket review can have a claim.
+The slice is the work that the leaf describes, and the leaf is its ticket.
 _Avoid_: Task, slice (as a noun for the ticket)
 
 **Goal**:
