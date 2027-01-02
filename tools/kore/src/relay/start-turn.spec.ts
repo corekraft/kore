@@ -163,6 +163,26 @@ describe("startTurn decides whether a slice may start", () => {
   });
 });
 
+describe("startTurn starts the judge of a slice under its own key", () => {
+  it("accepts judge-<digits> and names the worktree, branch and label after that key", async () => {
+    const worktrees = new Map<string, string>();
+    const { runner, calls } = fakeRunner(repoAnswer(worktrees));
+
+    const result = await startTurn({ ...INPUT, slice: "judge-10045" }, runner);
+
+    const folder = "/repo/.claude/worktrees/wayfinder-judge-10045";
+    expect(result).toMatchObject({ terminal: "t7", folder });
+    expect(worktrees.get(folder)).toBe("wayfinder/slice-judge-10045");
+    const lines = calls.map((call) => [call.command, ...call.args].join(" "));
+    expect(lines).toContain(
+      `hc ls --json --label kore-slice=judge-10045`,
+    );
+    expect(lines).toContain(
+      `hc run --json --bg --name wayfinder-judge-10045 --cwd ${folder} --label kore-slice=judge-10045 --label model=${MODEL} -- claude --model ${MODEL} ${PACKET}`,
+    );
+  });
+});
+
 describe("startTurn reports each failure it meets", () => {
   it("keeps hc off when git refuses a branch that already exists, and says what to check", async () => {
     const { runner, calls } = fakeRunner((call) => {
