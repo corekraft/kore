@@ -25,7 +25,11 @@ export interface WorktreeHost {
   clearLeftover(path: string): void;
   addWorktree(sha: string, path: string): void;
   removeWorktree(path: string): void;
-  runTest(path: string, command: readonly string[]): boolean;
+  runTest(
+    path: string,
+    command: readonly string[],
+    failed: FailedTest,
+  ): boolean;
 }
 
 export function findChange(
@@ -33,7 +37,9 @@ export function findChange(
   failed: FailedTest,
   passesAt: (sha: string) => boolean,
 ): FindChangeResult {
-  if (groupOldestFirst.length === 0) {
+  const [oldest] = groupOldestFirst;
+  const newest = groupOldestFirst.at(-1);
+  if (oldest === undefined || newest === undefined) {
     throw new Error(
       "The group names no change. Pass the changes of the group, oldest first, each with the files it changes.",
     );
@@ -44,27 +50,22 @@ export function findChange(
   }
   const passes = (change: GroupChange) => passing.get(change.sha) === true;
 
-  for (let index = 1; index < groupOldestFirst.length; index++) {
-    const change = groupOldestFirst[index];
-    const before = groupOldestFirst[index - 1];
-    if (change !== undefined && before !== undefined) {
-      if (!passes(change) && passes(before)) {
-        return { found: true, cause: change };
-      }
-    }
-  }
-
-  const oldest = groupOldestFirst[0];
-  if (oldest !== undefined && !passes(oldest)) {
+  if (passes(newest)) {
     return {
       found: false,
-      reason: `The failed test already fails at the oldest change of the group, \`${oldest.sha}\`, so its cause is before the group. Pass a group that starts at an older commit.`,
+      reason: `The failed test passes at the newest change of the group, \`${newest.sha}\`, so the group does not end where the test fails. Pass a group that ends at a commit where the test fails.`,
     };
+  }
+  for (let index = groupOldestFirst.length - 2; index >= 0; index--) {
+    const change = groupOldestFirst[index];
+    const after = groupOldestFirst[index + 1];
+    if (change !== undefined && after !== undefined && passes(change)) {
+      return { found: true, cause: after };
+    }
   }
   return {
     found: false,
-    reason:
-      "The failed test passes at every change of the group, so no change of the group causes it. Pass a group that ends at a commit where the test fails.",
+    reason: `The failed test already fails at the oldest change of the group, \`${oldest.sha}\`, so its cause is before the group. Pass a group that starts at an older commit.`,
   };
 }
 
@@ -72,6 +73,7 @@ export function worktreeTest(
   host: WorktreeHost,
   scratchRoot: string,
   command: readonly string[],
+  failed: FailedTest,
 ): (sha: string) => boolean {
   if (command.length === 0) {
     throw new Error(
@@ -84,7 +86,7 @@ export function worktreeTest(
     host.addWorktree(sha, path);
     let outcome: { readonly passes: boolean } | { readonly error: unknown };
     try {
-      outcome = { passes: host.runTest(path, command) };
+      outcome = { passes: host.runTest(path, command, failed) };
     } catch (error) {
       outcome = { error };
     }
@@ -94,6 +96,9 @@ export function worktreeTest(
       if (!("error" in outcome)) {
         throw removeError;
       }
+      throw new Error(
+        `${errorText(outcome.error)} Removing the worktree also failed: ${errorText(removeError)}`,
+      );
     }
     if ("error" in outcome) {
       throw outcome.error;
@@ -145,14 +150,14 @@ export function gitWorktreeHost(repoRoot: string): WorktreeHost {
         );
       }
     },
-    runTest(path, command) {
+    runTest(path, command, failed) {
       const [program = "", ...args] = command;
       const result = spawnSync(program, args, {
         cwd: path,
         encoding: "utf8",
         stdio: "pipe",
       });
-      return verdictOf(result, path, command);
+      return verdictOf(result, path, command, failed.file);
     },
   };
 }
@@ -161,6 +166,7 @@ function verdictOf(
   result: SpawnSyncReturns<string>,
   path: string,
   command: readonly string[],
+  file: string,
 ): boolean {
   const label = command.join(" ");
   if (result.error !== undefined) {
@@ -176,19 +182,35 @@ function verdictOf(
   if (result.status === 0) {
     return true;
   }
-  if (result.status === 1) {
+  if (result.status === 1 && showsFailedTest(result, file)) {
     return false;
   }
   throw new Error(
-    `The test command \`${label}\` exited with ${result.status} in \`${path}\`, which is neither a pass nor a failed test. Fix the command or its setup. Its output: ${outputTail(result)}`,
+    `The test command \`${label}\` exited with ${result.status} in \`${path}\`, which is neither a pass nor a red run of \`${file}\`. A run is red only when its exit is 1 and its output shows a test of \`${file}\` failing. Fix the command or its setup. Its output: ${outputTail(result)}`,
   );
+}
+
+function showsFailedTest(
+  result: SpawnSyncReturns<string>,
+  file: string,
+): boolean {
+  return outputOf(result)
+    .split("\n")
+    .some((line) => line.includes("FAIL") && line.includes(`${file} > `));
+}
+
+function outputOf(output: {
+  readonly stdout?: string | null;
+  readonly stderr?: string | null;
+}): string {
+  return `${output.stdout ?? ""}${output.stderr ?? ""}`;
 }
 
 function outputTail(output: {
   readonly stdout?: string | null;
   readonly stderr?: string | null;
 }): string {
-  const text = `${output.stdout ?? ""}${output.stderr ?? ""}`.trim();
+  const text = outputOf(output).trim();
   return text === "" ? "none" : text.slice(-800);
 }
 
