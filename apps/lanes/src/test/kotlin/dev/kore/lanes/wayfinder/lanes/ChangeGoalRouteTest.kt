@@ -51,8 +51,16 @@ class ChangeGoalRouteTest {
         assertThat(response.body()).contains("\"code\":\"forbidden\"")
     }
 
-    private fun send(token: String, body: String): HttpResponse<String> {
-        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes/lane-1/goal"))
+    @Test
+    fun `answers 400 with the code bad-request to a change that names no version`() {
+        val response = send(changeToken, """{"goal":"goal-2"}""", query = "")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+    }
+
+    private fun send(token: String, body: String, query: String = "?version=0"): HttpResponse<String> {
+        val request = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/lanes/lane-1/goal$query"))
             .header("Authorization", "Bearer $token")
             .header("Idempotency-Key", "key-1")
             .header("Content-Type", "application/json")

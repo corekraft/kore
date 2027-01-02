@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestHeader
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 private data class ChangedLane(val lane: String, val product: String, val goal: String, val key: String?, val version: Long) {
@@ -59,6 +60,7 @@ class ChangeGoalController(
         @PathVariable lane: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
         @RequestHeader(OpenLaneController.IDEMPOTENCY_KEY, required = false) key: String?,
+        @RequestParam("version", required = false) version: Long?,
         @RequestBody(required = false) body: Map<String, Any?>?,
     ): ResponseEntity<*> {
         if (!isOn(WayfinderController.FLAG, flags)) return ResponseEntity.notFound().build<Any>()
@@ -67,26 +69,28 @@ class ChangeGoalController(
         val caller = (verdict as GateVerdict.Admitted).identity
         if (key.isNullOrBlank() || key.length > MAX_KEY_LENGTH) return refuse(HttpStatus.BAD_REQUEST, noKey())
         val goal = (body?.get("goal") as? String)?.takeIf { it.isNotBlank() } ?: return refuse(HttpStatus.BAD_REQUEST, noGoal())
+        if (version == null) return refuse(HttpStatus.BAD_REQUEST, badVersion())
         return try {
-            changeGoalOf(lane, goal, key, caller)
+            changeGoalOf(lane, goal, key, version, caller)
         } catch (unavailable: ChangeLogUnavailable) {
             refuse(HttpStatus.SERVICE_UNAVAILABLE, unavailable.error)
         }
     }
 
-    private fun changeGoalOf(lane: String, goal: String, key: String, caller: String): ResponseEntity<*> {
+    private fun changeGoalOf(lane: String, goal: String, key: String, version: Long, caller: String): ResponseEntity<*> {
         val history = GoalRecord(changes.read(Long.MAX_VALUE))
         history.withKey(key)?.let { earlier ->
             return if (earlier.lane == lane && earlier.goal == goal) ResponseEntity.ok(earlier.answer())
             else refuse(HttpStatus.CONFLICT, keyReused(key))
         }
+        if (version != history.version) return refuse(HttpStatus.CONFLICT, staleVersion(version, history.version))
         val open = history.openLane(lane) ?: return refuse(HttpStatus.NOT_FOUND, laneUnknown(lane))
         if (open.goal !in history.completed) return refuse(HttpStatus.CONFLICT, goalLocked(lane, open))
         val owner = history.created[goal] ?: return refuse(HttpStatus.UNPROCESSABLE_CONTENT, goalUnknown(goal))
         if (owner != open.product) return refuse(HttpStatus.UNPROCESSABLE_CONTENT, goalOtherProduct(goal, owner, open.product))
         if (goal in history.completed) return refuse(HttpStatus.CONFLICT, goalComplete(goal))
         val fields = linkedMapOf<String, Any?>("lane" to lane, "product" to open.product, "goal" to goal, "key" to key)
-        return when (val written = writes.append(key, fields, caller, history.version)) {
+        return when (val written = writes.append(key, fields, caller, version)) {
             is KeyedAppend.Stored -> ResponseEntity.ok(answerOf(written.change))
             is KeyedAppend.Replayed -> ResponseEntity.ok(answerOf(written.change))
             is KeyedAppend.Refused -> refuse(HttpStatus.CONFLICT, if (written.error.code == "key-reused") keyReused(key) else versionStale())
@@ -114,6 +118,10 @@ class ChangeGoalController(
     private fun keyReused(key: String) = ErrorBody("key-reused", "The Idempotency-Key `$key` was already used for another change. Lanes changed no goal.", "Send a new Idempotency-Key for a new change, or the same lane and goal as the first call.")
 
     private fun versionStale() = ErrorBody("version-stale", "Another change was stored while Lanes changed this goal, so Lanes changed no goal. The Idempotency-Key is still free.", "Send the call again with the same Idempotency-Key, lane and goal.")
+
+    private fun staleVersion(asked: Long, current: Long) = ErrorBody("version-stale", "The call starts from version $asked, but the log is at version $current, so Lanes changed no goal.", "Read GET /wayfinder, then send the call again with the version it gives. The same Idempotency-Key can be used, because nothing was stored.")
+
+    private fun badVersion() = ErrorBody("bad-request", "The call has no version, so Lanes changed no goal. Send the query parameter version with the version that GET /wayfinder gives.", "Read GET /wayfinder, then send the call again with ?version=<that version>.")
 
     companion object {
         const val PATH = "/wayfinder/lanes/{lane}/goal"

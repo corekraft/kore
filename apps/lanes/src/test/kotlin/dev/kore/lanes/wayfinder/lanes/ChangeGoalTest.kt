@@ -58,8 +58,9 @@ class ChangeGoalTest {
         lane: String = LANE,
         body: Map<String, Any?>? = this.body,
         key: String? = "key-1",
+        version: Long? = changes.lastVersion(),
         writes: LaneWrites = versionCheckedWrites(),
-    ) = controller(writes = writes).changeGoal(lane, "Bearer token", key, body)
+    ) = controller(writes = writes).changeGoal(lane, "Bearer token", key, version, body)
 
     private fun errorOf(response: Any?) = response as ErrorBody
 
@@ -206,7 +207,7 @@ class ChangeGoalTest {
 
     @Test
     fun `answers 404 and asks no gate while the lanes-wayfinder flag is off`() {
-        val response = controller(flags = { false }).changeGoal(LANE, "Bearer token", "key-1", body)
+        val response = controller(flags = { false }).changeGoal(LANE, "Bearer token", "key-1", 0L, body)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         verifyNoInteractions(gate)
@@ -228,10 +229,63 @@ class ChangeGoalTest {
     fun `answers 503 with the code not-enabled while no Lanes database is set`() {
         admit()
 
-        val response = controller(log = NoDatabaseChangeLog()).changeGoal(LANE, "Bearer token", "key-1", body)
+        val response = controller(log = NoDatabaseChangeLog()).changeGoal(LANE, "Bearer token", "key-1", 0L, body)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         assertThat(errorOf(response.body).code).isEqualTo("not-enabled")
+    }
+
+    @Test
+    fun `refuses a change with no version with the code bad-request, and names the version query parameter`() {
+        admit()
+
+        val response = change(version = null)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(errorOf(response.body).code).isEqualTo("bad-request")
+        assertThat(errorOf(response.body).message).contains("version")
+        assertThat(lanesStored()).isEqualTo(1)
+    }
+
+    @Test
+    fun `refuses a change that starts from an old version with the code version-stale and stores no change`() {
+        admit()
+        goalCompleted("goal-1")
+
+        val response = change(version = 0L)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(errorOf(response.body).code).isEqualTo("version-stale")
+        assertThat(errorOf(response.body).next).contains("GET /wayfinder")
+        assertThat(lanesStored()).isEqualTo(1)
+    }
+
+    @Test
+    fun `refuses a late change from a version before a newer goal was set, and stores no change`() {
+        admit()
+        goalCompleted("goal-1")
+        val staleVersion = changes.lastVersion()
+        change(version = staleVersion)
+        goalCompleted("goal-2")
+
+        val response = change(key = "key-late", body = mapOf("goal" to "goal-3"), version = staleVersion)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(errorOf(response.body).code).isEqualTo("version-stale")
+        assertThat(lanesStored()).isEqualTo(2)
+    }
+
+    @Test
+    fun `answers the first answer for a repeated key even when the version it sends is old`() {
+        admit()
+        goalCompleted("goal-1")
+        val first = change(version = changes.lastVersion()).body as LaneAnswer
+
+        val replay = change(version = 0L)
+
+        assertThat(replay.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(replay.body).isEqualTo(first)
+        assertThat(lanesStored()).isEqualTo(2)
     }
 
     private companion object {
