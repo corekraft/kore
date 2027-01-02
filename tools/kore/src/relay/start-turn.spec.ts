@@ -170,6 +170,27 @@ describe("startTurn refuses a kept branch that has no folder", () => {
     ]);
   });
 
+  it("names both failures when git branch --list also fails, and does not hide either", async () => {
+    const { runner } = fakeRunner((call) => {
+      if (call.command !== "git") {
+        return hcAnswer(call);
+      }
+      if (call.args[0] === "branch") {
+        throw commandFailed(call, "fatal: index is locked");
+      }
+      if (call.args[1] === "list") {
+        return "";
+      }
+      throw commandFailed(call, `fatal: a branch named '${BRANCH}' already exists`);
+    });
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringMatching(/already exists.*index is locked/),
+    });
+  });
+
   it("keeps git's reason when another worktree holds the branch, and does not call it kept", async () => {
     const { runner } = fakeRunner((call) => {
       if (call.command !== "git") {

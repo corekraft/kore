@@ -73,22 +73,30 @@ async function liveTerminals(
     .map((terminal: { address?: unknown }) => String(terminal.address));
 }
 
-async function branchExists(
+async function addRefusal(
   runner: Runner,
   repoRoot: string,
+  folder: string,
   branch: string,
-): Promise<boolean> {
-  try {
-    const { stdout } = await runner.run("git", ["branch", "--list", branch], {
-      cwd: repoRoot,
-    });
-    return stdout.trim() !== "";
-  } catch (error) {
-    if (error instanceof CommandError) {
-      return false;
-    }
-    throw error;
+  listing: string,
+  reason: string,
+): Promise<string> {
+  const generic = `git could not make the worktree ${folder} on branch ${branch}: ${reason}. No terminal started. Check git worktree list. Remove a stale worktree with git worktree remove ${folder}, and a stale branch with git branch -d ${branch}, which refuses unmerged work. Then start the slice again.`;
+  if (listing.split("\n").includes(`${BRANCH_LINE}${branch}`)) {
+    return generic;
   }
+  let listed: string;
+  try {
+    ({ stdout: listed } = await runner.run("git", ["branch", "--list", branch], {
+      cwd: repoRoot,
+    }));
+  } catch (error) {
+    return `${generic} Also git branch --list ${branch} failed: ${commandReason(error)}.`;
+  }
+  if (listed.trim() === "") {
+    return generic;
+  }
+  return `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one: ${reason}. No terminal started. Run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`;
 }
 
 async function makeWorktree(
@@ -127,15 +135,8 @@ async function makeWorktree(
       { cwd: repoRoot },
     );
   } catch (error) {
-    const heldElsewhere = listing.split("\n").includes(`${BRANCH_LINE}${branch}`);
-    if (!heldElsewhere && (await branchExists(runner, repoRoot, branch))) {
-      return {
-        error: `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one: ${commandReason(error)}. No terminal started. Run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`,
-      };
-    }
-    return {
-      error: `git could not make the worktree ${folder} on branch ${branch}: ${commandReason(error)}. No terminal started. Check git worktree list. Remove a stale worktree with git worktree remove ${folder}, and a stale branch with git branch -d ${branch}, which refuses unmerged work. Then start the slice again.`,
-    };
+    const reason = commandReason(error);
+    return { error: await addRefusal(runner, repoRoot, folder, branch, listing, reason) };
   }
   return { name, folder, branch };
 }
