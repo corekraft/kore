@@ -105,14 +105,29 @@ class ChangeKeysTest {
     }
 
     @Test
-    fun `refuses a blank key and names the field to send`() {
-        val keys = ChangeKeys(LaneRecordsDatabase.migratedJdbc(), clock)
+    fun `refuses a blank key, names the field to send and stores no change`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
 
         val refused = keys.append(" ", "goal", emptyMap(), "owner")
 
         assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
         assertThat((refused as KeyedAppend.Refused).error.code).isEqualTo("key-empty")
         assertThat(refused.error.next).contains("key")
+        assertThat(storedRowCount(jdbc)).isEqualTo(0L)
+    }
+
+    @Test
+    fun `refuses the same key from another caller as key-reused and stores no change for it`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+
+        val refused = keys.append("key-1", "goal", mapOf("title" to "first"), "agent")
+
+        assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
+        assertThat((refused as KeyedAppend.Refused).error.code).isEqualTo("key-reused")
+        assertThat(storedRowCount(jdbc)).isEqualTo(1L)
     }
 
     @Test

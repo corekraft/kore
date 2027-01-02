@@ -40,7 +40,7 @@ class ChangeKeys(private val jdbc: JdbcTemplate, private val clock: Clock) {
 
     fun append(key: String, kind: String, body: Map<String, Any?>, caller: String): KeyedAppend {
         if (key.isBlank()) return KeyedAppend.Refused(blankKey())
-        val fingerprint = BodyFingerprint.of(linkedMapOf("kind" to kind, "body" to body))
+        val fingerprint = BodyFingerprint.of(linkedMapOf("kind" to kind, "body" to body, "caller" to caller))
         return transactions.execute<KeyedAppend> {
             jdbc.execute(LOCK_SQL)
             val known = jdbc.query(FIND_KEY_SQL, keyRow, key).firstOrNull()
