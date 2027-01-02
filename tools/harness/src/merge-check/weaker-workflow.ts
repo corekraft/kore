@@ -12,21 +12,25 @@ import {
 type Level = "none" | "read" | "write";
 type Grants = Map<string, Level>;
 
-interface Doc {
-  text: string;
-  node: Node;
-}
-
 const EXPRESSION = /\$\{\{([\s\S]*?)\}\}/g;
 const SECRET_USE =
-  /\bsecrets\b(?:\s*\.\s*([A-Za-z_]\w*)|\s*\[\s*(['"])(.+?)\2\s*\])?/g;
+  /\bsecrets\b(?:\s*\.\s*([A-Za-z_]\w*)|\s*\[\s*(['"])(.+?)\2\s*\])?/gi;
 const RANK: Record<Level, number> = { none: 0, read: 1, write: 2 };
 const NO_RIGHTS: Grants = new Map();
 const DEFAULT_RIGHTS: Grants = new Map<string, Level>([["*", "write"]]);
-const EMPTY_NODE: Node = {};
+const JOB_KEYS_JUDGED_APART = ["steps", "permissions", "secrets"];
 
 const same = (a: unknown, b: unknown): boolean =>
   JSON.stringify(a) === JSON.stringify(b);
+
+const keysOf = (a: Node, b: Node): string[] => [
+  ...new Set([...Object.keys(a), ...Object.keys(b)]),
+];
+
+const without = (node: Node, keys: string[]): Node =>
+  Object.fromEntries(
+    Object.entries(node).filter(([key]) => !keys.includes(key)),
+  );
 
 const asLevel = (value: unknown): Level =>
   value === "none" || value === "read" ? value : "write";
@@ -89,72 +93,78 @@ function rightFindings(
   was: Node | undefined,
   now: Node,
 ): Finding[] {
-  const raised = new Map<
-    string,
-    { scope: string; from: Level; to: Level; jobs: string[] }
-  >();
-  for (const [id, job] of jobsOf(now)) {
+  return [...jobsOf(now)].flatMap(([id, job]) => {
     const before = baselineGrants(was, id);
     const after = effectiveGrants(job["permissions"], now["permissions"]);
-    for (const scope of new Set([...before.keys(), ...after.keys()])) {
-      const from = levelOf(before, scope);
-      const to = levelOf(after, scope);
-      if (RANK[to] > RANK[from]) {
-        const key = `${scope} ${from} ${to}`;
-        const entry = raised.get(key) ?? { scope, from, to, jobs: [] };
-        entry.jobs.push(id);
-        raised.set(key, entry);
-      }
-    }
-  }
-  return [...raised.values()].map(({ scope, from, to, jobs }) => {
-    const where =
-      jobs.length === 1 ? `job ${jobs[0]}` : `jobs ${jobs.join(", ")}`;
-    const label =
-      scope === "*" ? "the rights of all scopes" : `the ${scope} right`;
-    return finding(
-      path,
-      "new-right",
-      `${path}: in ${where}, ${label} rises from ${from} to ${to}. Only the user accepts a new right.`,
-    );
+    return [...new Set([...before.keys(), ...after.keys()])]
+      .filter(
+        (scope) => RANK[levelOf(after, scope)] > RANK[levelOf(before, scope)],
+      )
+      .map((scope) => {
+        const from = levelOf(before, scope);
+        const to = levelOf(after, scope);
+        const label =
+          scope === "*" ? "the rights of all scopes" : `the ${scope} right`;
+        return finding(
+          path,
+          "new-right",
+          `${path}: in job ${id}, ${label} rises from ${from} to ${to}. Only the user accepts a new right.`,
+        );
+      });
   });
 }
 
-function secretNames(doc: Doc): Set<string> {
+function stringsIn(value: unknown): string[] {
+  if (typeof value === "string") {
+    return [value];
+  }
+  if (Array.isArray(value)) {
+    return value.flatMap(stringsIn);
+  }
+  return isNode(value) ? Object.values(value).flatMap(stringsIn) : [];
+}
+
+function secretsOf(value: unknown): Set<string> {
   const names = new Set<string>();
-  for (const expression of doc.text.matchAll(EXPRESSION)) {
-    for (const use of (expression[1] ?? "").matchAll(SECRET_USE)) {
-      const name = use[1] ?? use[3];
-      names.add(
-        name === undefined ? "the whole secrets context" : `secrets.${name}`,
-      );
+  for (const text of stringsIn(value)) {
+    for (const match of text.matchAll(EXPRESSION)) {
+      for (const use of (match[1] ?? "").matchAll(SECRET_USE)) {
+        const name = use[1] ?? use[3];
+        names.add(
+          name === undefined
+            ? "the whole secrets context"
+            : `secrets.${name.toUpperCase()}`,
+        );
+      }
     }
   }
-  for (const job of jobsOf(doc.node).values()) {
-    const secrets = job["secrets"];
-    if (secrets === "inherit") {
-      names.add("secrets: inherit");
-    }
-    if (isNode(secrets)) {
-      for (const key of Object.keys(secrets)) {
-        names.add(`secrets.${key}`);
-      }
+  const keyed = isNode(value) ? value["secrets"] : undefined;
+  if (keyed === "inherit") {
+    names.add("secrets: inherit");
+  }
+  if (isNode(keyed)) {
+    for (const key of Object.keys(keyed)) {
+      names.add(`secrets.${key.toUpperCase()}`);
     }
   }
   return names;
 }
 
-function secretFindings(path: string, was: Doc, now: Doc): Finding[] {
-  const known = secretNames(was);
-  return [...secretNames(now)]
-    .filter((name) => !known.has(name))
-    .map((name) =>
-      finding(
-        path,
-        "new-secret",
-        `${path}: the workflow uses ${name}, which main does not use. Only the user accepts a new secret.`,
-      ),
-    );
+function secretFindings(path: string, was: Node, now: Node): Finding[] {
+  const top = (node: Node) => secretsOf(without(node, ["jobs"]));
+  const wasJobs = jobsOf(was);
+  return [...jobsOf(now)].flatMap(([id, job]) => {
+    const known = new Set([...top(was), ...secretsOf(wasJobs.get(id) ?? {})]);
+    return [...new Set([...top(now), ...secretsOf(job)])]
+      .filter((name) => !known.has(name))
+      .map((name) =>
+        finding(
+          path,
+          "new-secret",
+          `${path}: job ${id} uses ${name}, which main does not use in that job. Only the user accepts a new secret.`,
+        ),
+      );
+  });
 }
 
 const stepsOf = (job: Node): unknown[] =>
@@ -171,16 +181,28 @@ function jobWeakenings(path: string, was: Node, now: Node): Finding[] {
     const changedStep = stepsOf(old).some(
       (step) => !newSteps.some((next) => same(next, step)),
     );
-    const reasons = [
+    const changed = keysOf(old, job).filter(
+      (key) =>
+        !JOB_KEYS_JUDGED_APART.includes(key) && !same(old[key], job[key]),
+    );
+    return [
       ...(changedStep ? [`a step of job ${id} is removed or changed`] : []),
-      ...(job["continue-on-error"] !== undefined &&
-      job["continue-on-error"] !== false &&
-      !same(job["continue-on-error"], old["continue-on-error"])
-        ? [`job ${id} changes continue-on-error`]
+      ...(changed.length > 0
+        ? [`job ${id} changes ${changed.join(", ")}`]
         : []),
-    ];
-    return reasons.map((reason) => weakerFinding(path, reason));
+    ].map((reason) => weakerFinding(path, reason));
   });
+}
+
+function topWeakenings(path: string, was: Node, now: Node): Finding[] {
+  const before = without(was, ["jobs", "permissions"]);
+  const after = without(now, ["jobs", "permissions"]);
+  const changed = keysOf(before, after).filter(
+    (key) => !same(before[key], after[key]),
+  );
+  return changed.length > 0
+    ? [weakerFinding(path, `the workflow changes ${changed.join(", ")}`)]
+    : [];
 }
 
 export function judgeWorkflow(
@@ -193,19 +215,22 @@ export function judgeWorkflow(
       ? []
       : [weakerFinding(path, "the workflow file is removed")];
   }
-  const head = readAs((text) => parse(text), now);
-  const main =
-    was === undefined ? EMPTY_NODE : readAs((text) => parse(text), was);
-  if (head === undefined || main === undefined) {
-    return [unreadable(path)];
+  const head = readAs(parse, now);
+  const main = was === undefined ? {} : readAs(parse, was);
+  if (head === undefined) {
+    return [unreadable(path, "head")];
+  }
+  if (main === undefined) {
+    return [unreadable(path, "main")];
   }
   return [
     ...rightFindings(path, was === undefined ? undefined : main, head),
-    ...secretFindings(
-      path,
-      { text: was ?? "", node: main },
-      { text: now, node: head },
-    ),
-    ...jobWeakenings(path, main, head),
+    ...secretFindings(path, main, head),
+    ...(was === undefined
+      ? []
+      : [
+          ...jobWeakenings(path, main, head),
+          ...topWeakenings(path, main, head),
+        ]),
   ];
 }
