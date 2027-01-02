@@ -11,8 +11,8 @@ class WidePathRule : AcceptRule {
         val names = wide.joinToString(", ") { "`$it`" }
         return ErrorBody(
             "wide-path",
-            "The slice names wide paths: $names. Lanes refuses a folder of the first or second level, the path `.`, and any path with a `..` part, because one slice cannot own a whole folder.",
-            "Replace each wide path with the files that the slice changes, such as `apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/WidePathRule.kt`, then send the call again with those paths in the field `files`.",
+            "The slice names wide paths: $names. Lanes takes a path of the first or second level that has no file extension for a folder, and refuses the path `.` and any path with a `..` part.",
+            "Replace each wide path with the files that the slice changes, such as `apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/WidePathRule.kt`, then send the call again with those paths in the field `files`. A root file with no file extension, such as `.gitignore`, cannot be named yet: ask the product envoy to decide it.",
         )
     }
 }

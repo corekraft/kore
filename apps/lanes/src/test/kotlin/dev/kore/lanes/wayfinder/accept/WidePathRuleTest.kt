@@ -30,6 +30,15 @@ class WidePathRuleTest {
     }
 
     @Test
+    fun `refuses a root dot file with no extension, and says that the rule takes a name with no extension for a folder`() {
+        val refusal = rule.refusalOf(slice(".gitignore"))
+
+        assertThat(refusal?.code).isEqualTo("wide-path")
+        assertThat(refusal?.message).contains("no file extension")
+        assertThat(refusal?.next).contains("no file extension")
+    }
+
+    @Test
     fun `refuses the repository root, which is named by a single dot`() {
         assertThat(rule.refusalOf(slice("."))?.code).isEqualTo("wide-path")
     }
