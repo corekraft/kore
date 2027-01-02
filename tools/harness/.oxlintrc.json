@@ -172,8 +172,16 @@
             "message": "import from the ledger barrel (ledger/index.js), not one of its files"
           },
           {
+            "group": ["**/main-run/**", "!**/main-run/index.js"],
+            "message": "import from the main-run barrel (main-run/index.js), not one of its files"
+          },
+          {
             "group": ["**/marker-author/**", "!**/marker-author/index.js"],
             "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
+          },
+          {
+            "group": ["**/merge-check/**", "!**/merge-check/index.js"],
+            "message": "import from the merge-check barrel (merge-check/index.js), not one of its files"
           },
           {
             "group": ["**/merge-time/**", "!**/merge-time/index.js"],
@@ -400,8 +408,16 @@
                 "message": "import from the ledger barrel (ledger/index.js), not one of its files"
               },
               {
+                "group": ["**/main-run/**", "!**/main-run/index.js"],
+                "message": "import from the main-run barrel (main-run/index.js), not one of its files"
+              },
+              {
                 "group": ["**/marker-author/**", "!**/marker-author/index.js"],
                 "message": "import from the marker-author barrel (marker-author/index.js), not one of its files"
+              },
+              {
+                "group": ["**/merge-check/**", "!**/merge-check/index.js"],
+                "message": "import from the merge-check barrel (merge-check/index.js), not one of its files"
               },
               {
                 "group": ["**/merge-time/**", "!**/merge-time/index.js"],

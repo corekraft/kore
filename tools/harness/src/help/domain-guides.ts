@@ -201,6 +201,11 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
       "Reads whether main is red: a push run of check.yml on main that failed, is still running as a rerun, or ended unknown, and no rerun, repair pull request or passed full run dispatched on main clears.",
     flow: "Run main-red status to print the red runs of main, with the fixes, and exit 1 while main stays red; in enforce mode the judge's merge refuses a pull request while main is red, unless the pull request is a repair that names the failed run.",
   },
+  "merge-time": {
+    purpose:
+      "Measures the time from the push of a pull request to its merge, as the middle value and the slowest of 9 in 10 of the most recently updated merged pull requests.",
+    flow: "Run merge-time report to print those two values, with the count of merges that have a push time; add --limit <n> to read n merges, from 1 to 100, and --json to print each merge's minutes. It reads GitHub and changes nothing.",
+  },
   capability: {
     purpose:
       "Each planned capability's status, written from its evidence: the decision, contract, implementation and live proof recorded for it in GitHub, the flag records and the ledger, never by hand.",
