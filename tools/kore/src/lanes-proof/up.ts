@@ -13,6 +13,8 @@ const url = "http://127.0.0.1:18080/health";
 const identityUrl = "http://127.0.0.1:18081";
 const healthTries = 60;
 const notReady = [7, 22, 28, 52, 56];
+const notReached = [7, 28, 52, 56];
+const httpRefusal = 22;
 export const lanesProofJdbcUrl = `jdbc:${"postgresql"}://db:5432/lanes`;
 
 export interface LanesProofScope {
@@ -182,7 +184,7 @@ export async function lanesProofToken({
   });
   try {
     const answered = await runner.run("curl", [
-      "--fail",
+      "--fail-with-body",
       "--silent",
       "--show-error",
       "--max-time",
@@ -191,10 +193,17 @@ export async function lanesProofToken({
     ]);
     return answered.stdout.trim();
   } catch (error) {
-    const cause = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `The identity mock did not answer at ${identityUrl}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
-    );
+    const failed = error as { result?: { code: number; stdout: string } };
+    if (failed.result?.code === httpRefusal) {
+      throw new Error(failed.result.stdout.trim());
+    }
+    if (failed.result !== undefined && notReached.includes(failed.result.code)) {
+      const cause = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `The identity mock did not answer at ${identityUrl}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
+      );
+    }
+    throw error;
   }
 }
 

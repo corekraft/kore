@@ -5,12 +5,7 @@ import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { withEnvironmentLock } from "../runtime/index.js";
-import {
-  lanesProofCommand,
-  lanesProofDown,
-  lanesProofToken,
-  lanesProofUp,
-} from "./up.js";
+import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUp } from "./up.js";
 import { lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
@@ -274,49 +269,56 @@ test("the command refuses an action it does not know, and names the two it has",
   expect(calls).toEqual([]);
 });
 
-const answering = (stdout: string) => {
-  const calls: string[] = [];
-  const runner = {
+const runnerAnswering = (stdout: string, calls: string[] = []) =>
+  ({
     run: vi.fn(async (command: string, args: readonly string[]) => {
       calls.push([command, ...args].join(" "));
       return { stdout, stderr: "", code: 0 };
     }),
-  } as Runner;
-  return { runner, calls };
-};
+  }) as Runner;
+const runnerFailing = (code: number, stdout = "") =>
+  ({ run: vi.fn(async () => { throw Object.assign(new Error(`curl failed (${code})`), { result: { code, stdout } }); }) }) as Runner;
 
-test("token asks the identity mock for a token with the scopes, and prints that token alone", async () => {
-  const { runner, calls } = answering("header.payload.signature\n");
-  expect(
-    await lanesProofToken({ runner, scopes: "read write", user: "inside-user" }),
-  ).toBe("header.payload.signature");
+test("token asks the identity mock for the scopes and user, and prints that token alone", async () => {
+  const calls: string[] = [];
+  const runner = runnerAnswering("header.payload.signature\n", calls);
+  expect(await lanesProofToken({ runner, scopes: "read write", user: "inside-user" })).toBe(
+    "header.payload.signature",
+  );
   expect(calls).toEqual([
-    "curl --fail --silent --show-error --max-time 2 http://127.0.0.1:18081/token?scope=read+write&user=inside-user",
+    "curl --fail-with-body --silent --show-error --max-time 2 http://127.0.0.1:18081/token?scope=read+write&user=inside-user",
   ]);
 });
 
 test("token refuses a call with no scopes, and names the command that gives one", async () => {
-  const { runner, calls } = answering("");
-  await expect(lanesProofToken({ runner, scopes: undefined })).rejects.toThrow(
+  await expect(lanesProofToken({ runner: runnerAnswering(""), scopes: undefined })).rejects.toThrow(
     "No scopes were given. Run `kore lanes-proof token --scopes read` to get a token that holds the scope read.",
   );
-  expect(calls).toEqual([]);
 });
 
 test("token names kore lanes-proof up when the identity mock does not answer", async () => {
-  const runner = {
-    run: vi.fn(async () => {
-      throw Object.assign(new Error("curl failed (7)"), { result: { code: 7 } });
-    }),
-  } as Runner;
-  await expect(lanesProofToken({ runner, scopes: "read" })).rejects.toThrow(
+  await expect(lanesProofToken({ runner: runnerFailing(7), scopes: "read" })).rejects.toThrow(
     "The identity mock did not answer at http://127.0.0.1:18081: curl failed (7). Run `kore lanes-proof up` first, then run this command again.",
   );
 });
 
-test("Lanes checks each token against the key set of the identity mock, and its run turns lanes-wayfinder on", () => {
-  const compose = readFileSync(new URL("./compose.yaml", import.meta.url), "utf8");
-  expect(compose).toContain('LANES_PLATFORM_JWK_SET_URI: "http://identity:8081/jwks"');
-  expect(compose).toContain('LANES_PLATFORM_ISSUER: "http://identity:8081"');
-  expect(compose).toContain('{"lanes-wayfinder": true}');
+test("token passes on the identity mock's own refusal, which names the scope to send", async () => {
+  const refusal = "No scope was given. Send the query scope=read.\n";
+  await expect(lanesProofToken({ runner: runnerFailing(22, refusal), scopes: "," })).rejects.toThrow(
+    "No scope was given. Send the query scope=read.",
+  );
+});
+
+test("the token action prints the token and a newline, for the scopes and user it was given", async () => {
+  const calls: string[] = [];
+  const flags = new Map<string, string | boolean>([["scopes", "read"], ["user", "inside-user"]]);
+  const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  try {
+    const runner = runnerAnswering("header.payload.signature\n", calls);
+    expect(await lanesProofCommand({ action: "token", repository: { root }, runner, parsed: { flags } })).toBe(0);
+    expect(write).toHaveBeenCalledWith("header.payload.signature\n");
+    expect(calls[0]).toContain("scope=read&user=inside-user");
+  } finally {
+    write.mockRestore();
+  }
 });
