@@ -4,3 +4,11 @@ export type {
   StartReviewPorts,
   StartReviewResult,
 } from "./start-review.js";
+export {
+  CHECK_STATUSES,
+  pullRequestEvents,
+  type CheckChange,
+  type CheckEvent,
+  type CheckStatus,
+  type EventsOptions,
+} from "./events.js";
