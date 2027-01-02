@@ -46,7 +46,7 @@ function textOf(report: MergeTimeReport): string {
   const skipped =
     report.skipped === 0
       ? ""
-      : `, and ${report.skipped} are not counted because no check run on their last commit could be read`;
+      : `, and ${report.skipped} are not counted because their last commit has no check run with a start time, or has more than 100 checks`;
   return `${report.counted} merged pull requests have a push time${skipped}. Middle: ${minutesText(report.middleMs)} from push to merge. Slowest of 9 in 10: ${minutesText(report.slowestMs)}.\n`;
 }
 
@@ -67,7 +67,7 @@ function emptyReasonOf(report: MergeTimeReport): string {
   if (report.skipped === 0) {
     return "GitHub lists no merged pull request, so there is no merge to time. Merge a pull request, then rerun `harness merge-time report`.";
   }
-  return `None of the ${report.skipped} merged pull requests has a readable check run on its last commit, so no push time is known. Check one with \`gh pr checks <pr>\`, then rerun \`harness merge-time report\`.`;
+  return `None of the ${report.skipped} merged pull requests has a push time: each one's last commit has no check run with a start time, or has more than 100 checks. Check one with \`gh pr checks <pr>\`, or read more merges with \`harness merge-time report --limit <n>\` to find one that can be timed.`;
 }
 
 function failWith(context: CommandContext, message: string, code: number) {

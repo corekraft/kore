@@ -58,7 +58,7 @@ describe("harness merge-time report", () => {
     const { context, stdout } = contextOf(undefined);
     expect(await mergeTimeReportCommand.run(context)).toBe(0);
     expect(stdout).toHaveBeenCalledWith(
-      "3 merged pull requests have a push time, and 2 are not counted because no check run on their last commit could be read. Middle: 4.0 minutes from push to merge. Slowest of 9 in 10: 10.0 minutes.\n",
+      "3 merged pull requests have a push time, and 2 are not counted because their last commit has no check run with a start time, or has more than 100 checks. Middle: 4.0 minutes from push to merge. Slowest of 9 in 10: 10.0 minutes.\n",
     );
   });
 
@@ -108,7 +108,7 @@ describe("harness merge-time report refusals", () => {
     const { context, stderr } = contextOf(undefined);
     expect(await mergeTimeReportCommand.run(context)).toBe(1);
     expect(stderr).toHaveBeenCalledWith(
-      "None of the 2 merged pull requests has a readable check run on its last commit, so no push time is known. Check one with `gh pr checks <pr>`, then rerun `harness merge-time report`.\n",
+      "None of the 2 merged pull requests has a push time: each one's last commit has no check run with a start time, or has more than 100 checks. Check one with `gh pr checks <pr>`, or read more merges with `harness merge-time report --limit <n>` to find one that can be timed.\n",
     );
   });
 
