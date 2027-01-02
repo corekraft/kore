@@ -6,6 +6,7 @@ export interface StartedReview {
 
 export interface StartReviewPorts {
   flagOn(): Promise<boolean>;
+  currentHead(pr: number): Promise<string>;
   lastStarted(pr: number): Promise<StartedReview | undefined>;
   stop(pr: number, review: StartedReview): Promise<void>;
   start(pr: number, head: string): Promise<void>;
@@ -18,6 +19,13 @@ export type StartReviewResult =
       pr: number;
       head: string;
     }
+  | {
+      started: false;
+      reason: "stale-head";
+      pr: number;
+      head: string;
+      current: string;
+    }
   | { started: true; pr: number; head: string; stopped: string | undefined };
 
 export class StartReview {
@@ -26,6 +34,10 @@ export class StartReview {
   async run(pr: number, head: string): Promise<StartReviewResult> {
     if (!(await this.ports.flagOn())) {
       return { started: false, reason: "flag-off", pr, head };
+    }
+    const current = await this.ports.currentHead(pr);
+    if (current !== head) {
+      return { started: false, reason: "stale-head", pr, head, current };
     }
     const last = await this.ports.lastStarted(pr);
     if (last?.head === head) {
