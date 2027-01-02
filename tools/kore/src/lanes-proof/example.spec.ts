@@ -93,8 +93,8 @@ test("the example writes its changes as versions 1 to 9, in the order of the fil
   const sql = exampleSql(await loadExample(repositoryRoot), "2027-01-02T10:00:00Z");
   expect(sql.startsWith("BEGIN;\n")).toBe(true);
   expect(sql.trimEnd().endsWith("COMMIT;")).toBe(true);
-  const versions = [...sql.matchAll(/^\((\d+), /gm)].map(([, version = ""]) => Number(version));
-  expect(versions).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  const rows = [...sql.matchAll(/^\((\d+), '([^']+)'/gm)].map(([, version = "", kind = ""]) => [Number(version), kind]);
+  expect(rows).toEqual(exampleChanges().map(({ kind }, index) => [index + 1, kind]));
 });
 
 test("an apostrophe in a value is doubled, so the statement stores the value whole", () => {
