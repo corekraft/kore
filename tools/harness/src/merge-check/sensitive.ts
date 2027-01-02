@@ -1,3 +1,5 @@
+import { protectedPathEntry } from "../judge/index.js";
+
 const SENSITIVE_KINDS = [
   "security",
   "secrets",
@@ -9,7 +11,7 @@ const SENSITIVE_KINDS = [
 export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
 
 const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
-  security: new Set(["security"]),
+  security: new Set(["security", "networkpolicy", "networkpolicies"]),
   secrets: new Set([
     "secret",
     "secrets",
@@ -18,8 +20,12 @@ const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
     "vault",
     "credential",
     "credentials",
+    "keychain",
+    "token",
+    "tokens",
   ]),
   rights: new Set([
+    "auth",
     "access",
     "right",
     "rights",
@@ -87,6 +93,9 @@ function words(path: string): string[] {
 function touches(kind: SensitiveKind, path: string): boolean {
   const folders = path.split("/").map((folder) => folder.toLowerCase());
   if (folders.some((folder) => SENSITIVE_FOLDERS[kind].has(folder))) {
+    return true;
+  }
+  if (kind === "guards" && protectedPathEntry(path) !== undefined) {
     return true;
   }
   return words(path).some((word) => SENSITIVE_WORDS[kind].has(word));

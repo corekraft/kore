@@ -130,7 +130,11 @@ export {
   type BranchReviewPorts,
   type BranchReviewResult,
 } from "./review-branch.js";
-export { LIGHT_PATH_FLAG, classifyLightPath } from "./light-path.js";
+export {
+  LIGHT_PATH_FLAG,
+  classifyLightPath,
+  protectedPathEntry,
+} from "./light-path.js";
 export {
   mainMergeCheck,
   VERDICT_CARRY_FLAG,

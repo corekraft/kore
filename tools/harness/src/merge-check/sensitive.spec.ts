@@ -48,6 +48,17 @@ const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
   ["infra/charts/admission-gate/values.yaml", ["guards"]],
   ["tools/kore/src/platform/admission-gate.ts", ["guards"]],
   ["tools/harness/src/flag/activation-gate.ts", ["guards"]],
+  ["tools/harness/src/cli/judge-merge-verdict.ts", ["guards"]],
+  ["tools/harness/src/decision/verdict-route.ts", ["guards"]],
+  ["tools/harness/src/flag/activation-verdict.ts", ["guards"]],
+  ["tools/harness/src/marker-author/trust.ts", ["guards"]],
+  ["tools/kore/src/runtime/keychain.ts", ["secrets"]],
+  ["tools/kore/src/images/registry-auth.ts", ["rights"]],
+  ["tools/harness/src/runner-token/command.ts", ["secrets"]],
+  [
+    "infra/charts/platform-substrate/upstream/manifests/ate-install/ate-system-networkpolicies.yaml",
+    ["security"],
+  ],
 ];
 
 describe("sensitiveKinds", () => {
@@ -65,8 +76,9 @@ describe("sensitiveKinds", () => {
     expect(sensitiveKinds(["apps/secretary/src/Notes.kt"])).toEqual([]);
   });
 
-  it("marks a change of a GitHub workflow as workflows", () => {
+  it("marks a change of a GitHub workflow as workflows and guards", () => {
     expect(sensitiveKinds([".github/workflows/check.yml"])).toEqual([
+      "guards",
       "workflows",
     ]);
   });
@@ -99,7 +111,7 @@ describe("sensitiveKinds", () => {
         "tools/kore/src/security/Vault.ts",
         "apps/secrets-api/charts/workload/values.yaml",
       ]),
-    ).toEqual(["security", "secrets", "workflows"]);
+    ).toEqual(["security", "secrets", "guards", "workflows"]);
   });
 
   it.each(REAL_PATHS)("marks %s as %j", (path, kinds) => {
