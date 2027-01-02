@@ -31,14 +31,10 @@ class OpenLaneTest {
 
     private fun lanesStored() = changes.read(Long.MAX_VALUE).count { it.kind == "lane-opened" }
 
-    private fun versionCheckedWrites(beforeWrite: () -> Unit = {}) = object : LaneWrites {
-        override fun append(key: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend {
-            beforeWrite()
-            if (changes.lastVersion() != expectedVersion) {
-                return KeyedAppend.Refused(ErrorBody("version-stale", "stale", "next"))
-            }
-            return KeyedAppend.Stored(changes.append("lane-opened", body, caller))
-        }
+    private fun versionCheckedWrites(beforeWrite: () -> Unit = {}) = LaneWrites { _, body, caller, expectedVersion ->
+        beforeWrite()
+        if (changes.lastVersion() != expectedVersion) KeyedAppend.Refused(ErrorBody("version-stale", "stale", "next"))
+        else KeyedAppend.Stored(changes.append("lane-opened", body, caller))
     }
 
     private fun controller(
@@ -47,12 +43,9 @@ class OpenLaneTest {
         writes: LaneWrites = versionCheckedWrites(),
     ) = OpenLaneController(gate, flags, log, writes)
 
-    private fun admit(scope: String) {
-        given(gate.check("Bearer token", scope)).willReturn(GateVerdict.Admitted("caller"))
-    }
+    private fun admit(scope: String) = given(gate.check("Bearer token", scope)).willReturn(GateVerdict.Admitted("caller"))
 
-    private fun open(body: Map<String, Any?>? = this.body, key: String? = "key-1") =
-        controller().open("Bearer token", key, body)
+    private fun open(body: Map<String, Any?>? = this.body, key: String? = "key-1") = controller().open("Bearer token", key, body)
 
     @Test
     fun `shows the lane with its locked goal after the lane opens`() {
@@ -120,6 +113,7 @@ class OpenLaneTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat((response.body as ErrorBody).code).isEqualTo("goal-has-lane")
+        assertThat(lanesStored()).isEqualTo(1)
     }
 
     @Test
@@ -131,6 +125,7 @@ class OpenLaneTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat((response.body as ErrorBody).code).isEqualTo("product-has-lane")
+        assertThat(lanesStored()).isEqualTo(1)
     }
 
     @Test
@@ -145,6 +140,18 @@ class OpenLaneTest {
     }
 
     @Test
+    fun `answers an old open with its first lane and stores no second lane after the lane closed`() {
+        admit("order-queue")
+        admit("read")
+        val first = open().body as LaneAnswer
+        changes.append("lane-closed", mapOf("lane" to first.lane), "caller")
+
+        assertThat(open().body).isEqualTo(first)
+        assertThat(lanesStored()).isEqualTo(1)
+        assertThat(controller().lanes("Bearer token", "alpha").body as List<*>).isEmpty()
+    }
+
+    @Test
     fun `refuses a reused Idempotency-Key for another goal with the code key-reused`() {
         admit("order-queue")
         open()
@@ -153,6 +160,7 @@ class OpenLaneTest {
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat((response.body as ErrorBody).code).isEqualTo("key-reused")
+        assertThat(lanesStored()).isEqualTo(1)
     }
 
     @Test
@@ -192,7 +200,7 @@ class OpenLaneTest {
     fun `answers 503 with the code not-enabled while no Lanes database is set`() {
         admit("order-queue")
 
-        val response = controller(log = NoDatabaseChangeLog(), writes = NoDatabaseLaneWrites()).open("Bearer token", "key-1", body)
+        val response = controller(log = NoDatabaseChangeLog()).open("Bearer token", "key-1", body)
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
         assertThat((response.body as ErrorBody).code).isEqualTo("not-enabled")

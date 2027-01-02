@@ -35,33 +35,31 @@ private const val LANE_CLOSED = "lane-closed"
 
 data class LaneAnswer(val lane: String, val product: String, val goal: String, val version: Long)
 
-interface LaneWrites {
+private fun laneOf(key: String) = UUID.nameUUIDFromBytes(key.toByteArray()).toString()
+
+fun interface LaneWrites {
     fun append(key: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend
-}
-
-class ChangeKeyWrites(private val keys: ChangeKeys) : LaneWrites {
-    override fun append(key: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend =
-        keys.append(key, LANE_OPENED, body, caller, expectedVersion)
-}
-
-class NoDatabaseLaneWrites : LaneWrites {
-    override fun append(key: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend =
-        throw ChangeLogUnavailable(
-            ErrorBody(
-                "not-enabled",
-                "No Lanes database is set, so Lanes cannot store the lane. Set spring.datasource.url to the Lanes database.",
-                "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again.",
-            ),
-        )
 }
 
 @Configuration(proxyBeanMethods = false)
 class OpenLaneConfiguration {
     @Bean
     fun laneWrites(jdbc: ObjectProvider<JdbcTemplate>): LaneWrites {
-        val template = jdbc.getIfAvailable()?.takeIf { it.dataSource != null } ?: return NoDatabaseLaneWrites()
-        return ChangeKeyWrites(ChangeKeys(template, Clock.systemUTC()))
+        val template = jdbc.getIfAvailable()?.takeIf { it.dataSource != null } ?: return noDatabaseWrites()
+        val keys = ChangeKeys(template, Clock.systemUTC())
+        return LaneWrites { key, body, caller, version -> keys.append(key, LANE_OPENED, body, caller, version) }
     }
+
+    private fun noDatabaseWrites() =
+        LaneWrites { _, _, _, _ ->
+            throw ChangeLogUnavailable(
+                ErrorBody(
+                    "not-enabled",
+                    "No Lanes database is set, so Lanes cannot store the lane. Set spring.datasource.url to the Lanes database.",
+                    "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again.",
+                ),
+            )
+        }
 }
 
 private data class OpenedLane(val lane: String, val product: String, val goal: String, val key: String?, val version: Long) {
@@ -119,28 +117,20 @@ class OpenLaneController(
         val caller = (verdict as GateVerdict.Admitted).identity
         if (key.isNullOrBlank() || key.length > MAX_KEY_LENGTH) return ResponseEntity.badRequest().body(noKey())
         val request = body.orEmpty()
-        val lane = UUID.randomUUID().toString()
-        val sent = mapOf("lane" to lane, "product" to request["product"], "goal" to request["goal"], "key" to key)
+        val sent = mapOf("lane" to laneOf(key), "product" to request["product"], "goal" to request["goal"], "key" to key)
         ChangeKinds.refusalOf(LANE_OPENED, sent)?.let { return ResponseEntity.badRequest().body(it) }
         val product = request.getValue("product").toString()
         val goal = request.getValue("goal").toString()
         if (!SLUG.matches(product)) return ResponseEntity.badRequest().body(badProduct(product))
-        val fields = linkedMapOf<String, Any?>("lane" to lane, "product" to product, "goal" to goal, "key" to key)
         return try {
-            answerOpen(LaneHistory(changes.read(Long.MAX_VALUE)), product, goal, key, caller, fields)
+            answerOpen(LaneHistory(changes.read(Long.MAX_VALUE)), product, goal, key, caller)
         } catch (unavailable: ChangeLogUnavailable) {
             unavailable(unavailable)
         }
     }
 
-    private fun answerOpen(
-        history: LaneHistory,
-        product: String,
-        goal: String,
-        key: String,
-        caller: String,
-        fields: Map<String, Any?>,
-    ): ResponseEntity<*> {
+    private fun answerOpen(history: LaneHistory, product: String, goal: String, key: String, caller: String): ResponseEntity<*> {
+        val fields = linkedMapOf<String, Any?>("lane" to laneOf(key), "product" to product, "goal" to goal, "key" to key)
         history.withKey(key)?.let { earlier ->
             return if (earlier.product == product && earlier.goal == goal) {
                 ResponseEntity.ok(earlier.answer())
@@ -214,7 +204,7 @@ class OpenLaneController(
     private fun goalUnknown(goal: String) = ErrorBody(
         code = "goal-unknown",
         message = "The goal `$goal` is not in the change log, so Lanes opened no lane for it. A lane opens only for a goal that a goal-created change holds.",
-        next = "Send the call with a goal that the change log holds, then send it again with a new Idempotency-Key.",
+        next = "Send the call again with a goal that a goal-created change holds.",
     )
 
     private fun goalComplete(goal: String) =
