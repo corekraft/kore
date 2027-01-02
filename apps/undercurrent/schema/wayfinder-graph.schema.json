@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Wayfinder lane graph",
-  "description": "The graph of the work of each lane, as Wayfinder shows it: the version of the graph, and for each lane its name, its goal, its progress, the work now, the next slice with its reason and the later slices, and the list of what needs the owner. The version is the number of the last change, and 0 for a graph that no change has made; a receiver keeps the higher version. A lane name is a slug that stays the same when its goal text changes. A title and a reason hold no token and no home path. A nextSlice is null when the goal has no open slice. The schema does not check that done is at most total; the reader of the graph checks that. A document is at most 64 KiB. Unknown fields are refused.",
+  "description": "The graph of the work of each lane, as Wayfinder shows it: the version of the graph, and for each lane its name, its goal, its progress, the work now, the next slice with its reason and the later slices, and the list of what needs the owner. The version is the number of the last change, and 0 for a graph that no change has made; a receiver keeps the higher version. A lane name is a slug that stays the same when its goal text changes. The patterns of a title, a goal and a reason refuse a text that holds one of these marks: `ghp_`, `github_pat_`, `-----BEGIN`, `/home/`, `/Users/` or `~/`. They do not refuse other token forms, such as `sk-` or a bearer value. The reader of the graph applies the rules of text-rules.json to each text, and that list decides those forms. A nextSlice is null when the goal has no open slice. The schema does not check that done is at most total; the reader of the graph checks that. A document is at most 64 KiB. Unknown fields are refused.",
   "x-maxFileBytes": 65536,
   "x-schemaFile": "schema/wayfinder-graph.schema.json",
   "type": "object",
@@ -32,9 +32,13 @@
       "maxLength": 240,
       "pattern": "^(?![\\s\\S]*(ghp_|github_pat_|-----BEGIN|/home/|/Users/|~/))"
     },
+    "slug": {
+      "type": "string",
+      "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$"
+    },
     "link": {
       "type": "string",
-      "pattern": "^https://github\\.com/corekraft/kore/(issues|pull)/[0-9]+$"
+      "pattern": "^https://github\\.com/(corekraft/kore)/(issues|pull)/[0-9]+$"
     },
     "slice": {
       "type": "object",
@@ -50,10 +54,7 @@
       "additionalProperties": false,
       "required": ["name", "goal", "progress", "workNow", "nextSlice", "laterSlices"],
       "properties": {
-        "name": {
-          "type": "string",
-          "pattern": "^(?![a-z0-9-]*[0-9a-f]{20})[a-z0-9-]{1,40}$"
-        },
+        "name": { "$ref": "#/$defs/slug" },
         "goal": { "$ref": "#/$defs/text" },
         "progress": {
           "type": "object",

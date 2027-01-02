@@ -84,3 +84,18 @@ test('states each field of the graph layout, and no other field', () => {
   assert.deepEqual(Object.keys(schema.properties).sort(), [...GRAPH_FIELDS].sort());
   assert.deepEqual([...schema.required].sort(), [...GRAPH_FIELDS].sort());
 });
+
+test('states each field of each nested object, and no other field', () => {
+  const { lane, slice, needsYouItem } = schema.$defs;
+  const nested = {
+    lane: [lane, ['name', 'goal', 'progress', 'workNow', 'nextSlice', 'laterSlices']],
+    progress: [lane.properties.progress, ['done', 'total']],
+    slice: [slice, ['title', 'link']],
+    nextSlice: [lane.properties.nextSlice, ['title', 'link', 'reason']],
+    needsYouItem: [needsYouItem, ['title', 'link', 'reason']],
+  };
+  for (const [name, [node, fields]] of Object.entries(nested)) {
+    assert.deepEqual(Object.keys(node.properties).sort(), [...fields].sort(), `${name} properties`);
+    assert.deepEqual([...node.required].sort(), [...fields].sort(), `${name} required`);
+  }
+});
