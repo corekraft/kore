@@ -31,7 +31,12 @@ import {
   journalCommand,
   validateCommand,
 } from "./commands-read.js";
-import type { CommandSpec } from "./context.js";
+import { join } from "node:path";
+import type { CommandContext, CommandSpec } from "./context.js";
+import { stringFlag } from "./flags.js";
+import { print } from "./output.js";
+import { readHandoff } from "../relay/handoff.js";
+import { DEFAULT_LIMIT, fileState, relayRun } from "../relay/run.js";
 import {
   consentStopCommand,
   serviceCommand,
@@ -40,6 +45,23 @@ import {
 } from "./commands-product.js";
 
 export { usage } from "./usage.js";
+
+export async function relayCommand(context: CommandContext): Promise<number> {
+  const usage = "Usage: kore relay run --goal <issue> --owner <login> [--limit <n>]";
+  const goal = Number(stringFlag(context.parsed, "goal"));
+  const owner = stringFlag(context.parsed, "owner");
+  const limit = Number(stringFlag(context.parsed, "limit") ?? DEFAULT_LIMIT);
+  if (context.action !== "run") {
+    throw new Error(`kore relay has one action, run, and got ${context.action ?? "none"}. ${usage}`);
+  }
+  if (!Number.isInteger(goal) || goal < 1 || owner === undefined || !Number.isInteger(limit) || limit < 1) {
+    throw new Error(`kore relay run needs --goal <issue number> and --owner <login>, and --limit as a whole number from 1, default ${DEFAULT_LIMIT}. ${usage}`);
+  }
+  const root = context.repository.root;
+  const state = fileState(join(root, ".kore", "state", "relay", `run-${goal}.json`));
+  await relayRun({ goal, owner, limit, repoRoot: root }, { runner: context.runner, state, readHandoff: (slice, title) => readHandoff(root, slice, title) }, (tick) => print(tick, context.json));
+  return 0;
+}
 
 export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
   string,
@@ -120,6 +142,7 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
     "ticket-work-close",
     { mutations: [], noAction: true, run: ticketWorkCloseCommand },
   ],
+  ["relay", { mutations: [], run: relayCommand }],
 ]);
 
 export function isMutating(
