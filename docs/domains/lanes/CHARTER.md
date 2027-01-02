@@ -1,7 +1,7 @@
 ---
 status: active
-summary: Lanes structures the work of each product so it reaches live. It holds the owner's weights, each product's queue, the request states and the claims, moves work by events and declared rules, and serves all of it through one API and an MCP server. Wayfinder, its ticket graph over GitHub Issues, is part of it.
-last-verified: 2026-12-19
+summary: Lanes structures the work of each product so it reaches live. It holds the owner's weights, each product's queue, the request states and the claims, moves work by events and declared rules, and serves all of it through one API and an MCP server. Wayfinder, its trusted graph of accepted work, is part of it.
+last-verified: 2027-01-02
 owns: ["docs/domains/lanes/**", "apps/lanes/**", "tools/kore/integration/contracts/lanes/**"]
 ---
 
@@ -26,12 +26,14 @@ domain's [glossary](GLOSSARY.md) and [capabilities](CAPABILITIES.md)
 
 ## What it offers
 
-- **Wayfinder.** The ticket graph over GitHub Issues: tickets, sub-tickets and
-  blocked-by edges. A person needs no other screen.
+- **Wayfinder.** The trusted graph of accepted work: goals, leaves, blocked-by
+  edges and their order. GitHub Issues are its intake and its public record.
+- **The relay.** The merge of one turn starts the next turn with its packet. No
+  agent leads the work.
 - **Claims.** A claim holds one leaf ticket for one agent sandbox. Wayfinder
   keeps the claim and shows it on the issue.
 - **Weights and queues.** The owner sets the weight of each product. Each
-  product's envoy sets the order of its own queue. Lanes gives a free slot to
+  product ranks its goals, and Wayfinder calculates the order below them. Lanes gives a free slot to
   the product that is furthest below its share.
 - **Requests and their states.** A request moves through received, grilling,
   specced, delivering and live, or ends as closed with a reason.

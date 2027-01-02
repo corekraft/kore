@@ -42,6 +42,15 @@ domain's glossary ([Each domain keeps its own charter, capabilities, glossary an
 - [Lanes](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Claim](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Leaf](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Goal](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Goal brief](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Goal lock](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Accept](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Trusted account](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Turn](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Packet](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Handoff](docs/domains/lanes/GLOSSARY.md): Lanes
+- [Relay](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Weight](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Queue](docs/domains/lanes/GLOSSARY.md): Lanes
 - [Rule](docs/domains/lanes/GLOSSARY.md): Lanes

@@ -27,20 +27,21 @@ envoy for how it is shaped. It takes in feature requests, ideas and complaints
 from people and agents, and breaks each one it accepts down into the domains
 and capabilities where the work belongs. After the work is live, it is the
 expert on how to use it. It composes the capabilities of one or more domains,
-owns none of them, and has exactly one lane.
+owns none of them, and has one lane unless the owner opens another.
 _Avoid_: Project, app, lane, request
 
 **Lane**:
 The steady stream of agents that works for one product. It takes the
 product's breakdown, turns it into tickets, spawns the agents it needs and
-pushes the work through to live. One product has one lane, and every agent of
-a lane belongs to it.
+pushes the work through to live. A lane works on one goal until that goal is
+complete. A product has one lane by default, and only the owner opens another.
+Every agent of a lane belongs to it.
 _Avoid_: Product, team, topic lane
 
 **Wayfinder**:
-The thin abstraction over the ticket system that lanes rely on: tickets,
-sub-tickets, blocked-by edges and claims. It uses GitHub Issues and keeps
-within their limits, so a person needs no other screen. It is a capability of
+The trusted graph of the work that each product accepted, and the source of
+truth for its order. Lanes takes the next leaf from it and Undercurrent shows
+it. GitHub Issues are the intake and the public record. It is a capability of
 the [lanes domain](lanes/CHARTER.md).
 _Avoid_: Ticket board, backlog app, issue map
 
@@ -52,13 +53,13 @@ _Avoid_: Domain owner, code owner
 **Product envoy**:
 The agent that acts for the owner in one product. It takes in requests, does
 the research, grills alone and writes each request brief. It decides where
-work fits and orders its product's queue. It asks the owner only about money.
+work fits and ranks its product's goals. It asks the owner only about money.
 _Avoid_: Product lead, product owner, decider
 
 **Lane lead**:
 The agent that is the inbox of one lane for what its agents cannot do. It
 decides, sends back, slices again and unblocks, and asks its product envoy for
-decisions.
+decisions. The relay starts each turn, and the lane lead starts none.
 _Avoid_: Owner-relay, coordinator, orchestrator
 
 **Request**:

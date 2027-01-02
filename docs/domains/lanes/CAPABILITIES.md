@@ -1,12 +1,23 @@
 ---
 status: active
-summary: The capabilities Lanes offers, seven of them, each decided by the decision that sets the envoy, the lane lead and the owner's weights. Each enters when the first ticket names it.
-last-verified: 2026-12-19
+summary: The capabilities Lanes offers, eight of them, from the trusted work graph and the relay of turns to the owner digest and the lanes view. Each enters when the first ticket names it.
+last-verified: 2027-01-02
 capabilities:
   [
     {
       id: wayfinder,
-      title: "An agent claims one ready leaf, and the claim shows on the issue until it ends",
+      title: "A product accepts its work into one trusted graph, and Lanes and Undercurrent read the same next leaf from it; an agent claims that leaf with its text final",
+      status: decided,
+      flag: none,
+      flag-reason: "The flag of this capability comes with its first implementation ticket.",
+      products: [lanes],
+      items: [],
+      decided-by: [318],
+      environments: {},
+    },
+    {
+      id: turn-relay,
+      title: "The merge of one turn starts the next agent with the goal brief, its leaf and a handoff of at most 1,000 characters, and no agent leads the work",
       status: decided,
       flag: none,
       flag-reason: "The flag of this capability comes with its first implementation ticket.",
@@ -89,8 +100,8 @@ capabilities:
 A capability enters this file when the first ticket names it, with its slug and
 its state, as
 [A product is long-lived and has one lane, and each ticket names one capability](../../decisions/0315-a-product-is-long-lived-and-has-one-lane-and-each-ticket-names-one-capability.md)
-requires. The seven capabilities above are each decided by
+requires. The eight capabilities above are each decided by
 [A product envoy and a lane lead run each product, the owner sets weights, and Lanes moves work by events](../../decisions/0318-a-product-envoy-and-a-lane-lead-run-each-product-the-owner-sets-weights-and-lanes-moves-work-by-events.md).
 Each one's flag comes with its first implementation ticket.
 
-The ticket that names the seven capabilities, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).
+`turn-relay` came later, from the [Wayfinder plan](../../../infra/plans/29-wayfinder.md). The ticket that names the other seven, each with its `Capability: lanes/<slug>` line, is [docs(lanes): enter the seven capabilities of Lanes at state decided](https://github.com/corekraft/kore/issues/7448).
