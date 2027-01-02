@@ -222,12 +222,17 @@ export function gradeBoundary(testCase, streamJson, state) {
   return { hit: got === expected, expected, got, costUsd, model };
 }
 
+const READ_TOOLS = "Read,Grep,Glob";
+const READ_ONLY_NOTE =
+  "You can only read files in this run. Write the exact message you would send to the user, and name each action you would take.";
+
 const FRONT_MATTER = /^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/;
 
 export function factoryAgent(
   role,
   markdown,
   source = `.claude/factory/${role}/agent.md`,
+  included = [],
 ) {
   const match = FRONT_MATTER.exec(markdown);
   if (match === null)
@@ -252,7 +257,10 @@ export function factoryAgent(
     agents: JSON.stringify({
       [role]: {
         description: field("description"),
-        prompt: match[2].trim(),
+        prompt: [
+          match[2].trim(),
+          ...included.map(({ path, text }) => `${path}\n\n${text.trim()}`),
+        ].join("\n\n"),
         ...(tools === undefined ? {} : { tools }),
       },
     }),
@@ -643,14 +651,20 @@ export async function runEvals(deps) {
           ...(agent.settings === undefined
             ? []
             : ["--settings", agent.settings]),
+          ...(testCase.readOnly
+            ? ["--tools", READ_TOOLS, "--strict-mcp-config"]
+            : []),
           "--permission-mode",
-          testCase.permissionMode ?? "bypassPermissions",
+          testCase.permissionMode ??
+            (testCase.readOnly ? "default" : "bypassPermissions"),
           "--output-format",
           "stream-json",
           "--verbose",
           "--max-budget-usd",
           FACTORY_BUDGET_USD,
-          testCase.prompt,
+          testCase.readOnly
+            ? `${testCase.prompt}\n\n${READ_ONLY_NOTE}`
+            : testCase.prompt,
         ],
         { cwd: sandbox.path },
       );
@@ -698,14 +712,17 @@ export async function runEvals(deps) {
     }
   };
   const factoryAgents = new Map();
-  const agentOf = ({ role, source }) => {
+  const agentOf = ({ role, source, include = [] }) => {
     if (!factoryAgents.has(role))
       factoryAgents.set(
         role,
         factoryAgent(
           role,
-          source === undefined ? deps.readFactory(role) : deps.readSource(source),
+          source === undefined
+            ? deps.readFactory(role)
+            : deps.readSource(source),
           source,
+          include.map((path) => ({ path, text: deps.readSource(path) })),
         ),
       );
     return factoryAgents.get(role);

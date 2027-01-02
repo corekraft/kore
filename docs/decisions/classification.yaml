@@ -1882,6 +1882,11 @@
       "home": "identity",
       "why": "Decides that only the owner holds the Lanes scope open-lane, and that an agent uses it only through token exchange with a token that the owner gave it, which the identity domain owns.",
     },
+  "0518":
+    {
+      "home": "platform",
+      "why": "It adds a principle that binds every product, No agent leads the work, and says when an intake stops for the owner.",
+    },
   "0519":
     {
       "home": "platform",

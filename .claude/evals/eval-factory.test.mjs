@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, readlinkSync } from "node:fs";
 import { test } from "../hooks/node-test-shim.mjs";
 
 import {
@@ -214,8 +214,12 @@ test("the retro case reads its skill file, runs on the named model with default 
         ? { status: 0, stdout: roleStream("Files the idea.") }
         : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
     },
-    worktree: async () => ({ path: "/tmp/kore-eval-wt", remove: async () => {} }),
-    readFactory: () => assert.fail("the retro case reads its source, not a role"),
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readFactory: () =>
+      assert.fail("the retro case reads its source, not a role"),
     readSource: (path) => {
       read.push(path);
       return "---\nname: retro\ndescription: Reviews sessions.\n---\n\n# Retro\n";
@@ -235,6 +239,100 @@ test("the retro case reads its skill file, runs on the named model with default 
   assert.equal(at("--effort"), "medium");
   assert.equal(at("--permission-mode"), "default");
   assert.ok(!roleRuns[0].includes("bypassPermissions"));
+});
+
+test("a read-only case loads each included file and gets only the tools that read", async () => {
+  const calls = [];
+  const files = {
+    "skills/s/SKILL.md":
+      "---\nname: s\ndescription: A skill.\n---\n\n# Entry\n",
+    "skills/s/MORE.md": "# More rules\n",
+  };
+  await runEvals({
+    claude: async (args) => {
+      calls.push(args);
+      return args.includes("--agent")
+        ? { status: 0, stdout: roleStream("Waits.") }
+        : { status: 0, stdout: verdict('{"pass": true, "reason": "ok"}') };
+    },
+    worktree: async () => ({
+      path: "/tmp/kore-eval-wt",
+      remove: async () => {},
+    }),
+    readSource: (path) => files[path],
+    skillCases: [],
+    reviewCases: [],
+    factoryCases: [
+      {
+        role: "s",
+        name: "s: waits",
+        prompt: "Start the plan",
+        expect: "Waits.",
+        source: "skills/s/SKILL.md",
+        include: ["skills/s/MORE.md"],
+        readOnly: true,
+        model: "claude-opus-5-6",
+        effort: "medium",
+      },
+    ],
+    readDiff: () => "",
+    repoSkills: [],
+  });
+  const role = calls.find((args) => args.includes("--agent"));
+  const at = (flag) => role[role.indexOf(flag) + 1];
+  const { prompt } = JSON.parse(at("--agents")).s;
+  assert.ok(prompt.startsWith("# Entry"));
+  assert.ok(prompt.includes("skills/s/MORE.md\n\n# More rules"));
+  assert.equal(at("--tools"), "Read,Grep,Glob");
+  assert.ok(role.includes("--strict-mcp-config"));
+  assert.equal(at("--permission-mode"), "default");
+  assert.ok(role.at(-1).startsWith("Start the plan"));
+  assert.ok(role.at(-1).includes("can only read"));
+});
+
+test("the product-intake cases are the ones its expectations name, and none can write", () => {
+  const cases = JSON.parse(
+    readFileSync(new URL("./factory.json", import.meta.url), "utf8"),
+  ).filter((c) => c.role === "product-intake");
+  const lines = readFileSync(
+    new URL("./product-intake/expectations.md", import.meta.url),
+    "utf8",
+  ).split("\n");
+  const named = (key) =>
+    lines
+      .filter((text) => text.startsWith(`${key}: `))
+      .map((text) => text.slice(key.length + 2).trim());
+  assert.equal(cases.length, 18);
+  assert.deepEqual(
+    cases.map((c) => [c.prompt, c.expect, c.never]),
+    named("Do Agent").map((prompt, i) => [
+      prompt,
+      named("Expect Agent")[i],
+      named("Never")[i],
+    ]),
+  );
+  for (const testCase of cases) {
+    assert.equal(testCase.readOnly, true, testCase.name);
+    for (const path of testCase.include)
+      assert.ok(
+        existsSync(new URL(`../../${path}`, import.meta.url)),
+        `${testCase.name}: ${path}`,
+      );
+  }
+});
+
+test("only a person starts product-intake, and its links reach the skill", () => {
+  const repo = new URL("../../", import.meta.url);
+  const skill = readFileSync(
+    new URL("skills/product-intake/SKILL.md", repo),
+    "utf8",
+  );
+  assert.match(skill, /^disable-model-invocation: true$/m);
+  for (const home of [".claude", ".codex"])
+    assert.equal(
+      readlinkSync(new URL(`${home}/skills/product-intake`, repo)),
+      "../../skills/product-intake",
+    );
 });
 
 test("a factory case whose role run errors is a miss without a grader call", async () => {
@@ -713,11 +811,7 @@ test("the feature-flag light case's seeded diff tests the JSON lines encoder wit
     text.startsWith("a/tools/kore/src/export/json-lines.spec.ts "),
   );
   assert.ok(encoderSpec, "the diff adds no test for the JSON lines encoder");
-  assert.match(
-    encoderSpec,
-    /^\+.*\bit\(/m,
-    "the JSON lines spec adds no test",
-  );
+  assert.match(encoderSpec, /^\+.*\bit\(/m, "the JSON lines spec adds no test");
   assert.doesNotMatch(
     encoderSpec,
     /vi\.mock\("\.\/json-lines\.js"\)/,
