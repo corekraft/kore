@@ -160,3 +160,18 @@ it("names the pull request and the next step when gh cannot read it", async () =
   });
   expect(commands).toEqual(["gh"]);
 });
+
+it("names no command that this branch does not register, in any refusal", async () => {
+  const bad = await startJudge(
+    { pr: "#42", repoRoot: "/repo" },
+    fakeRunner({}).runner,
+  );
+  const unread = await startWith({}, { gh: "HTTP 404" });
+  const spawnFailed = await startWith(view({ ...OWNER, body: proof(HEAD) }), {
+    node: "name judge-42 is already in use",
+  });
+
+  for (const result of [bad, unread.result, spawnFailed.result]) {
+    expect(JSON.stringify(result)).not.toContain("kore relay");
+  }
+});
