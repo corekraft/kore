@@ -103,7 +103,7 @@ class ChangeGoalController(
 
     private fun laneUnknown(lane: String) = ErrorBody("lane-unknown", "The lane `$lane` is not open, so Lanes changed no goal.", "Read GET /wayfinder/lanes?product=<slug> to see the open lanes, then send the call again with a lane from that list.")
 
-    private fun goalLocked(lane: String, open: ChangedLane) = ErrorBody("goal-locked", "The lane `$lane` holds the goal `${open.goal}`, which is not complete, so Lanes changed no goal. A lane locks its goal until the goal is complete.", "Choose one. Either complete the goal `${open.goal}`, then send the call again: that step works now. Or ask the owner for another lane for the product `${open.product}`. Lanes cannot yet open a second lane for a product, so this step waits for the slice that lets only the owner open another lane.")
+    private fun goalLocked(lane: String, open: ChangedLane) = ErrorBody("goal-locked", "The lane `$lane` holds the goal `${open.goal}`, which is not complete, so Lanes changed no goal. A lane locks its goal until the goal is complete.", "Choose one. Either complete the goal `${open.goal}`, then send the call again. Lanes cannot yet complete a goal, so this step waits for the slice that adds goal completion. Or ask the owner for another lane for the product `${open.product}`. Lanes cannot yet open a second lane for a product, so this step waits for the slice that lets only the owner open another lane.")
 
     private fun goalUnknown(goal: String) = ErrorBody("goal-unknown", "The goal `$goal` is not in the change log, so Lanes changed no goal.", "Send the call again with a goal that a goal-created change holds.")
 
@@ -111,7 +111,7 @@ class ChangeGoalController(
 
     private fun goalComplete(goal: String) = ErrorBody("goal-complete", "The goal `$goal` is complete, so Lanes changed no goal to it.", "Choose a goal that is not complete, then send the call again.")
 
-    private fun keyReused(key: String) = ErrorBody("key-reused", "The Idempotency-Key `$key` was already used to change a lane to another goal. Lanes changed no goal.", "Send a new Idempotency-Key for a new change, or the same lane and goal as the first call.")
+    private fun keyReused(key: String) = ErrorBody("key-reused", "The Idempotency-Key `$key` was already used for another change. Lanes changed no goal.", "Send a new Idempotency-Key for a new change, or the same lane and goal as the first call.")
 
     private fun versionStale() = ErrorBody("version-stale", "Another change was stored while Lanes changed this goal, so Lanes changed no goal. The Idempotency-Key is still free.", "Send the call again with the same Idempotency-Key, lane and goal.")
 
