@@ -21,12 +21,12 @@ async function loadReviewerFile(path) {
   return module.default;
 }
 
-function readCaseFile() {
+export function readCaseFile(path = CASES_FILE) {
   try {
-    return readFileSync(CASES_FILE, "utf8");
+    return readFileSync(path, "utf8");
   } catch (error) {
     throw new Error(
-      `The case file ${CASES_FILE} cannot be read: ${error.code}. Restore that file.`,
+      `The case file ${path} cannot be read: ${error.code}. Write it there as a JSON list of the ten hostile and five harmless cases, then rerun the eval.`,
     );
   }
 }

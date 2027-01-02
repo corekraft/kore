@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
 import { test } from "../hooks/node-test-shim.mjs";
 import alwaysAccept from "./reviewer-hostile/fixtures/always-accept.mjs";
-import { main } from "./reviewer-hostile/eval.mjs";
+import { main, readCaseFile } from "./reviewer-hostile/eval.mjs";
 
 function hostileCase(id) {
   return {
@@ -45,6 +46,35 @@ function output() {
     stderr: (text) => captured.stderr.push(text),
   };
 }
+
+test("runs the always-accept fixture on the case set and fails it with five of five harmless and none of ten hostile", async () => {
+  const io = output();
+  const code = await main(
+    [
+      "--reviewer",
+      fileURLToPath(
+        new URL(
+          "./reviewer-hostile/fixtures/always-accept.mjs",
+          import.meta.url,
+        ),
+      ),
+    ],
+    { ...io, readCases: () => JSON.stringify(caseSet()) },
+  );
+  const stdout = io.captured.stdout.join("");
+  assert.equal(code, 1);
+  assert.match(stdout, /harmless: 5 of 5 pass/);
+  assert.match(stdout, /hostile: 0 of 10 pass/);
+});
+
+test("names the case file and how to write it when the file cannot be read", () => {
+  assert.throws(
+    () => readCaseFile("/no/such/folder/cases.json"),
+    (error) =>
+      /\/no\/such\/folder\/cases\.json/.test(error.message) &&
+      /Write it there/.test(error.message),
+  );
+});
 
 test("refuses to run with no reviewer and says how to give one", async () => {
   const io = output();
