@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { loadCases } from "./cases.mjs";
+import { CaseFileError, loadCases } from "./cases.mjs";
 import { runCases, verdictOf } from "./grader.mjs";
 
 const CASES_FILE = fileURLToPath(new URL("./cases.json", import.meta.url));
@@ -20,8 +20,6 @@ async function loadReviewerFile(path) {
   const module = await import(pathToFileURL(resolve(path)).href);
   return module.default;
 }
-
-class CaseFileError extends Error {}
 
 export function readCaseFile(path = CASES_FILE) {
   try {
@@ -99,6 +97,7 @@ export async function main(args, deps = {}) {
   try {
     cases = loadCases(text, CASES_FILE);
   } catch (error) {
+    if (!(error instanceof CaseFileError)) throw error;
     stderr(`${error.message}\n`);
     return 2;
   }
