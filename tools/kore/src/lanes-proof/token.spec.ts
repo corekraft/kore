@@ -11,7 +11,7 @@ test("token refuses a call with no scopes, and names the command that gives one"
   expect(run).not.toHaveBeenCalled();
 });
 
-test("token prints the answer of the identity mock, for the scopes it was given", async () => {
+test("token returns the answer of the identity mock, for the scopes it was given", async () => {
   const run = vi.fn(async () => ({ stdout: "header.payload.signature\n", stderr: "", code: 0 }));
   const runner = { run } as unknown as Runner;
   await expect(lanesProofToken({ runner, scopes: "read" })).resolves.toBe("header.payload.signature");
