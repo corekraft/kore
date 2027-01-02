@@ -258,8 +258,8 @@ test("each provider object of the render with every client on has no unknown fie
   );
   assert.equal(
     objects.length,
-    52,
-    "the render holds 52 provider objects: 51 managed objects and the ClusterProviderConfig",
+    54,
+    "the render holds 54 provider objects: 53 managed objects and the ClusterProviderConfig",
   );
   assert.deepEqual(
     objects.flatMap((object) => objectProblems(object, fixture)),

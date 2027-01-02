@@ -188,6 +188,16 @@ capabilities:
       decided-by: [315],
       environments: {},
     },
+    {
+      id: five-minute-merges,
+      title: "9 of 10 pull requests merge in less than five minutes after their last push, at 200 merges in one hour",
+      status: decided,
+      flag: factory-merge,
+      products: [factory],
+      items: [],
+      decided-by: [187, 267],
+      environments: {},
+    },
   ]
 ---
 

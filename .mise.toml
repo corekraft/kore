@@ -123,8 +123,8 @@ description = "Run the tests of the flag service under pinned Gradle and Java. T
 run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/flagger test"
 
 [tasks.test-grants]
-description = "Run the tests of the Grants app under pinned Gradle and Java. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
-run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants test"
+description = "Run the tests, detekt and Spotless with ktlint and ktfmt of the Grants app under pinned Gradle and Java. Spotless checks each file that differs from origin/main, so fetch origin/main first. The Grants store tests start a pinned PostgreSQL through Testcontainers, so the task needs Docker"
+run = "mise exec java@temurin-25.0.2+10.0.LTS gradle@9.9.1 -- gradle --no-daemon -p apps/grants check"
 
 [tasks.test-agent-runtime]
 description = "Run the tests of the Agent runtime app under pinned Gradle and Java. The app has no database, so the task needs no Docker"
