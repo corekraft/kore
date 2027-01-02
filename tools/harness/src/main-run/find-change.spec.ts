@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { rmSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   findChange,
@@ -11,6 +12,10 @@ import type { GroupChange } from "./suspects.js";
 vi.mock("node:child_process", () => ({
   execFileSync: vi.fn(),
   spawnSync: vi.fn(),
+}));
+
+vi.mock("node:fs", () => ({
+  rmSync: vi.fn(),
 }));
 
 const FAILED = { file: "tools/harness/src/flow/index.spec.ts" };
@@ -29,7 +34,7 @@ function mockHost(testPasses: boolean) {
   return {
     addWorktree: vi.fn<WorktreeHost["addWorktree"]>(),
     removeWorktree: vi.fn<WorktreeHost["removeWorktree"]>(),
-    hasWorktree: vi.fn<WorktreeHost["hasWorktree"]>(() => false),
+    clearLeftover: vi.fn<WorktreeHost["clearLeftover"]>(),
     runTest: vi.fn<WorktreeHost["runTest"]>(() => testPasses),
   };
 }
@@ -102,15 +107,27 @@ describe("the worktree runner", () => {
     expect(host.removeWorktree).toHaveBeenCalledTimes(ALL_SHAS.length);
   });
 
-  it("removes a worktree that a stopped run left at the same path, before it adds one", () => {
+  it("clears what a stopped run left at the same path, before it adds a worktree", () => {
     const host = mockHost(true);
-    host.hasWorktree.mockReturnValue(true);
 
     worktreeTest(host, SCRATCH, COMMAND)("commit-1");
 
-    expect(host.removeWorktree.mock.invocationCallOrder[0]).toBeLessThan(
+    expect(host.clearLeftover.mock.invocationCallOrder[0]).toBeLessThan(
       host.addWorktree.mock.invocationCallOrder[0] ?? Number.NaN,
     );
+  });
+
+  it("clears the leftover again when the same change runs after a stopped run", () => {
+    const host = mockHost(true);
+    const passesAt = worktreeTest(host, SCRATCH, COMMAND);
+
+    passesAt("commit-1");
+    passesAt("commit-1");
+
+    expect(host.clearLeftover.mock.calls).toEqual([
+      [`${SCRATCH}/suspect-commit-1`],
+      [`${SCRATCH}/suspect-commit-1`],
+    ]);
   });
 
   it("keeps the test error when removing the worktree also fails", () => {
@@ -145,7 +162,7 @@ describe("the worktree runner", () => {
   });
 });
 
-describe("the git worktree host", () => {
+describe("the git worktree host: test runs", () => {
   it("refuses a test command that cannot start, and names the command and the path", () => {
     vi.mocked(spawnSync).mockReturnValue({
       error: new Error("spawn mise ENOENT"),
@@ -174,6 +191,44 @@ describe("the git worktree host", () => {
       ),
     ).toThrow(
       "The test command `mise run test-related tools/harness/src/flow/index.spec.ts` was stopped by signal SIGKILL in `/repo/.kore/tmp/suspect-commit-1`.",
+    );
+  });
+
+  it("counts a run that exits 0 as a pass", () => {
+    vi.mocked(spawnSync).mockReturnValue({ status: 0, signal: null } as never);
+
+    expect(
+      gitWorktreeHost("/repo").runTest(
+        "/repo/.kore/tmp/suspect-commit-1",
+        COMMAND,
+      ),
+    ).toBe(true);
+  });
+
+  it("counts a run that exits 1 as a red test, not as a stopped run", () => {
+    vi.mocked(spawnSync).mockReturnValue({ status: 1, signal: null } as never);
+
+    expect(
+      gitWorktreeHost("/repo").runTest(
+        "/repo/.kore/tmp/suspect-commit-1",
+        COMMAND,
+      ),
+    ).toBe(false);
+  });
+});
+
+describe("the git worktree host: worktrees", () => {
+  it("names the folder and the fix when a leftover cannot be cleared", () => {
+    vi.mocked(rmSync).mockImplementation(() => {
+      throw new Error("EBUSY");
+    });
+
+    expect(() =>
+      gitWorktreeHost("/repo").clearLeftover(
+        "/repo/.kore/tmp/suspect-commit-9",
+      ),
+    ).toThrow(
+      "Could not clear the leftover worktree at `/repo/.kore/tmp/suspect-commit-9`. EBUSY Delete `/repo/.kore/tmp/suspect-commit-9` and run `git worktree prune` in `/repo`.",
     );
   });
 

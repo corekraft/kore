@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { rmSync } from "node:fs";
 import { join } from "node:path";
 import {
   type FailedTest,
@@ -18,7 +18,7 @@ export type FindChangeResult =
     };
 
 export interface WorktreeHost {
-  hasWorktree(path: string): boolean;
+  clearLeftover(path: string): void;
   addWorktree(sha: string, path: string): void;
   removeWorktree(path: string): void;
   runTest(path: string, command: readonly string[]): boolean;
@@ -76,9 +76,7 @@ export function worktreeTest(
   }
   return (sha) => {
     const path = join(scratchRoot, `suspect-${sha}`);
-    if (host.hasWorktree(path)) {
-      host.removeWorktree(path);
-    }
+    host.clearLeftover(path);
     host.addWorktree(sha, path);
     let outcome: { readonly passes: boolean } | { readonly error: unknown };
     try {
@@ -102,8 +100,22 @@ export function worktreeTest(
 
 export function gitWorktreeHost(repoRoot: string): WorktreeHost {
   return {
-    hasWorktree(path) {
-      return existsSync(path);
+    clearLeftover(path) {
+      spawnSync("git", ["worktree", "remove", "--force", "--force", path], {
+        cwd: repoRoot,
+        stdio: "ignore",
+      });
+      try {
+        rmSync(path, { recursive: true, force: true });
+        execFileSync("git", ["worktree", "prune"], {
+          cwd: repoRoot,
+          stdio: "pipe",
+        });
+      } catch (error) {
+        throw new Error(
+          `Could not clear the leftover worktree at \`${path}\`. ${errorText(error)} Delete \`${path}\` and run \`git worktree prune\` in \`${repoRoot}\`.`,
+        );
+      }
     },
     addWorktree(sha, path) {
       try {
