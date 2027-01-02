@@ -7,7 +7,10 @@ import {
 import { JudgeError } from "../judge/index.js";
 import { contextOf, REPO, ROOT } from "./judge-command-support.js";
 import { repoOf } from "./judge-shared.js";
-import { mergeTimeReportCommand } from "./merge-time-commands.js";
+import {
+  mergeTimeReportCommand,
+  mergeTimeRequestsCommand,
+} from "./merge-time-commands.js";
 
 vi.mock("../merge-time/index.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../merge-time/index.js")>()),
@@ -129,6 +132,159 @@ describe("harness merge-time report refusals", () => {
     expect(await mergeTimeReportCommand.run(context)).toBe(1);
     expect(stderr).toHaveBeenCalledWith(
       "gh could not read the merged pull requests: HTTP 401.\n",
+    );
+  });
+});
+
+const LOG_DIR = "/calls";
+const NO_LOG_DIRECTORY =
+  "No call log directory is set. Set KORE_GH_CALL_LOG to the directory that the gh wrapper writes, or pass --log <dir>, then rerun `harness merge-time requests`.\n";
+const logAt = (minutes: number) =>
+  [at(minutes), "reader", "-", "-", "pr view 1"].join("\t");
+
+function logFiles(lines: string[]) {
+  const files: Record<string, string> = {
+    "2027-01-02.tsv": `${lines.join("\n")}\n`,
+  };
+  return {
+    readdir: vi.fn(async () => Object.keys(files)),
+    readFile: vi.fn(
+      async (path: string) => files[path.split("/").at(-1) ?? ""] ?? "",
+    ),
+  };
+}
+
+function mergesAt(windows: Array<[number, number]>): MergeTimeRead {
+  return {
+    merges: windows.map(([pushed, merged], i) => ({
+      number: i + 1,
+      pushedAt: at(pushed),
+      mergedAt: at(merged),
+    })),
+    skipped: 0,
+  };
+}
+
+describe("harness merge-time requests", () => {
+  it("prints the requests of each merge and their sum, and exits 0", async () => {
+    vi.mocked(readMergeTimes).mockResolvedValue(
+      mergesAt([
+        [0, 10],
+        [20, 30],
+      ]),
+    );
+    const fs = logFiles([5, 6, 7, 25, 26, 50].map(logAt));
+    const { context, stdout } = contextOf(undefined, { log: LOG_DIR }, false, {
+      fs,
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith(
+      "#1: 3 requests from push to merge\n#2: 2 requests from push to merge\nSum: 5 requests for 2 known merges.\n",
+    );
+  });
+
+  it("says not known, and not zero, for a merge with no call in its window", async () => {
+    vi.mocked(readMergeTimes).mockResolvedValue(
+      mergesAt([
+        [0, 10],
+        [40, 50],
+      ]),
+    );
+    const { context, stdout } = contextOf(undefined, { log: LOG_DIR }, false, {
+      fs: logFiles([5, 6].map(logAt)),
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(0);
+    expect(stdout).toHaveBeenCalledWith(
+      "#1: 2 requests from push to merge\n#2: not known: no call of the log falls from its push to its merge\nSum: 2 requests for 1 known merge. 1 merge is not known.\n",
+    );
+  });
+
+  it("prints each merge's requests, null when not known, as one JSON object", async () => {
+    vi.mocked(readMergeTimes).mockResolvedValue(
+      mergesAt([
+        [0, 10],
+        [40, 50],
+      ]),
+    );
+    const { context, stdout } = contextOf(undefined, { log: LOG_DIR }, true, {
+      fs: logFiles([5, 6].map(logAt)),
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(0);
+    expect(JSON.parse(String(stdout.mock.calls[0]?.[0]))).toEqual({
+      sum: 2,
+      notKnown: 1,
+      skipped: 0,
+      malformed: 0,
+      merges: [
+        { number: 1, pushedAt: at(0), mergedAt: at(10), requests: 2 },
+        { number: 2, pushedAt: at(40), mergedAt: at(50), requests: null },
+      ],
+    });
+  });
+});
+
+describe("harness merge-time requests refusals and log settings", () => {
+  it("reads the log that KORE_GH_CALL_LOG names when --log is not given", async () => {
+    vi.mocked(readMergeTimes).mockResolvedValue(mergesAt([[0, 10]]));
+    const fs = logFiles([5].map(logAt));
+    const { context } = contextOf(undefined, {}, false, {
+      fs,
+      env: { KORE_GH_CALL_LOG: LOG_DIR },
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(0);
+    expect(fs.readdir).toHaveBeenCalledWith(LOG_DIR);
+  });
+
+  it("exits 1 and names the log setting when no log directory is set", async () => {
+    const { context, stderr } = contextOf(undefined, {}, false, {
+      fs: logFiles([]),
+      env: {},
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(1);
+    expect(readMergeTimes).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(NO_LOG_DIRECTORY);
+  });
+
+  it("exits 1 and names the log directory when it cannot be read", async () => {
+    const fs = {
+      readdir: vi.fn(async () => {
+        throw new Error("ENOENT: no such file or directory");
+      }),
+      readFile: vi.fn(),
+    };
+    const { context, stderr } = contextOf(undefined, { log: LOG_DIR }, false, {
+      fs,
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      expect.stringContaining(
+        "cannot read the call log at `/calls`: ENOENT: no such file or directory.",
+      ),
+    );
+  });
+
+  it("says how to find a merge with a push time when every merge is skipped", async () => {
+    vi.mocked(readMergeTimes).mockResolvedValue({ merges: [], skipped: 2 });
+    const { context, stderr } = contextOf(undefined, { log: LOG_DIR }, false, {
+      fs: logFiles([]),
+    });
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(1);
+    expect(stderr).toHaveBeenCalledWith(
+      "No merged pull request has a push time, so there are no requests to count. Run `harness merge-time report` to see which merges are skipped, then rerun `harness merge-time requests`.\n",
+    );
+  });
+
+  it("refuses a --limit above 100 and names the requests command, with exit 2", async () => {
+    const { context, stderr } = contextOf(
+      undefined,
+      { limit: "200", log: LOG_DIR },
+      false,
+      { fs: logFiles([]) },
+    );
+    expect(await mergeTimeRequestsCommand.run(context)).toBe(2);
+    expect(readMergeTimes).not.toHaveBeenCalled();
+    expect(stderr).toHaveBeenCalledWith(
+      '--limit takes a whole number from 1 to 100; it got "200". Rerun `harness merge-time requests --limit 50`, or leave the flag out.\n',
     );
   });
 });

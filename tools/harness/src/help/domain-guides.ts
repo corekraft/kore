@@ -204,7 +204,7 @@ export const domainGuides: Record<DomainName, DomainGuide> = {
   "merge-time": {
     purpose:
       "Measures the time from the push of a pull request to its merge, as the middle value and the slowest of 9 in 10 of the most recently updated merged pull requests.",
-    flow: "Run merge-time report to print those two values, with the count of merges that have a push time; add --limit <n> to read n merges, from 1 to 100, and --json to print each merge's minutes. It reads GitHub and changes nothing.",
+    flow: "Run merge-time report to print those two values, with the count of merges that have a push time; add --limit <n> to read n merges, from 1 to 100, and --json to print each merge's minutes. Run merge-time requests to print the GitHub requests of each merge, read from the gh call log. It reads GitHub and changes nothing.",
   },
   capability: {
     purpose:

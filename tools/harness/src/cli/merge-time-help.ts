@@ -43,3 +43,49 @@ export const mergeTimeHelp: CommandHelp = {
   },
   seeAlso: ["pr checks", "main-red status"],
 };
+
+export const mergeTimeRequestsHelp: CommandHelp = {
+  purpose:
+    "Prints the GitHub requests of each merge: the calls that the gh wrapper logged after a merge's push and up to its merge. A call counts for a merge when its time is after the push and at or before the merge. A merge with no logged call in its window is printed as not known, never as zero. A refused call is not counted, because it never reached GitHub. It reads the merged pull requests through gh and the call log, and changes nothing.",
+  when: "When you need to know how many GitHub requests a merge costs, to compare it with the budget of GitHub calls that all agents share.",
+  whenNot:
+    "When you need the time from push to merge: run merge-time report, which prints that time.",
+  flags: {
+    limit:
+      "How many of the most recently updated merged pull requests to read, from 1 to 100; the default is 50.",
+    repo: "The repository whose merges are read, as owner/name; the default is the origin repository.",
+    log: "The directory of the gh call log, with one file per UTC day; the default is the KORE_GH_CALL_LOG setting.",
+  },
+  examples: [
+    {
+      command: "harness merge-time requests --log ~/.local/state/kore/gh-calls",
+      shows:
+        "each merge's requests, such as #12: 18 requests from push to merge, a merge that is not known, and the sum, such as Sum: 36 requests for 2 known merges.",
+    },
+    {
+      command:
+        "harness merge-time requests --limit 20 --log ~/.local/state/kore/gh-calls --json",
+      shows:
+        "one JSON object with the sum, the counts of not known and skipped merges, and each merge with its requests, null when not known",
+    },
+  ],
+  exits: [
+    { code: 0, meaning: "the requests are printed" },
+    {
+      code: 1,
+      meaning:
+        "GitHub or the call log cannot be read, no log directory is set, or no merged pull request has a push time",
+    },
+    {
+      code: 2,
+      meaning:
+        "a usage error: a --limit that is not a whole number from 1 to 100",
+    },
+  ],
+  effects: {
+    kind: "read-only",
+    detail:
+      "reads the merged pull requests through gh and the day files of the call log, and prints the requests; it changes nothing",
+  },
+  seeAlso: ["merge-time report"],
+};
