@@ -234,6 +234,9 @@ spec:
     defaultScopes:
       - basic
 {{- end }}
+{{- if has "open-lane" (default (list) .scopes) }}
+{{- fail (printf "The agent client %q names the scope %q, which only the owner holds. Remove open-lane from scopes. An agent uses it only through token exchange, with a token that the owner gave it." $client.name "open-lane") }}
+{{- end }}
 {{- if and .scopes (index ($.Values.features | default dict) "lanes-token-scopes") }}
 ---
 apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1

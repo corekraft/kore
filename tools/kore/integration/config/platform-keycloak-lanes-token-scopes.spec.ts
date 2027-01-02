@@ -21,6 +21,7 @@ const laneScopes = [
   "order-queue",
   "write-lane-record",
   "read-lane-record",
+  "open-lane",
 ];
 
 const laneFlagOn = ["--set", "features.lanes-token-scopes=true"];
@@ -82,11 +83,21 @@ const billing = {
   displayName: "Billing agent",
 };
 
-test("with the flag off the render holds none of the eight Lanes scopes", async () => {
+test("with the flag off the render holds no Lanes scope", async () => {
   assert.deepEqual(objectsOf(await render(), "ClientScope"), []);
 });
 
-test("with the flag on the render holds one ClientScope in the platform realm for each of the eight Lanes scopes", async () => {
+test("with the flag on the realm declares the scope open-lane once, in the platform realm", async () => {
+  const scopes = objectsOf(await render(laneFlagOn), "ClientScope");
+  assert.deepEqual(
+    scopes
+      .filter((scope) => scope.spec.forProvider.name === "open-lane")
+      .map((scope) => scope.spec.forProvider.realmId),
+    ["platform"],
+  );
+});
+
+test("with the flag on the render holds one ClientScope in the platform realm for each Lanes scope, open-lane included", async () => {
   const scopes = objectsOf(await render(laneFlagOn), "ClientScope");
   assert.deepEqual(
     scopes
@@ -182,6 +193,13 @@ test("fails the render for a scope outside the Lanes list, and names the scope",
   await assert.rejects(
     withClients([{ ...laneClient, scopes: ["read", "delete-all"] }]),
     /The agent client "agent-lanes-undercurrent" names the scope "delete-all", which is not a Lanes scope. Use one of read, set-weight/,
+  );
+});
+
+test("fails the render for an agent client that names open-lane, and says only the owner holds it", async () => {
+  await assert.rejects(
+    withClients([{ ...laneClient, scopes: ["read", "open-lane"] }], laneFlagOn),
+    /The agent client "agent-lanes-undercurrent" names the scope "open-lane", which only the owner holds. Remove open-lane from scopes. An agent uses it only through token exchange, with a token that the owner gave it./,
   );
 });
 
