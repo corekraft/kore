@@ -1,0 +1,35 @@
+services:
+  db:
+    image: postgres:18-alpine@sha256:9a8afca54e7861fd90fab5fdf4c42477a6b1cb7d293595148e674e0a3181de15
+    environment:
+      POSTGRES_DB: lanes
+      POSTGRES_USER: lanes
+      POSTGRES_PASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U lanes -d lanes"]
+      interval: 2s
+      retries: 30
+  migrate:
+    image: ${LANES_IMAGE:-kore-lanes-proof:none}
+    entrypoint:
+      - java
+      - -cp
+      - /app/app.jar:/app/libs/*
+      - dev.kore.lanes.migration.MigrateKt
+    environment:
+      PGHOST: db
+      PGPORT: "5432"
+      PGDATABASE: lanes
+      PGUSER: lanes
+      PGPASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
+      PGSSLMODE: disable
+    depends_on: { db: { condition: service_healthy } }
+  lanes:
+    image: ${LANES_IMAGE:-kore-lanes-proof:none}
+    environment:
+      SPRING_DATASOURCE_URL: ${LANES_PROOF_JDBC_URL:-}
+      SPRING_DATASOURCE_USERNAME: lanes
+      SPRING_DATASOURCE_PASSWORD: ${LANES_PROOF_DB_PASSWORD:-}
+    depends_on: { db: { condition: service_healthy } }
+    ports:
+      - "127.0.0.1:18080:8080"
