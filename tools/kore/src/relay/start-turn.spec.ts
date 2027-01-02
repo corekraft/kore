@@ -137,6 +137,86 @@ describe("startTurn reuses the worktree of a slice", () => {
   });
 });
 
+function keptBranchAnswer(call: Call): string {
+  if (call.command !== "git") {
+    return hcAnswer(call);
+  }
+  if (call.args[0] === "branch") {
+    return `  ${BRANCH}\n`;
+  }
+  if (call.args[1] === "list") {
+    return "";
+  }
+  throw commandFailed(call, `fatal: a branch named '${BRANCH}' already exists`);
+}
+
+describe("startTurn refuses a kept branch that has no folder", () => {
+  it("names the state and both commands that clear it, and runs no hc run", async () => {
+    const { runner, calls } = fakeRunner(keptBranchAnswer);
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringMatching(
+        new RegExp(
+          `Branch ${BRANCH} is kept with no folder.*git worktree add ${FOLDER} ${BRANCH}.*git branch -d ${BRANCH}`,
+        ),
+      ),
+    });
+    expect(calls.map((call) => [call.command, ...call.args].join(" "))).toEqual([
+      "hc ls --json --label kore-slice=10045",
+      "git worktree list --porcelain",
+      `git worktree add -b ${BRANCH} ${FOLDER} origin/main`,
+      `git branch --list ${BRANCH}`,
+    ]);
+  });
+
+  it("names both failures when git branch --list also fails, and does not hide either", async () => {
+    const { runner } = fakeRunner((call) => {
+      if (call.command !== "git") {
+        return hcAnswer(call);
+      }
+      if (call.args[0] === "branch") {
+        throw commandFailed(call, "fatal: index is locked");
+      }
+      if (call.args[1] === "list") {
+        return "";
+      }
+      throw commandFailed(call, `fatal: a branch named '${BRANCH}' already exists`);
+    });
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringMatching(/already exists.*index is locked/),
+    });
+  });
+
+  it("keeps git's reason when another worktree holds the branch, and does not call it kept", async () => {
+    const { runner } = fakeRunner((call) => {
+      if (call.command !== "git") {
+        return hcAnswer(call);
+      }
+      if (call.args[0] === "branch") {
+        return `+ ${BRANCH}\n`;
+      }
+      if (call.args[1] === "list") {
+        return `worktree /repo/.claude/worktrees/other\nHEAD 0\nbranch refs/heads/${BRANCH}\n`;
+      }
+      throw commandFailed(call, `fatal: a branch named '${BRANCH}' already exists`);
+    });
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringContaining(`fatal: a branch named '${BRANCH}' already exists`),
+    });
+    expect(result).not.toEqual({
+      error: expect.stringContaining("is kept with no folder"),
+    });
+  });
+});
+
 describe("startTurn decides whether a slice may start", () => {
   it("refuses a second start of a slice that has a live terminal, and makes no worktree", async () => {
     const live = '{"terminals":[{"address":"t3","state":"live"}]}';
@@ -177,7 +257,7 @@ describe("startTurn reports each failure it meets", () => {
     expect(result).toEqual({
       error: expect.stringContaining("Check git worktree list"),
     });
-    expect(calls.map((call) => call.command)).toEqual(["hc", "git", "git"]);
+    expect(calls.map((call) => call.command)).toEqual(["hc", "git", "git", "git"]);
   });
 
   it("keeps the worktree when hc cannot start the turn, and names it", async () => {
