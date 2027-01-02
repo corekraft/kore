@@ -47,26 +47,4 @@ spec:
     includedCustomAudience: lanes
     addToAccessToken: true
     addToIdToken: false
-{{- if .Values.lanesPersonClient.roleMapperReady }}
----
-apiVersion: openidclient.keycloak.m.crossplane.io/v1alpha1
-kind: ClientOptionalScopes
-metadata:
-  name: kore-lanes-person-optional-scopes
-  namespace: {{ .Release.Namespace }}
-  annotations:
-    argocd.argoproj.io/sync-options: Prune=false
-    argocd.argoproj.io/sync-wave: "1"
-spec:
-  managementPolicies: ["Observe", "Create", "Update", "LateInitialize"]
-  providerConfigRef:
-    kind: ClusterProviderConfig
-    name: keycloak
-  forProvider:
-    realmId: platform
-    clientIdRef:
-      name: kore-lanes-person
-    optionalScopes:
-      - open-lane
-{{- end }}
 {{- end }}

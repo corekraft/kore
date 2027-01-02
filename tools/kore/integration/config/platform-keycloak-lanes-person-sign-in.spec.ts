@@ -56,12 +56,6 @@ const gateObjects = (rendered: string): RenderedObject[] =>
     object.metadata.name.startsWith("lanes-owner"),
   );
 
-const gateReady = [
-  ...gateFlagOn,
-  "--set",
-  "lanesPersonClient.roleMapperReady=true",
-];
-
 const personClientOf = (rendered: string): RenderedObject | undefined =>
   objectsOf(rendered, "Client").find(
     (object) => object.spec.forProvider.clientId === "kore-lanes-person",
@@ -102,10 +96,24 @@ test("with the flag on the client renders enabled true", async () => {
   );
 });
 
-test("with the flag on and the role mapper not yet Ready the render holds no optional scope", async () => {
+test("with the flag on the render holds no optional scope open-lane, so this change grants no realm user that scope", async () => {
   assert.deepEqual(
     objectsOf(await render(gateFlagOn), "ClientOptionalScopes"),
     [],
+  );
+  assert.deepEqual(
+    objectsOf(
+      await render([...gateFlagOn, "--set", "lanesPersonClient.disabled=true"]),
+      "ClientOptionalScopes",
+    ),
+    [],
+  );
+});
+
+test("the schema refuses the removed value roleMapperReady, so no value in the chart opens the scope by hand", async () => {
+  await assert.rejects(
+    render([...gateFlagOn, "--set", "lanesPersonClient.roleMapperReady=true"]),
+    /roleMapperReady/,
   );
 });
 
@@ -190,34 +198,14 @@ test("with the flag on the render holds one public Client kore-lanes-person that
   );
 });
 
-test("the optional scope open-lane syncs in a later wave than the role mapper that gates it", async () => {
-  const rendered = await render(gateReady);
-  const [mapper] = objectsOf(rendered, "RoleMapper").filter(
-    (object) => object.metadata.name === "lanes-owner-open-lane",
-  );
-  const [optional] = objectsOf(rendered, "ClientOptionalScopes").filter(
-    (object) => object.metadata.name === "kore-lanes-person-optional-scopes",
-  );
-  const waveOf = (object: RenderedObject | undefined): number =>
-    Number(object?.metadata.annotations?.["argocd.argoproj.io/sync-wave"]);
-  assert.ok(
-    waveOf(optional) > waveOf(mapper),
-    `The optional scope wave ${waveOf(optional)} must follow the role mapper wave ${waveOf(mapper)}`,
-  );
-});
-
-test("the person client takes the audience lanes and its optional scope is open-lane only", async () => {
-  const rendered = await render(gateReady);
+test("the person client takes the audience lanes and names no optional scope", async () => {
+  const rendered = await render(gateFlagOn);
   const [audience] = objectsOf(rendered, "AudienceProtocolMapper").filter(
     (object) =>
       refName(object.spec.forProvider.clientIdRef) === "kore-lanes-person",
   );
-  const [optional] = objectsOf(rendered, "ClientOptionalScopes").filter(
-    (object) =>
-      refName(object.spec.forProvider.clientIdRef) === "kore-lanes-person",
-  );
   assert.equal(audience!.spec.forProvider.includedCustomAudience, "lanes");
-  assert.deepEqual(optional!.spec.forProvider.optionalScopes, ["open-lane"]);
+  assert.deepEqual(objectsOf(rendered, "ClientOptionalScopes"), []);
 });
 
 test("the render maps the role lanes-owner to the scope open-lane", async () => {
