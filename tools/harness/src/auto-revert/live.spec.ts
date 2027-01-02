@@ -34,6 +34,21 @@ describe("the live check for named flags", () => {
     expect(verdict.live).toBe(false);
   });
 
+  it("calls a source file below a nested src folder not live when its named flag is off", async () => {
+    const check = new LiveChange(
+      readerOf({
+        undercurrent: { ...OFF_FLAGS, "undercurrent.registration": false },
+      }),
+    );
+
+    const verdict = await check.isLive(
+      ["apps/undercurrent/frontend/src/cockpit.tsx"],
+      ["undercurrent.registration"],
+    );
+
+    expect(verdict.live).toBe(false);
+  });
+
   it("calls an app change live when a flag it names is on in prod", async () => {
     const check = new LiveChange(
       readerOf({
@@ -56,6 +71,10 @@ describe("the live check for app files no runtime flag holds", () => {
     "apps/undercurrent/flags.yaml",
     "apps/undercurrent/migrations/0007-add-column.sql",
     "apps/undercurrent/charts/undercurrent/values.yaml",
+    "apps/undercurrent/db/migration/0007-add-column.sql",
+    "apps/undercurrent/src/db/migration/0008-backfill.ts",
+    "apps/undercurrent/frontend/Dockerfile",
+    "apps/undercurrent/images.json",
   ])(
     "calls a change of %s live when every flag of the app is off in prod",
     async (path) => {

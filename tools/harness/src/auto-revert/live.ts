@@ -13,8 +13,8 @@ type PathJudgement =
 
 const PRODUCTION_LAYER = "infra/environments/prod/";
 const APP_PATH = /^apps\/([^/]+)\//;
-const APP_FLAG_FILE = "flags.yaml";
-const APP_WIDE_FOLDERS = ["migrations/", "charts/"];
+const SOURCE_UNDER_SRC = /(^|\/)src\//;
+const MIGRATION_FOLDER = /(^|\/)db\/migration\//;
 
 export class LiveChange {
   constructor(private readonly readProdFlags: ProdFlagsReader) {}
@@ -63,10 +63,10 @@ export class LiveChange {
         reason: `${path} is outside the production layer and the app folders, so its route to production is unknown.`,
       };
     }
-    if (isAppFileNoFlagHolds(path, app)) {
+    if (!isHeldByFlag(path.slice(`apps/${app}/`.length))) {
       return {
         live: true,
-        reason: `${path} is not held back by a runtime flag, so the change counts as live. The flags, migrations and charts of ${app} reach production when they merge.`,
+        reason: `${path} is not source code below a src folder of ${app}, so no named flag holds it back. The change counts as live.`,
       };
     }
     const flags = await this.prodFlagsOf(app, flagsByApp);
@@ -84,12 +84,8 @@ export class LiveChange {
   }
 }
 
-function isAppFileNoFlagHolds(path: string, app: string): boolean {
-  const inApp = path.slice(`apps/${app}/`.length);
-  return (
-    inApp === APP_FLAG_FILE ||
-    APP_WIDE_FOLDERS.some((folder) => inApp.startsWith(folder))
-  );
+function isHeldByFlag(inApp: string): boolean {
+  return SOURCE_UNDER_SRC.test(inApp) && !MIGRATION_FOLDER.test(inApp);
 }
 
 function judgeAppPath(
