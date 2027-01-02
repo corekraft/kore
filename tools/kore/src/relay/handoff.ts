@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
 const HANDOFF_LIMIT = 1000;
@@ -26,7 +26,9 @@ export async function keepHandoff(
     );
   }
   await mkdir(dirname(file), { recursive: true });
-  await writeFile(file, text, "utf8");
+  const temp = `${file}.tmp`;
+  await writeFile(temp, text, "utf8");
+  await rename(temp, file);
 }
 
 export async function readHandoff(
@@ -37,12 +39,17 @@ export async function readHandoff(
   try {
     return await readFile(file, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT") {
       return undefined;
     }
-    const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(
-      `cannot read the handoff of slice ${slice} at ${file}: ${reason}. Check that this user can read the file.`,
-    );
+    if (code === "EACCES" || code === "EPERM") {
+      const reason = error instanceof Error ? error.message : String(error);
+      throw new Error(
+        `cannot read the handoff of slice ${slice} at ${file}: ${reason}. Check that this user can read the file.`,
+        { cause: error },
+      );
+    }
+    throw error;
   }
 }

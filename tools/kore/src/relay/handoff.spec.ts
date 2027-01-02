@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { beforeEach, expect, test, vi } from "vitest";
 import { keepHandoff, readHandoff } from "./handoff.js";
@@ -8,15 +8,17 @@ vi.mock("node:fs/promises");
 const root = "/repo";
 const slice = 10046;
 const handoffFile = join(root, ".kore", "state", "relay", "10046.txt");
+const handoffTemp = `${handoffFile}.tmp`;
 const handoffFolder = join(root, ".kore", "state", "relay");
 
-function noFile(): NodeJS.ErrnoException {
-  return Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+function withCode(code: string): NodeJS.ErrnoException {
+  return Object.assign(new Error(code), { code });
 }
 
 beforeEach(() => {
   vi.mocked(mkdir).mockResolvedValue(undefined);
   vi.mocked(writeFile).mockResolvedValue(undefined);
+  vi.mocked(rename).mockResolvedValue(undefined);
 });
 
 test("refuses a handoff of 1,001 characters and names the excess of 1", async () => {
@@ -32,7 +34,8 @@ test("keeps a handoff of 1,000 characters and reads the same text back", async (
 
   await keepHandoff(root, slice, text);
   expect(mkdir).toHaveBeenCalledWith(handoffFolder, { recursive: true });
-  expect(writeFile).toHaveBeenCalledWith(handoffFile, text, "utf8");
+  expect(writeFile).toHaveBeenCalledWith(handoffTemp, text, "utf8");
+  expect(rename).toHaveBeenCalledWith(handoffTemp, handoffFile);
 
   await expect(readHandoff(root, slice)).resolves.toBe(text);
   expect(readFile).toHaveBeenCalledWith(handoffFile, "utf8");
@@ -43,6 +46,15 @@ test("keeps the stored handoff when a longer one is refused", async () => {
     "1 over the limit",
   );
   expect(writeFile).not.toHaveBeenCalled();
+  expect(rename).not.toHaveBeenCalled();
+});
+
+test("keeps the stored handoff when the write fails part way", async () => {
+  const disk = withCode("ENOSPC");
+  vi.mocked(writeFile).mockRejectedValue(disk);
+
+  await expect(keepHandoff(root, slice, "e")).rejects.toBe(disk);
+  expect(rename).not.toHaveBeenCalled();
 });
 
 test("counts an emoji as one character, so 1,000 of them are kept", async () => {
@@ -50,23 +62,35 @@ test("counts an emoji as one character, so 1,000 of them are kept", async () => 
 
   await keepHandoff(root, slice, text);
 
-  expect(writeFile).toHaveBeenCalledWith(handoffFile, text, "utf8");
+  expect(writeFile).toHaveBeenCalledWith(handoffTemp, text, "utf8");
+  expect(rename).toHaveBeenCalledWith(handoffTemp, handoffFile);
 });
 
 test("reads no handoff before the first turn of a slice", async () => {
-  vi.mocked(readFile).mockRejectedValue(noFile());
+  vi.mocked(readFile).mockRejectedValue(withCode("ENOENT"));
 
   await expect(readHandoff(root, slice)).resolves.toBeUndefined();
 });
 
-test("names the file when a handoff cannot be read for another reason", async () => {
-  vi.mocked(readFile).mockRejectedValue(
-    Object.assign(new Error("EACCES"), { code: "EACCES" }),
-  );
+test("names the file and the permission when a handoff cannot be read", async () => {
+  const denied = withCode("EACCES");
+  vi.mocked(readFile).mockRejectedValue(denied);
 
-  await expect(readHandoff(root, slice)).rejects.toThrow(
+  const failure = readHandoff(root, slice);
+  await expect(failure).rejects.toThrow(
     `cannot read the handoff of slice 10046 at ${handoffFile}`,
   );
+  await expect(failure).rejects.toThrow(
+    "Check that this user can read the file",
+  );
+  await expect(failure).rejects.toMatchObject({ cause: denied });
+});
+
+test("passes on a read error that is not a permission problem", async () => {
+  const broken = withCode("EISDIR");
+  vi.mocked(readFile).mockRejectedValue(broken);
+
+  await expect(readHandoff(root, slice)).rejects.toBe(broken);
 });
 
 test("refuses a slice that is not a whole positive number", async () => {
