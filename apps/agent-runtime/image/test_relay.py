@@ -1,8 +1,10 @@
 import base64
 import contextlib
+import ctypes
 import io
 import json
 import os
+import shlex
 import socket
 import stat
 import subprocess
@@ -169,6 +171,19 @@ class RelayTest(unittest.TestCase):
     def test_returns_the_output_and_the_exit_code_of_a_command(self):
         answer = self.post(json.dumps({"command": "echo out; echo err >&2; exit 3"}).encode())
         self.assertEqual({"stdout": "out\n", "stderr": "err\n", "exitCode": 3}, answer)
+
+    def test_reaps_ended_children_of_the_relay_including_a_background_grandchild(self):
+        self.assertEqual(0, ctypes.CDLL(None).prctl(36, 1, 0, 0, 0))
+        for start in range(2):
+            path = os.path.join(self.state.name, "grandchild-%d" % start)
+            answer = self.command("sleep 0.2 & echo $! > %s" % shlex.quote(path))
+            self.assertEqual(0, answer["exitCode"])
+            with open(path) as file:
+                pid = file.read().strip()
+            deadline = time.monotonic() + 5
+            while time.monotonic() < deadline and os.path.exists("/proc/" + pid):
+                time.sleep(0.05)
+            self.assertFalse(os.path.exists("/proc/" + pid), "the relay keeps the ended process %s" % pid)
 
     def test_hands_a_command_to_the_hc_server_and_runs_nothing_itself(self):
         marker = os.path.join(self.state.name, "ran")
