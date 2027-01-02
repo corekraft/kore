@@ -1,6 +1,6 @@
 ---
 status: active
-summary: The build of five-minute merges, the first goal of the product Agent Factory. 86 small slices in 11 streams take a change from its push to main in less than five minutes, at 200 merges in one hour and at no cost.
+summary: The build of five-minute merges, the first goal of the product Agent Factory. 90 small slices in 11 streams take a change from its push to main in less than five minutes, at 200 merges in one hour and at no cost.
 last-verified: 2027-01-02
 ---
 
@@ -35,6 +35,11 @@ Evidence: the [research note](../../docs/research/five-minute-merges.md) and one
 - [Every pull request carries evidence tied to its head commit](../../docs/decisions/0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md). An attached result can replace a test job.
 - [The Docker Compose proof run is a recorded exception to the workstation build rule](../../docs/decisions/0519-the-docker-compose-proof-run-is-a-recorded-exception-to-the-workstation-build-rule.md). The exception now covers each app and not Lanes only.
 
+- The principle [Merging is safe](../../docs/principles/changes/merging-is-safe.md): main can fail for a short time while merges continue. A release still needs a green run.
+- The principle [Fail closed](../../docs/principles/platform/fail-closed.md): a test job can rest on a result that an agent attached. The record names this exception, and a group run must pass before a release.
+
+New records also hold the Haiku review, the findings that block, the automatic reverts and the product Agent Factory.
+
 Two decisions stay as they are. The [merge tool](../../docs/domains/factory/decisions/0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md) already merges with no model. The [machine for the judge of pull requests](../../docs/domains/factory/decisions/0246-the-judge-runs-on-its-own-virtual-machine-that-no-agent-pane-can-reach.md) must hold the merge key before `factory-merge` goes on.
 
 ## 4. Rules for each slice
@@ -43,19 +48,30 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 - **End.** The pull request is on main with its runtime proof. The same agent then closes the ticket.
 - **Start.** The lane lead starts a new agent for each slice that has no open blocker. The lane lead does not choose, change or explain the work. The relay replaces this step when the flag of Wayfinder is on.
 - **Files.** A slice changes only its named files and their tests. If it needs another file, the agent gives the slice back with the reason.
+- **Main always has tests.** The runs for each push stay until the group runs are on.
 - **Too large.** If a change goes over 600 lines, the agent stops and gives the slice back with a proposed cut.
 
 ## 5. The streams
 
-18 slices need nothing and can start at once. 9 more can start after the decision records. The longest chain has 14 slices, and 5 of them are live steps.
+18 slices need nothing and can start at once. The longest chain has 15 slices, and 5 of them are live steps.
 
 ### Records: decisions
 
-1. **Record the decisions of this plan.** The records hold the 15-minute rule, the group run, the release rule and attached results. One more record allows the Docker Compose proof of each app.
-   - Files: `docs/domains/factory/decisions`, `docs/domains/platform-releases/decisions`, `docs/decisions`.
+1. **Record the rules for main and for releases.** The records hold the group run, the 15-minute rule and the release rule. The principle about a green main changes with them.
+   - Files: `docs/domains/factory/decisions`, `docs/domains/platform-releases/decisions`, `docs/principles/changes/merging-is-safe.md`.
    - Size: about 350 lines.
    - Proof: the document checks pass.
    - Needs: nothing.
+2. **Record the rules for a merge.** The records hold the Haiku review with its measured misses, the findings that block, and the automatic reverts. One record names attached results as an exception to Fail closed, with its reason and its limit.
+   - Files: `docs/domains/factory/decisions`, `docs/decisions`.
+   - Size: about 350 lines.
+   - Proof: the document checks pass.
+   - Needs: Record the rules for main and for releases.
+3. **Record the product and the proof of each app.** One record moves the domain Factory to Agent Factory. One record allows the Docker Compose proof of each app.
+   - Files: `docs/decisions`, `docs/domains/context-map.md`.
+   - Size: about 250 lines.
+   - Proof: the document checks pass.
+   - Needs: Record the rules for a merge.
 
 ### Measure: measure each merge
 
@@ -124,52 +140,63 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 
 ### Main: group runs on main
 
-1. **Pick the commit for the next group run.** A pure function picks the newest commit after 20 merges or 10 minutes.
+1. **Declare the flag of the group run.** The flag `main-group-run` is off. The new rules for main and for releases read it.
+   - Files: `infra/catalog/flags.yaml`, `tools/harness/src/main-run/flag.ts`.
+   - Size: about 200 lines.
+   - Proof: with the flag off, each command answers as before.
+   - Needs: Record the rules for main and for releases.
+2. **Pick the commit for the next group run.** A pure function picks the newest commit after 20 merges or 10 minutes.
    - Files: `tools/harness/src/main-run/pick.ts`.
    - Size: about 300 lines.
    - Proof: 19 merges wait, and the merge after that starts a run.
-   - Needs: Record the decisions of this plan.
-2. **Read a group run as the state of main.** The red state accepts the run of a group for each commit in it.
+   - Needs: Record the rules for main and for releases.
+3. **Read a group run as the state of main.** With the flag on, the red state accepts the run of a group for each commit in it.
    - Files: `tools/harness/src/judge/main-red.ts`.
    - Size: about 400 lines.
    - Proof: a real red group run shows as red for its first commit.
-   - Needs: Record the decisions of this plan.
-3. **Let a release accept a group run.** The gate needs a green whole run on the exact commit of the release.
+   - Needs: Declare the flag of the group run.
+4. **Let a release accept a group run.** With the flag on, the gate needs a green whole run on the exact commit of the release.
    - Files: `.github/scripts/wait-release-gate.sh`.
    - Size: about 350 lines.
    - Proof: the gate refuses a commit that has only a later green run.
-   - Needs: Record the decisions of this plan.
-4. **Run the check jobs on one commit of main.** A new workflow takes the commit and runs the whole check set.
+   - Needs: Declare the flag of the group run.
+5. **Run the check jobs on one commit of main.** A new workflow takes the commit and runs the whole check set.
    - Files: `.github/workflows/main-suite.yml`.
    - Size: about 400 lines.
    - Proof: one started run tests the named commit.
    - Needs: Pick the commit for the next group run.
-5. **Add the integration tests and one result.** One last job gives the result of the group run.
+6. **Add the integration tests and one result.** One last job gives the result of the group run.
    - Files: `.github/workflows/main-suite.yml`.
    - Size: about 300 lines.
    - Proof: a failed integration test makes the result red.
    - Needs: Run the check jobs on one commit of main.
-6. **Stop the runs for each push to main.** The push triggers of check and integration end, and the group run replaces them.
+7. **Start the group runs beside the runs of today.** The picker starts the workflow and only reports. The runs for each push stay.
+   - Files: `tools/harness/src/main-run/start.ts`.
+   - Size: about 300 lines.
+   - Proof: 20 merges start one group run, and its result agrees with the runs of today.
+   - Needs these slices:
+     - Declare the flag of the group run.
+     - Pick the commit for the next group run.
+     - Add the integration tests and one result.
+8. **Stop the runs for each push to main.** The push triggers of check and integration end. This happens only after the group runs are on.
    - Files: `.github/workflows/check.yml`, `.github/workflows/integration.yml`.
    - Size: about 250 lines.
    - Proof: 20 merges start one run.
    - Needs these slices:
-     - Read a group run as the state of main.
-     - Let a release accept a group run.
-     - Add the integration tests and one result.
+     - Turn on the group runs.
      - Skip the tests for a documents change.
      - Run only the related integration tests on a pull request.
-7. **Let merges continue for 15 minutes on a red main.** After that time only a repair or a revert merges.
+9. **Let merges continue for 15 minutes on a red main.** With the flag on, merges continue. After that time only a repair or a revert merges.
    - Files: `tools/harness/src/judge/main-red-gate.ts`.
    - Size: about 200 lines.
    - Proof: minute 14 merges, and minute 16 waits.
    - Needs: Read a group run as the state of main.
-8. **List the changes that can be the cause.** A pure function takes the group and the failed test, and orders the changes.
+10. **List the changes that can be the cause.** A pure function takes the group and the failed test, and orders the changes.
    - Files: `tools/harness/src/main-run/suspects.ts`.
    - Size: about 300 lines.
    - Proof: the order of a real red run puts the true cause in the first three.
    - Needs: Pick the commit for the next group run.
-9. **Find the change that broke main.** The tool runs the failed test on each suspect in its own worktree.
+11. **Find the change that broke main.** The tool runs the failed test on each suspect in its own worktree.
    - Files: `tools/harness/src/main-run/find-change.ts`.
    - Size: about 400 lines.
    - Proof: a planted failure in a group of five names the right change.
@@ -181,7 +208,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Files: `tools/harness/src/attached-results/record.ts`.
    - Size: about 250 lines.
    - Proof: a failed run cannot give a passed record.
-   - Needs: Record the decisions of this plan.
+   - Needs: Record the rules for a merge.
 2. **Run the related tests and write the result.** `harness pr test` runs the tests that the plan names.
    - Files: `tools/harness/src/attached-results/run.ts`.
    - Size: about 400 lines.
@@ -215,12 +242,12 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Files: `tools/harness/src/merge-check/sensitive.ts`.
    - Size: about 250 lines.
    - Proof: the list marks the sensitive changes of the last 120 merges.
-   - Needs: Record the decisions of this plan.
+   - Needs: Record the rules for a merge.
 2. **Sort the review findings.** Bugs, security, broken rules and static findings block. Each other finding is a note.
    - Files: `tools/harness/src/merge-check/findings.ts`.
    - Size: about 300 lines.
    - Proof: the 222 stored findings sort with no unknown kind.
-   - Needs: Record the decisions of this plan.
+   - Needs: Record the rules for a merge.
 3. **Read the facts of one pull request.** One read gives the checks, the proof, the review and the state of main.
    - Files: `tools/harness/src/merge-check/facts.ts`.
    - Size: about 400 lines.
@@ -284,7 +311,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Files: `tools/harness/src/auto-revert/live.ts`.
    - Size: about 300 lines.
    - Proof: a change of the prod layer gives live, and an app change with its flag off gives not live.
-   - Needs: Record the decisions of this plan.
+   - Needs: Record the rules for a merge.
 2. **Open the revert of a bad change.** It uses the revert code that exists, and its flag is off.
    - Files: `tools/harness/src/auto-revert/open.ts`.
    - Size: about 350 lines.
@@ -331,7 +358,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Files: `tools/kore/src/app-proof/shared`, `tools/kore/src/lanes-proof`.
    - Size: about 450 lines.
    - Proof: the Lanes proof still starts and stops as before.
-   - Needs: Record the decisions of this plan.
+   - Needs: Record the product and the proof of each app.
 2. **Start Grants at one commit.** `kore app-proof up grants` starts the app with its database and its mocks, and `down` removes them.
    - Files: `tools/kore/src/app-proof/grants`.
    - Size: about 400 lines.
@@ -384,7 +411,7 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
    - Files: `tools/kore/src/platform/shared-version.ts`.
    - Size: about 300 lines.
    - Proof: a wrong version gets a refusal that names the fix.
-   - Needs: Record the decisions of this plan.
+   - Needs: Record the rules for main and for releases.
 2. **Use the version in the render.** An empty value keeps the behavior of today.
    - Files: `infra/charts/golden-path-delivery`, `tools/kore/src/platform/shared-version-args.ts`.
    - Size: about 350 lines.
@@ -491,14 +518,16 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
 
 ### Live: live steps
 
-1. **Prove the group runs.** Watch 40 merges with the flag on for the test only.
+1. **Prove the group runs.** Compare 40 merges of group runs with the runs for each push.
    - Files: `docs/domains/factory/findings/group-runs.md`.
    - Size: about 100 lines.
    - Proof: two group runs cover 40 merges.
    - Needs these slices:
-     - Stop the runs for each push to main.
+     - Read a group run as the state of main.
+     - Let a release accept a group run.
+     - Start the group runs beside the runs of today.
      - Let merges continue for 15 minutes on a red main.
-     - Print the GitHub requests of each merge.
+     - Print the time from push to merge.
 2. **Turn on the group runs.** The flag goes on after the proof.
    - Files: `infra/environments/local/environment.yaml`.
    - Size: about 100 lines.
@@ -549,3 +578,4 @@ Two decisions stay as they are. The [merge tool](../../docs/domains/factory/deci
      - Turn on the merge check.
      - Turn on the automatic reverts.
      - Split the tests of agent-runtime.
+     - Stop the runs for each push to main.
