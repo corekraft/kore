@@ -71,13 +71,15 @@ class AcceptSliceTest {
     }
 
     @Test
-    fun `answers 400 and names the field when the body has no title`() {
+    fun `answers 400 and names the field when the body has no title or no version`() {
         admitOwner()
 
-        val response = controller().accept(ownerToken, key, sliceBody(title = null))
+        val noTitle = controller().accept(ownerToken, key, sliceBody(title = null))
+        val noVersion = controller().accept(ownerToken, key, sliceBody(version = null))
 
-        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
-        assertThat((response.body as ErrorBody).message).contains("`title`")
+        assertThat(noTitle.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((noTitle.body as ErrorBody).message).contains("`title`")
+        assertThat((noVersion.body as ErrorBody).message).contains("`version`")
         assertThat(changes.lastVersion()).isEqualTo(0)
     }
 
@@ -94,11 +96,11 @@ class AcceptSliceTest {
     }
 
     @Test
-    fun `answers 409 with the code version-stale and stores no copy when another change lands first`() {
+    fun `answers 409 with the code version-stale and stores no copy when the call names a version another change moved past`() {
         admitOwner()
-        val racing = RacingWrites(FakeAcceptWrites(changes)) { changes.append("goal-briefed", emptyMap(), "other/lead") }
+        changes.append("goal-briefed", emptyMap(), "other/lead")
 
-        val response = controller(writes = racing).accept(ownerToken, key, sliceBody())
+        val response = controller().accept(ownerToken, key, sliceBody(version = 0))
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat((response.body as ErrorBody).code).isEqualTo("version-stale")
@@ -106,12 +108,12 @@ class AcceptSliceTest {
     }
 
     @Test
-    fun `gives the same receipt and stores no second copy when the same key is sent again`() {
+    fun `gives the same receipt and stores no second copy when the same key and version are sent again`() {
         admitOwner()
         val controller = controller()
 
-        val first = controller.accept(ownerToken, key, sliceBody())
-        val again = controller.accept(ownerToken, key, sliceBody())
+        val first = controller.accept(ownerToken, key, sliceBody(version = 0))
+        val again = controller.accept(ownerToken, key, sliceBody(version = 0))
 
         assertThat(again.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(again.body).isEqualTo(first.body)
@@ -135,9 +137,10 @@ class AcceptSliceTest {
         assertThat(controller().copyOf(ownerToken, 10074).statusCode).isEqualTo(HttpStatus.NOT_FOUND)
     }
 
-    private fun sliceBody(title: String? = "Accept a slice"): String {
+    private fun sliceBody(title: String? = "Accept a slice", version: Int? = 0): String {
         val titleField = title?.let { """"title":"$it",""" } ?: ""
-        return """{"issue":10074,"goal":"goal-wayfinder",${titleField}"text":"Give back the text of the call.","files":["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/AcceptSlice.kt"],"blockers":[10070]}"""
+        val versionField = version?.let { ""","version":$it""" } ?: ""
+        return """{"issue":10074,"goal":"goal-wayfinder",${titleField}"text":"Give back the text of the call.","files":["apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/AcceptSlice.kt"],"blockers":[10070]$versionField}"""
     }
 }
 
@@ -154,16 +157,5 @@ private class FakeAcceptWrites(private val log: InMemoryChangeLog) : AcceptWrite
             return KeyedAppend.Refused(ErrorBody("version-stale", "The log moved past version $expectedVersion.", "Send the call again."))
         }
         return KeyedAppend.Stored(log.append(kind, body, caller).also { stored[key] = it })
-    }
-}
-
-private class RacingWrites(private val inner: AcceptWrites, private val rival: () -> Unit) : AcceptWrites by inner {
-    private var raced = false
-
-    override fun lastVersion(): Long = inner.lastVersion().also {
-        if (!raced) {
-            raced = true
-            rival()
-        }
     }
 }

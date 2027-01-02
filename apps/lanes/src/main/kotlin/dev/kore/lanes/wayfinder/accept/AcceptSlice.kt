@@ -60,15 +60,17 @@ class KeyedAcceptWrites(private val changes: ChangeLog, private val keys: Change
         keys?.append(key, kind, body, caller, expectedVersion) ?: KeyedAppend.Stored(changes.append(kind, body, caller))
 }
 
+data class AcceptCall(val slice: SliceText, val version: Long)
+
 class AcceptSlice(private val rules: AcceptRules, private val writes: AcceptWrites) {
-    fun accept(slice: SliceText, caller: String, key: String): AcceptOutcome {
-        val expectedVersion = writes.lastVersion()
+    fun accept(call: AcceptCall, caller: String, key: String): AcceptOutcome {
+        val slice = call.slice
         rules.refusalOf(slice)?.let { return AcceptOutcome.Refused(HttpStatus.UNPROCESSABLE_CONTENT, it) }
         val body = mapOf(
             "slice" to slice.issue, "goal" to slice.goal, "title" to slice.title, "text" to slice.text,
             "files" to slice.files, "blockers" to slice.blockers, "by" to caller,
         )
-        return when (val appended = writes.append(key, KIND, body, caller, expectedVersion)) {
+        return when (val appended = writes.append(key, KIND, body, caller, call.version)) {
             is KeyedAppend.Stored -> AcceptOutcome.Stored(AcceptReceipt(slice.issue, appended.change.version))
             is KeyedAppend.Replayed -> AcceptOutcome.Stored(AcceptReceipt(slice.issue, appended.change.version))
             is KeyedAppend.Refused -> AcceptOutcome.Refused(statusOf(appended.error), appended.error)
@@ -112,13 +114,13 @@ class AcceptSliceController(
         val verdict = gate.check(authorization, ACCEPT_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
         val caller = (verdict as GateVerdict.Admitted).identity
-        val (key, slice) = try {
-            requireIdempotencyKey(idempotencyKey) to parseSliceText(body)
+        val (key, call) = try {
+            requireIdempotencyKey(idempotencyKey) to parseAcceptCall(body)
         } catch (refusal: AcceptRefused) {
             return ResponseEntity.badRequest().body(refusal.error)
         }
         return try {
-            when (val outcome = slices.accept(slice, caller, key)) {
+            when (val outcome = slices.accept(call, caller, key)) {
                 is AcceptOutcome.Stored -> ResponseEntity.ok(outcome.receipt)
                 is AcceptOutcome.Refused -> ResponseEntity.status(outcome.status).body(outcome.error)
             }
@@ -190,7 +192,7 @@ private fun requireIdempotencyKey(header: String?): String {
 
 private val json = JsonMapper.builder().build()
 
-fun parseSliceText(body: String?): SliceText {
+fun parseAcceptCall(body: String?): AcceptCall {
     val node = try {
         json.readTree(body ?: "")
     } catch (failure: JacksonException) {
@@ -198,11 +200,11 @@ fun parseSliceText(body: String?): SliceText {
     }
     if (node == null || !node.isObject) {
         refuse(
-            "The body is not a JSON object with the fields issue, goal, title, text, files and blockers.",
+            "The body is not a JSON object with the fields issue, goal, title, text, files, blockers and version.",
             "Send the call again with a JSON object that holds those fields.",
         )
     }
-    return SliceText(
+    val slice = SliceText(
         issue = field(node, "issue", "a whole number of 1 or more", ::isWholeNumber).asInt(),
         goal = field(node, "goal", "non-blank text", ::isText).asString(),
         title = field(node, "title", "non-blank text", ::isText).asString(),
@@ -210,6 +212,8 @@ fun parseSliceText(body: String?): SliceText {
         files = field(node, "files", "a list of text values", ::isTextList).values().map { it.asString() },
         blockers = field(node, "blockers", "a list of whole numbers of 1 or more", ::isWholeNumberList).values().map { it.asInt() },
     )
+    val version = field(node, "version", "a whole number of 0 or more, as GET /wayfinder gives it", ::isVersion).asLong()
+    return AcceptCall(slice, version)
 }
 
 private fun field(node: JsonNode, name: String, shape: String, valid: (JsonNode) -> Boolean): JsonNode {
@@ -226,6 +230,8 @@ private fun field(node: JsonNode, name: String, shape: String, valid: (JsonNode)
 private fun isText(node: JsonNode) = node.isString && node.asString().isNotBlank()
 
 private fun isWholeNumber(node: JsonNode) = node.isIntegralNumber && node.canConvertToInt() && node.asInt() >= 1
+
+private fun isVersion(node: JsonNode) = node.isIntegralNumber && node.canConvertToLong() && node.asLong() >= 0
 
 private fun isTextList(node: JsonNode) = node.isArray && node.values().all(::isText)
 
