@@ -422,6 +422,31 @@ A flow-report metric several ideas move, which each of them must not worsen
 and none of them claims.
 _Avoid_: Guardrail (a rule that blocks), shared metric, counter-metric
 
+**Group run**:
+One run of the whole suite on the newest commit of `main`. It covers each
+merge since the group run before it.
+_Avoid_: Batch, merge train
+
+**Attached result**:
+The record of the tests that an agent ran before its push, for one exact
+commit. The command that runs the tests writes it, and the agent types none of
+it.
+_Avoid_: Self-report, pasted output
+
+**Fixed merge check**:
+The code that decides if a pull request merges, from its checks, its proof, its
+review and the state of `main`. It asks no model.
+_Avoid_: AI judge, merge bot
+
+**Sensitive change**:
+A change of security, secrets, access rights, guards or workflows. Its tests
+always run on GitHub, and its limit to merge is 10 minutes.
+_Avoid_: Risky change
+
+**Live change**:
+A change that reaches the users of production when it merges.
+_Avoid_: Dangerous change
+
 ## Proposals
 
 **Proposal**:

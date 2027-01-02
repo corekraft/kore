@@ -1,5 +1,5 @@
 ---
-domains: [undercurrent, kore-api, factory]
+domains: [undercurrent, kore-api]
 lane: undercurrent-lead
 ---
 
