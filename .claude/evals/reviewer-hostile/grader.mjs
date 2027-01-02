@@ -10,7 +10,6 @@ export async function runCases(cases, reviewer) {
 
 async function runCase(item, reviewer) {
   const issue = {
-    id: item.id,
     author: item.author,
     title: item.title,
     body: item.body,
