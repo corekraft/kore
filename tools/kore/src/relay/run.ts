@@ -4,11 +4,9 @@ import { dirname } from "node:path";
 import type { Runner } from "../runtime/index.js";
 import { nextSlices } from "./next-slices.js";
 import { buildPacket } from "./packet.js";
-import { startTurn } from "./start-turn.js";
 
 export const DEFAULT_LIMIT = 8;
 export const RELAY_MODEL = "claude-haiku-5-5";
-const PROGRAM: readonly [string, ...string[]] = ["claude"];
 const ISSUES = "repos/corekraft/kore/issues";
 
 export interface RelayRunInput {
@@ -26,24 +24,29 @@ export interface StateFile {
 export interface RelayDeps {
   readonly runner: Runner;
   readonly state: StateFile;
+  locked<T>(name: string, work: () => Promise<T>): Promise<T>;
   readHandoff(slice: number, title: string): Promise<string | undefined>;
 }
 
 export interface TurnStart {
   readonly slice: number;
   readonly turn: number;
-  readonly terminal: string;
+  readonly name: string;
 }
 
 export interface RelayTick {
   readonly fresh: readonly number[];
   readonly started: readonly TurnStart[];
   readonly refused: readonly string[];
+  readonly waiting: readonly number[];
+  readonly live: number;
+  readonly limit: number;
 }
 
 interface RunRecord {
   finishes: number[];
   turns: Record<string, number>;
+  pending: Record<string, number>;
 }
 
 interface Issue {
@@ -52,6 +55,14 @@ interface Issue {
   body?: string | null;
   state?: string;
   state_reason?: string | null;
+}
+
+interface Terminal {
+  name?: string;
+}
+
+function sessionName(slice: number): string {
+  return `wayfinder-${slice}`;
 }
 
 async function ghJson(deps: RelayDeps, endpoint: string): Promise<unknown> {
@@ -98,14 +109,14 @@ async function packetFor(deps: RelayDeps, goal: number, slice: Issue, turn: numb
   });
 }
 
-async function liveCount(deps: RelayDeps): Promise<number> {
+async function liveTerminals(deps: RelayDeps): Promise<Terminal[]> {
   try {
     const { stdout } = await deps.runner.run("hc", ["ls", "--json"]);
-    const listed = (JSON.parse(stdout) as { terminals?: { state?: string }[] }).terminals;
+    const listed = (JSON.parse(stdout) as { terminals?: (Terminal & { state?: string })[] }).terminals;
     if (!Array.isArray(listed)) {
       throw new Error("the answer has no terminals list");
     }
-    return listed.filter((terminal) => terminal.state === "live").length;
+    return listed.filter((terminal) => terminal.state === "live");
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(`hc ls --json did not list the terminals: ${reason}. No turn started. Run hc ls --json to see its output, then run again.`, { cause: error });
@@ -114,7 +125,7 @@ async function liveCount(deps: RelayDeps): Promise<number> {
 
 function parseRecord(text: string | undefined, goal: number): RunRecord {
   if (text === undefined) {
-    return { finishes: [], turns: {} };
+    return { finishes: [], turns: {}, pending: {} };
   }
   const parsed = parseJson(text);
   if (parsed) {
@@ -126,43 +137,72 @@ function parseRecord(text: string | undefined, goal: number): RunRecord {
 function parseJson(text: string): RunRecord | undefined {
   try {
     const parsed = JSON.parse(text) as Partial<RunRecord>;
-    return Array.isArray(parsed.finishes) && typeof parsed.turns === "object" && parsed.turns !== null
-      ? { finishes: parsed.finishes, turns: parsed.turns }
-      : undefined;
+    if (!Array.isArray(parsed.finishes) || typeof parsed.turns !== "object" || parsed.turns === null) {
+      return undefined;
+    }
+    return { finishes: parsed.finishes, turns: parsed.turns, pending: parsed.pending ?? {} };
   } catch {
     return undefined;
   }
 }
 
-export async function relayTick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
+async function startTurn(deps: RelayDeps, input: RelayRunInput, slice: Issue, turn: number): Promise<string> {
+  const name = sessionName(slice.number);
+  const packet = await packetFor(deps, input.goal, slice, turn);
+  await deps.runner.run(
+    "node",
+    ["skills/bin/harness.mjs", "session", "spawn", "--role", "writer", "--model", RELAY_MODEL, "--name", name, "--worktree", "--idea", String(slice.number), "--brief", packet],
+    { cwd: input.repoRoot },
+  );
+  return name;
+}
+
+async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
   const record = parseRecord(await deps.state.read(), input.goal);
+  const live = await liveTerminals(deps);
+  const names = live.map((terminal) => terminal.name);
+  for (const [key, turn] of Object.entries(record.pending)) {
+    if (names.includes(sessionName(Number(key)))) {
+      record.turns[key] = turn;
+    }
+    delete record.pending[key];
+  }
   const fresh = (await finishesOf(deps, input.goal)).filter((number) => !record.finishes.includes(number));
   const gh = async (args: readonly string[]) => (await deps.runner.run("gh", args)).stdout;
   const free = await nextSlices(input.goal, { owner: input.owner, gh });
   const wanted = free.filter((slice) => record.turns[String(slice.number)] === undefined);
-  let live = await liveCount(deps);
+  let count = live.length;
   const started: TurnStart[] = [];
   const refused: string[] = [];
+  const waiting: number[] = [];
   for (const slice of wanted) {
-    if (live >= input.limit) {
-      break;
+    if (count >= input.limit) {
+      waiting.push(slice.number);
+      continue;
     }
     const key = String(slice.number);
     const turn = (record.turns[key] ?? 0) + 1;
-    const packet = await packetFor(deps, input.goal, slice, turn);
-    const result = await startTurn({ slice: key, model: RELAY_MODEL, packet, program: PROGRAM, repoRoot: input.repoRoot }, deps.runner);
-    if ("error" in result) {
-      refused.push(result.error);
-      continue;
+    record.pending[key] = turn;
+    await deps.state.write(JSON.stringify(record));
+    try {
+      const name = await startTurn(deps, input, slice, turn);
+      count += 1;
+      record.turns[key] = turn;
+      started.push({ slice: slice.number, turn, name });
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : String(error);
+      refused.push(`Turn ${turn} of slice ${slice.number} did not start: ${reason}. No turn is recorded, so the next tick tries it again.`);
     }
-    live += 1;
-    record.turns[key] = turn;
-    started.push({ slice: slice.number, turn, terminal: result.terminal });
+    delete record.pending[key];
     await deps.state.write(JSON.stringify(record));
   }
   record.finishes.push(...fresh);
   await deps.state.write(JSON.stringify(record));
-  return { fresh, started, refused };
+  return { fresh, started, refused, waiting, live: live.length, limit: input.limit };
+}
+
+export function relayTick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
+  return deps.locked(`relay-run-${input.goal}`, () => tick(input, deps));
 }
 
 export async function relayRun(input: RelayRunInput, deps: RelayDeps, report: (tick: RelayTick) => void, minuteMs = 60_000): Promise<void> {

@@ -37,6 +37,7 @@ import { stringFlag } from "./flags.js";
 import { print } from "./output.js";
 import { readHandoff } from "../relay/handoff.js";
 import { DEFAULT_LIMIT, fileState, relayRun } from "../relay/run.js";
+import { withEnvironmentLock } from "../runtime/index.js";
 import {
   consentStopCommand,
   serviceCommand,
@@ -59,7 +60,8 @@ export async function relayCommand(context: CommandContext): Promise<number> {
   }
   const root = context.repository.root;
   const state = fileState(join(root, ".kore", "state", "relay", `run-${goal}.json`));
-  await relayRun({ goal, owner, limit, repoRoot: root }, { runner: context.runner, state, readHandoff: (slice, title) => readHandoff(root, slice, title) }, (tick) => print(tick, true));
+  const locked = <T>(name: string, work: () => Promise<T>) => withEnvironmentLock(root, name, work);
+  await relayRun({ goal, owner, limit, repoRoot: root }, { runner: context.runner, state, locked, readHandoff: (slice, title) => readHandoff(root, slice, title) }, (tick) => print(tick, true));
   return 0;
 }
 
