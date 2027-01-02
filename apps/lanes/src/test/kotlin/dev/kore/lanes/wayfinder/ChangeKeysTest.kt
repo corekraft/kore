@@ -1,0 +1,101 @@
+package dev.kore.lanes.wayfinder
+
+import dev.kore.lanes.lane_records.LaneRecordsDatabase
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneOffset
+import java.util.Collections
+import java.util.concurrent.CountDownLatch
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.jdbc.core.JdbcTemplate
+
+class ChangeKeysTest {
+    private val clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC)
+
+    @Test
+    fun `makes one change when the same key is sent two times at the same time`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+        val start = CountDownLatch(1)
+        val answers = Collections.synchronizedList(mutableListOf<KeyedAppend>())
+        val callers =
+            (1..2).map {
+                Thread {
+                    start.await()
+                    answers.add(keys.append("key-1", "goal", mapOf("title" to "first"), "owner"))
+                }
+            }
+        callers.forEach { it.start() }
+        start.countDown()
+        callers.forEach { it.join() }
+
+        assertThat(answers.map { versionOf(it) }).containsOnly(1L)
+        assertThat(storedRowCount(jdbc)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `gives the first version again when the same key comes with the same body`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+
+        val first = keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+        val again = keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+
+        assertThat(first).isInstanceOf(KeyedAppend.Stored::class.java)
+        assertThat(again).isInstanceOf(KeyedAppend.Replayed::class.java)
+        assertThat(versionOf(again)).isEqualTo(1L)
+        assertThat(storedRowCount(jdbc)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `refuses a reused key with another body as key-reused and keeps the version`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+
+        val refused = keys.append("key-1", "goal", mapOf("title" to "second"), "owner")
+
+        assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
+        val error = (refused as KeyedAppend.Refused).error
+        assertThat(error.code).isEqualTo("key-reused")
+        assertThat(error.message).contains("key-1")
+        assertThat(error.next).isNotBlank()
+        assertThat(storedRowCount(jdbc)).isEqualTo(1L)
+    }
+
+    @Test
+    fun `refuses a blank key and names the field to send`() {
+        val keys = ChangeKeys(LaneRecordsDatabase.migratedJdbc(), clock)
+
+        val refused = keys.append(" ", "goal", emptyMap(), "owner")
+
+        assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
+        assertThat((refused as KeyedAppend.Refused).error.code).isEqualTo("key-empty")
+        assertThat(refused.error.next).contains("key")
+    }
+
+    @Test
+    fun `gives the same fingerprint to one body whatever the order of its keys`() {
+        val one = linkedMapOf<String, Any?>("title" to "first", "rank" to 2)
+        val other = linkedMapOf<String, Any?>("rank" to 2, "title" to "first")
+
+        assertThat(BodyFingerprint.of(one)).isEqualTo(BodyFingerprint.of(other))
+    }
+
+    @Test
+    fun `gives another fingerprint when one value of the body changes`() {
+        assertThat(BodyFingerprint.of(mapOf("title" to "first")))
+            .isNotEqualTo(BodyFingerprint.of(mapOf("title" to "second")))
+    }
+
+    private fun versionOf(answer: KeyedAppend): Long =
+        when (answer) {
+            is KeyedAppend.Stored -> answer.change.version
+            is KeyedAppend.Replayed -> answer.change.version
+            is KeyedAppend.Refused -> throw AssertionError("The call was refused: ${answer.error.message}")
+        }
+
+    private fun storedRowCount(jdbc: JdbcTemplate): Long =
+        jdbc.queryForObject("SELECT COUNT(*) FROM wayfinder_changes", Long::class.java)!!
+}
