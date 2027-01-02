@@ -19,7 +19,10 @@ const lockEntries = JSON.stringify({
   },
 });
 
-async function delivery(sharedVersion?: string): Promise<string> {
+async function delivery(
+  sharedVersion?: string,
+  extra: string[] = [],
+): Promise<string> {
   const root = await findRoot();
   const args = [
     "template",
@@ -39,6 +42,7 @@ async function delivery(sharedVersion?: string): Promise<string> {
   if (sharedVersion !== undefined) {
     args.push("--set-string", `sharedVersion=${sharedVersion}`);
   }
+  args.push(...extra);
   const { stdout } = await run("helm", args);
   return stdout;
 }
@@ -73,6 +77,14 @@ test("a named sharedVersion renders the registrations, the workload chart and th
 test("without a sharedVersion, every shared source keeps the checked-out revision, so the render is unchanged", async () => {
   const revisions = syncRevisions(await delivery());
   assert.deepEqual(revisions, [checkedOut, checkedOut, checkedOut]);
+});
+
+test("with suborgTenancy, the generator and the service records read the environment's own folder at revision, so a named sharedVersion leaves them at the checked-out commit", async () => {
+  const stdout = await delivery(shared, ["--set", "suborgTenancy=true"]);
+  const set = documentOf(stdout, "ApplicationSet", "golden-path-services");
+  const records = documentOf(stdout, "Application", "service-records");
+  assert.match(set, new RegExp(`^ {8}revision: "${checkedOut}"$`, "m"));
+  assert.match(records, new RegExp(`^ {4}targetRevision: "${checkedOut}"$`, "m"));
 });
 
 test("a sharedVersion that is not a full commit is refused by the chart schema, naming the key", async () => {

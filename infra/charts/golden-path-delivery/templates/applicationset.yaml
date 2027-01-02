@@ -68,7 +68,7 @@ spec:
 {{- if .Values.suborgTenancy }}
     - git:
         repoURL: {{ .Values.repoURL | quote }}
-        revision: {{ .Values.sharedVersion | default .Values.revision | quote }}
+        revision: {{ .Values.revision | quote }}
         files:
           - path: {{ printf "%s/*.json" $services | quote }}
           - path: {{ printf "%s/*.release.json" $services | quote }}
