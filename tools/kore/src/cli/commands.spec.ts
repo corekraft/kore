@@ -6,6 +6,8 @@ import * as delivery from "./commands-delivery.js";
 import * as read from "./commands-read.js";
 import * as ops from "./commands-ops.js";
 import * as policy from "./commands-policy.js";
+import * as relay from "./commands-relay.js";
+import type { CommandContext } from "./context.js";
 import { COMMANDS, isMutating, usage as commandsUsage } from "./commands.js";
 import {
   serviceCommand,
@@ -25,6 +27,7 @@ vi.mock("./commands-local.js");
 vi.mock("./commands-dns.js");
 vi.mock("./commands-delivery.js");
 vi.mock("./commands-read.js");
+vi.mock("./commands-relay.js");
 
 test("the command table names every command, in dispatch order", () => {
   expect([...COMMANDS.keys()]).toEqual([
@@ -58,6 +61,7 @@ test("the command table names every command, in dispatch order", () => {
     "ticket-work",
     "consent-stop",
     "ticket-work-close",
+    "relay",
   ]);
 });
 
@@ -91,6 +95,7 @@ test("each command's mutating actions are exactly the actions that change its en
     "delivery-pass": [],
     "app-images": [],
     images: ["lock", "copy-app"],
+    relay: [],
     "app-secret": [],
     service: [],
     "ticket-result": [],
@@ -138,6 +143,15 @@ test("each command runs its own handler", () => {
   );
   expect(runOf("ticket-work")).toBe(ticketWorkCommand);
   expect(runOf("ticket-work-close")).toBe(ticketWorkCloseCommand);
+});
+
+test("the relay entry hands its context to relayCommand and returns the exit code", async () => {
+  vi.mocked(relay.relayCommand).mockResolvedValue(1);
+  const context = { command: "relay" } as unknown as CommandContext;
+  const run = runOf("relay") as (context: CommandContext) => Promise<number>;
+
+  expect(await run(context)).toBe(1);
+  expect(relay.relayCommand).toHaveBeenCalledWith(context);
 });
 
 test("a read-only command never mutates, whatever action it is given", () => {

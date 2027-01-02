@@ -120,6 +120,14 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
     "ticket-work-close",
     { mutations: [], noAction: true, run: ticketWorkCloseCommand },
   ],
+  [
+    "relay",
+    {
+      mutations: [],
+      run: async (context) =>
+        (await import("./commands-relay.js")).relayCommand(context),
+    },
+  ],
 ]);
 
 export function isMutating(
