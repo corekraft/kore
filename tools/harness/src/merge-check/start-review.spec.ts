@@ -9,10 +9,56 @@ const HEAD_A = "a".repeat(40);
 const HEAD_B = "b".repeat(40);
 const PR = 42;
 
+function oneAtATime(): StartReviewPorts["exclusive"] {
+  let queue: Promise<unknown> = Promise.resolve();
+  return <T>(_pr: number, work: () => Promise<T>) => {
+    const run = queue.then(work);
+    queue = run.catch(() => undefined);
+    return run;
+  };
+}
+
+function gate() {
+  let open!: () => void;
+  const wait = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  return { wait, open };
+}
+
+function settle() {
+  return new Promise<void>((done) => setTimeout(done, 0));
+}
+
+function recordingPorts(hold: () => Promise<void>) {
+  const state: { current: string; recorded?: StartedReview } = {
+    current: HEAD_A,
+  };
+  const launches: string[] = [];
+  const stops: string[] = [];
+  const ports: StartReviewPorts = {
+    exclusive: oneAtATime(),
+    flagOn: () => Promise.resolve(true),
+    currentHead: () => Promise.resolve(state.current),
+    lastStarted: () => Promise.resolve(state.recorded),
+    stop: (_pr, review) => {
+      stops.push(review.head);
+      return Promise.resolve();
+    },
+    start: async (_pr, head) => {
+      launches.push(head);
+      await hold();
+      state.recorded = { head };
+    },
+  };
+  return { ports, state, launches, stops };
+}
+
 function portsWith(
   options: { flag?: boolean; last?: StartedReview; current?: string } = {},
 ) {
   return {
+    exclusive: oneAtATime(),
     flagOn: vi
       .fn<StartReviewPorts["flagOn"]>()
       .mockResolvedValue(options.flag ?? true),
@@ -114,6 +160,7 @@ describe("starting the review at a push: late calls and retries", () => {
     const recorded: string[] = [];
     let launches = 0;
     const ports: StartReviewPorts = {
+      exclusive: oneAtATime(),
       flagOn: () => Promise.resolve(true),
       currentHead: () => Promise.resolve(HEAD_A),
       lastStarted: () => {
@@ -143,5 +190,49 @@ describe("starting the review at a push: late calls and retries", () => {
       head: HEAD_A,
       stopped: undefined,
     });
+  });
+});
+
+describe("starting the review at a push: overlapping calls", () => {
+  it("starts one review when a second call for the same head arrives while the first start is pending", async () => {
+    const launch = gate();
+    const { ports, launches } = recordingPorts(() => launch.wait);
+
+    const first = new StartReview(ports).run(PR, HEAD_A);
+    await vi.waitFor(() => expect(launches).toEqual([HEAD_A]));
+    const second = new StartReview(ports).run(PR, HEAD_A);
+    await settle();
+    launch.open();
+    const [firstResult, secondResult] = await Promise.all([first, second]);
+
+    expect(launches).toEqual([HEAD_A]);
+    expect(firstResult).toEqual({
+      started: true,
+      pr: PR,
+      head: HEAD_A,
+      stopped: undefined,
+    });
+    expect(secondResult).toEqual({
+      started: false,
+      reason: "already-started",
+      pr: PR,
+      head: HEAD_A,
+    });
+  });
+
+  it("stops the pending review of the old head before it starts the review of the new push", async () => {
+    const launch = gate();
+    const { ports, state, launches, stops } = recordingPorts(() => launch.wait);
+
+    const first = new StartReview(ports).run(PR, HEAD_A);
+    await vi.waitFor(() => expect(launches).toEqual([HEAD_A]));
+    state.current = HEAD_B;
+    const second = new StartReview(ports).run(PR, HEAD_B);
+    await settle();
+    launch.open();
+    await Promise.all([first, second]);
+
+    expect(stops).toEqual([HEAD_A]);
+    expect(launches).toEqual([HEAD_A, HEAD_B]);
   });
 });

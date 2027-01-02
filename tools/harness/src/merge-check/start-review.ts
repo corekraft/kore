@@ -6,6 +6,7 @@ export interface StartedReview {
 
 export interface StartReviewPorts {
   flagOn(): Promise<boolean>;
+  exclusive<T>(pr: number, work: () => Promise<T>): Promise<T>;
   currentHead(pr: number): Promise<string>;
   lastStarted(pr: number): Promise<StartedReview | undefined>;
   stop(pr: number, review: StartedReview): Promise<void>;
@@ -35,6 +36,13 @@ export class StartReview {
     if (!(await this.ports.flagOn())) {
       return { started: false, reason: "flag-off", pr, head };
     }
+    return this.ports.exclusive(pr, () => this.startUnlessStarted(pr, head));
+  }
+
+  private async startUnlessStarted(
+    pr: number,
+    head: string,
+  ): Promise<StartReviewResult> {
     const current = await this.ports.currentHead(pr);
     if (current !== head) {
       return { started: false, reason: "stale-head", pr, head, current };
