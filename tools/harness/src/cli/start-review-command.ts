@@ -63,11 +63,20 @@ async function runsReview(
   root: string,
   pid: string,
   pr: number,
+  head: string,
 ): Promise<boolean> {
   const listed = await deps.runner.run("ps", ["-o", "args=", "-p", pid], {
     cwd: root,
   });
-  return listed.code === 0 && listed.stdout.trim().endsWith(`review run ${pr}`);
+  if (listed.code === 1 && listed.stdout.trim() === "") {
+    return false;
+  }
+  if (listed.code !== 0) {
+    throw new JudgeError(
+      `Could not read pid ${pid} of the review of PR #${pr} at head ${head}: ${listed.stderr.trim() || `ps exited ${listed.code}`}. Fix that, then ${fix(pr)}`,
+    );
+  }
+  return listed.stdout.trim().endsWith(`review run ${pr}`);
 }
 
 async function endReviewer(
@@ -124,7 +133,7 @@ function portsFor(
           `The review of PR #${pr} at head ${review.head} has no recorded pid in ${stateOf(pr)}, so it cannot be stopped by its id. Ask the owner to stop that review, then ${fix(pr)}`,
         );
       }
-      if (await runsReview(deps, root, pid, pr)) {
+      if (await runsReview(deps, root, pid, pr, review.head)) {
         const done = await deps.runner.run("kill", ["-TERM", pid], {
           cwd: root,
         });

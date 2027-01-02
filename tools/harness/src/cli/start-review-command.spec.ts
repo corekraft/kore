@@ -33,6 +33,7 @@ interface Setup {
   json?: boolean;
   kill?: RunResult;
   psArgs?: string;
+  psResult?: RunResult;
   bundle?: boolean;
   ended?: EndOutcome;
 }
@@ -59,6 +60,9 @@ function setup(options: Setup = {}) {
         return Promise.resolve(options.kill);
       }
       if (command === "ps") {
+        if (options.psResult !== undefined) {
+          return Promise.resolve(options.psResult);
+        }
         const args = options.psArgs ?? REVIEW_LINE;
         return Promise.resolve({ stdout: `${args}\n`, stderr: "", code: 0 });
       }
@@ -184,6 +188,20 @@ describe("harness harness start-review: stopping the old review", () => {
     expect(out()).toBe(
       `Stopped the review of head ${HEAD_A} first. Started the review of PR #42 at head ${HEAD_B}. Its log is .kore/state/start-review-42.log.\n`,
     );
+  });
+
+  it("refuses when the process table cannot be read, and signals and ends nothing", async () => {
+    const { context, run, err } = setup({
+      state: `${HEAD_A} 4321\n`,
+      psResult: { stdout: "", stderr: "ps: command not found", code: 127 },
+    });
+
+    expect(await startReviewCommand.run(context)).toBe(1);
+    expect(err()).toBe(
+      `Could not read pid 4321 of the review of PR #42 at head ${HEAD_A}: ps: command not found. Fix that, then ${REFUSE_HINT}\n`,
+    );
+    expect(run.mock.calls.map((call) => call[0])).toEqual(["ps"]);
+    expect(endOnHc).not.toHaveBeenCalled();
   });
 
   it("does not signal a pid that is no longer a review run, and still ends its reviewer", async () => {
