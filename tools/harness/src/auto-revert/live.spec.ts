@@ -42,7 +42,7 @@ describe("the live check", () => {
     expect(verdict.reason).toContain("undercurrent.registration");
   });
 
-  it("calls an app change live and names its flag file when the prod flags cannot be read", async () => {
+  it("calls an app change live and names the app when its prod flags cannot be read", async () => {
     const check = new LiveChange(readerOf({}));
 
     const verdict = await check.isLive(["apps/undercurrent/src/main.ts"]);
@@ -69,12 +69,12 @@ describe("the live check", () => {
     expect(verdict.live).toBe(true);
   });
 
-  it("calls a change with no path not live", async () => {
+  it("calls a change with no path live, because no path proves it is not", async () => {
     const check = new LiveChange(readerOf({}));
 
     const verdict = await check.isLive([]);
 
-    expect(verdict.live).toBe(false);
+    expect(verdict.live).toBe(true);
   });
 
   it("calls a mixed change live when one of its paths is live", async () => {

@@ -20,8 +20,9 @@ export class LiveChange {
   async isLive(changedPaths: readonly string[]): Promise<LiveVerdict> {
     if (changedPaths.length === 0) {
       return {
-        live: false,
-        reason: "No path changed, so no change reaches production.",
+        live: true,
+        reason:
+          "No changed path was read, so no path shows that the change is not live. Read the changed paths again.",
       };
     }
     const flagsByApp = new Map<string, ProdFlags | undefined>();
