@@ -69,7 +69,7 @@ private data class OpenedLane(val lane: String, val product: String, val goal: S
 private class LaneHistory(history: List<StoredChange>) {
     private val opened = mutableListOf<OpenedLane>()
     private val closed = mutableSetOf<String>()
-    val created = mutableSetOf<String>()
+    val created = mutableMapOf<String, String>()
     val completed = mutableSetOf<String>()
     val version: Long = history.lastOrNull()?.version ?: 0
 
@@ -87,7 +87,7 @@ private class LaneHistory(history: List<StoredChange>) {
                         ),
                     )
                 LANE_CLOSED -> closed.add(change.body["lane"] as String)
-                GOAL_CREATED -> created.add(change.body["goal"] as String)
+                GOAL_CREATED -> created.put(change.body["goal"] as String, change.body["product"] as String)
                 GOAL_COMPLETED -> completed.add(change.body["goal"] as String)
             }
         }
@@ -138,7 +138,8 @@ class OpenLaneController(
                 ResponseEntity.status(HttpStatus.CONFLICT).body(keyReused(key))
             }
         }
-        if (goal !in history.created) return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(goalUnknown(goal))
+        val owner = history.created[goal] ?: return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(goalUnknown(goal))
+        if (owner != product) return ResponseEntity.status(HttpStatus.UNPROCESSABLE_CONTENT).body(goalOtherProduct(goal, owner, product))
         if (goal in history.completed) return ResponseEntity.status(HttpStatus.CONFLICT).body(goalComplete(goal))
         history.open().firstOrNull { it.goal == goal }?.let {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(goalHasLane(goal, it.lane))
@@ -218,8 +219,14 @@ class OpenLaneController(
 
     private fun productHasLane(product: String, lane: String) = ErrorBody(
         code = "product-has-lane",
-        message = "The product `$product` already has the open lane `$lane`. A product has one lane by default, and only the owner can open another.",
-        next = "Read GET $PATH?product=$product, then use the open lane `$lane`, or ask the owner to open another lane for `$product`.",
+        message = "The product `$product` already has the open lane `$lane`. A product has one open lane for now.",
+        next = "Use the open lane `$lane`, or wait until it closes, then send the call again.",
+    )
+
+    private fun goalOtherProduct(goal: String, owner: String, product: String) = ErrorBody(
+        code = "goal-other-product",
+        message = "The goal `$goal` belongs to product `$owner`, not to `$product`, so Lanes opened no lane.",
+        next = "Send the call with product `$owner`, or with a goal that belongs to `$product`.",
     )
 
     private fun versionStale() = ErrorBody(

@@ -7,6 +7,7 @@ import dev.kore.lanes.github.LinkedIssuesController
 import dev.kore.lanes.probe.ProbeController
 import dev.kore.lanes.view.LanesPagesController
 import dev.kore.lanes.wayfinder.WayfinderController
+import dev.kore.lanes.wayfinder.lanes.OpenLaneController
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
@@ -59,6 +60,7 @@ class SecurityConfiguration {
                     "/claims/*/give-back",
                     "/claims/*/end",
                     NextClaimController.PATH,
+                    OpenLaneController.PATH,
                     "/lanes/*/record",
                 )
             }
@@ -76,6 +78,7 @@ class SecurityConfiguration {
                     "/health",
                     ProbeController.PATH,
                     WayfinderController.PATH,
+                    OpenLaneController.PATH,
                     "/weights",
                     "/weights/*",
                     "/slots",

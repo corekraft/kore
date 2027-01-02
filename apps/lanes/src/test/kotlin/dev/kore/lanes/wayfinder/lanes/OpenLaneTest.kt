@@ -71,6 +71,33 @@ class OpenLaneTest {
     }
 
     @Test
+    fun `answers 404 to a list while the lanes-wayfinder flag is off`() {
+        assertThat(controller(flags = { false }).lanes("Bearer token", "alpha").statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+    }
+
+    @Test
+    fun `answers 400 with the code bad-request to a list whose product is not a slug`() {
+        admit("read")
+
+        val response = controller().lanes("Bearer token", "Alpha One")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).code).isEqualTo("bad-request")
+    }
+
+    @Test
+    fun `answers 400 with the code missing-field and names the goal when the open has no goal`() {
+        admit("order-queue")
+
+        val response = open(mapOf("product" to "alpha"))
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat((response.body as ErrorBody).code).isEqualTo("missing-field")
+        assertThat((response.body as ErrorBody).message).contains("`goal`")
+        assertThat(lanesStored()).isEqualTo(0)
+    }
+
+    @Test
     fun `refuses the opening with 403 and stores no lane when the token lacks order-queue`() {
         given(gate.check("Bearer token", "order-queue"))
             .willReturn(GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "no scope", "send a token with it")))
@@ -93,6 +120,18 @@ class OpenLaneTest {
     }
 
     @Test
+    fun `refuses a goal that belongs to another product with the code goal-other-product and names its product`() {
+        admit("order-queue")
+
+        val response = open(mapOf("product" to "beta", "goal" to "goal-1"), key = "key-2")
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.UNPROCESSABLE_CONTENT)
+        assertThat((response.body as ErrorBody).code).isEqualTo("goal-other-product")
+        assertThat((response.body as ErrorBody).message).contains("`alpha`")
+        assertThat(lanesStored()).isEqualTo(0)
+    }
+
+    @Test
     fun `refuses a complete goal with the code goal-complete and stores no lane`() {
         admit("order-queue")
         changes.append("goal-completed", mapOf("goal" to "goal-1"), "caller")
@@ -105,11 +144,11 @@ class OpenLaneTest {
     }
 
     @Test
-    fun `refuses a goal that another open lane has with the code goal-has-lane`() {
+    fun `refuses a goal that another open lane of its product has with the code goal-has-lane`() {
         admit("order-queue")
         open()
 
-        val response = open(mapOf("product" to "beta", "goal" to "goal-1"), key = "key-2")
+        val response = open(key = "key-2")
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat((response.body as ErrorBody).code).isEqualTo("goal-has-lane")
@@ -117,14 +156,16 @@ class OpenLaneTest {
     }
 
     @Test
-    fun `refuses a second open lane for a product with the code product-has-lane`() {
+    fun `refuses a second open lane for a product with the code product-has-lane and names no owner`() {
         admit("order-queue")
         open()
 
         val response = open(mapOf("product" to "alpha", "goal" to "goal-2"), key = "key-2")
+        val error = response.body as ErrorBody
 
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat((response.body as ErrorBody).code).isEqualTo("product-has-lane")
+        assertThat(error.code).isEqualTo("product-has-lane")
+        assertThat(error.message + error.next).doesNotContain("owner")
         assertThat(lanesStored()).isEqualTo(1)
     }
 
