@@ -1,10 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { join } from "node:path";
-import {
-  hostRoot,
-  withEnvironmentLock,
-  type Runner,
-} from "../runtime/index.js";
+import { withEnvironmentLock, type Runner } from "../runtime/index.js";
 import { newRunName, runNamePattern } from "./run-name.js";
 
 const compose = "docker-cli-plugin-docker-compose";
@@ -18,14 +14,31 @@ export interface LanesProofScope {
   runner: Runner;
   pause?: (ms: number) => Promise<void>;
   withBuildLock?: <T>(operation: () => Promise<T>) => Promise<T>;
+  announce?: (line: string) => void;
 }
 
 const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 const buildLockWaitMs = 60 * 60_000;
-const withHostBuildLock = <T>(operation: () => Promise<T>) =>
-  withEnvironmentLock(hostRoot(), "lanes-proof-build", operation, {
-    waitMs: buildLockWaitMs,
-  });
+const checkoutBuildLock =
+  (root: string) =>
+  <T>(operation: () => Promise<T>) =>
+    withEnvironmentLock(root, "lanes-proof-build", operation, {
+      waitMs: buildLockWaitMs,
+    });
+
+async function publishedAddress(
+  run: (args: string[]) => Promise<{ stdout: string }>,
+  hint: string,
+) {
+  const published = (await run(["port", "lanes", "8080"])).stdout.trim();
+  const port = /:(\d+)$/.exec(published)?.[1];
+  if (port === undefined) {
+    throw new Error(
+      `Compose printed "${published}" for the port of lanes. ${hint}`,
+    );
+  }
+  return `http://127.0.0.1:${port}/health`;
+}
 
 async function untilHealthy(scope: LanesProofScope, url: string, logs: string) {
   for (let tries = 1; ; tries += 1) {
@@ -63,6 +76,9 @@ export async function lanesProofUp(scope: LanesProofScope) {
   }
   const commit = await git(["rev-parse", "HEAD"]);
   const name = newRunName(commit);
+  (scope.announce ?? ((line: string) => process.stderr.write(`${line}\n`)))(
+    `Run ${name} starts. To stop it, run \`kore lanes-proof down ${name}\`.`,
+  );
   const tag = `${image}:${commit}`;
   const env = {
     ...process.env,
@@ -72,22 +88,12 @@ export async function lanesProofUp(scope: LanesProofScope) {
   };
   const run = (args: string[]) =>
     runner.run(compose, ["-p", name, "-f", file, ...args], { env });
-  const address = async () => {
-    const published = (await run(["port", "lanes", "8080"])).stdout.trim();
-    const port = /:(\d+)$/.exec(published)?.[1];
-    if (port === undefined) {
-      throw new Error(
-        `Compose printed "${published}" for the port of lanes. Run \`${compose} -p ${name} -f ${file} ps\` to read the ports.`,
-      );
-    }
-    return `http://127.0.0.1:${port}/health`;
-  };
   let url = "";
   const steps: [string, () => Promise<unknown>][] = [
     [
       "the image build",
       () =>
-        (scope.withBuildLock ?? withHostBuildLock)(() =>
+        (scope.withBuildLock ?? checkoutBuildLock(root))(() =>
           runner.run(
             "./gradlew",
             ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
@@ -101,7 +107,10 @@ export async function lanesProofUp(scope: LanesProofScope) {
     [
       "the Lanes address",
       async () => {
-        url = await address();
+        url = await publishedAddress(
+          run,
+          `Run \`${compose} -p ${name} -f ${file} ps\` to read the ports.`,
+        );
       },
     ],
     [
@@ -155,7 +164,7 @@ export async function lanesProofCommand(input: {
     return 0;
   }
   if (input.action === "down") {
-    await lanesProofDown(scope, input.parsed.positional[1]);
+    await lanesProofDown(scope, input.parsed.positional[0]);
     return 0;
   }
   throw new Error(

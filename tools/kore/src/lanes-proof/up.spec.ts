@@ -1,4 +1,7 @@
 import { readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { hostname, tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
@@ -101,6 +104,52 @@ test("up holds the build lock around the image build only, so runs build one at 
   expect(release).toBeLessThan(at(calls, "up -d --wait db"));
 });
 
+test("up names its run, and the command that stops it, before the first Compose step", async () => {
+  const { runner, calls } = fakeRunner();
+  const started = await lanesProofUp({
+    root,
+    runner,
+    pause,
+    withBuildLock: noBuildLock,
+    announce: (line) => calls.push(`announce:${line}`),
+  });
+  const announced = at(calls, "announce:");
+  expect(announced).toBeGreaterThan(-1);
+  expect(announced).toBeLessThan(at(calls, "jibDockerBuild"));
+  expect(calls[announced]).toContain(`kore lanes-proof down ${started.run}`);
+});
+
+test("up waits for a build lock that another run holds, and builds after it is released", async () => {
+  const checkout = await mkdtemp(join(tmpdir(), "lanes-proof-checkout-"));
+  const lock = join(checkout, ".kore", "locks", "lanes-proof-build.lock");
+  const { runner, calls } = fakeRunner();
+  const release = setTimeout(() => {
+    calls.push("held-lock:released");
+    void rm(lock, { force: true });
+  }, 200);
+  try {
+    await mkdir(join(checkout, ".kore", "locks"), { recursive: true });
+    await writeFile(
+      lock,
+      JSON.stringify({
+        pid: process.pid,
+        host: hostname(),
+        token: "00000000-0000-4000-8000-000000000004",
+        acquiredAt: new Date().toISOString(),
+        cwd: checkout,
+      }),
+    );
+    await lanesProofUp({ root: checkout, runner, pause });
+    expect(at(calls, "held-lock:released")).toBeGreaterThan(-1);
+    expect(at(calls, "held-lock:released")).toBeLessThan(
+      at(calls, "jibDockerBuild"),
+    );
+  } finally {
+    clearTimeout(release);
+    await rm(checkout, { recursive: true, force: true });
+  }
+});
+
 test("up stops before Lanes starts when the migration fails, and names the step", async () => {
   const { runner, calls } = fakeRunner("run --rm migrate");
   await expect(start(runner)).rejects.toThrow(
@@ -175,7 +224,7 @@ test("the command takes the run name after down, and stops that run", async () =
   const { runner, calls } = fakeRunner();
   await lanesProofCommand({
     action: "down",
-    parsed: { positional: ["down", runName] },
+    parsed: { positional: [runName] },
     repository: { root },
     runner,
   });
@@ -187,7 +236,7 @@ test("the command refuses an action it does not know, and names the two it has",
   await expect(
     lanesProofCommand({
       action: "start",
-      parsed: { positional: ["start"] },
+      parsed: { positional: [] },
       repository: { root },
       runner,
     }),
