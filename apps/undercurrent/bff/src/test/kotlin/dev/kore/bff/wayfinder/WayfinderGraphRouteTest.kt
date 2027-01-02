@@ -145,7 +145,9 @@ class WayfinderGraphRouteTest :
                 answer.json shouldContain "\"fix\""
             }
 
-            it("answers 202 with stored false and the kept version when the store keeps the newer version") {
+            it(
+                "answers 202 with stored false and the kept version when the store keeps the newer version"
+            ) {
                 val route = WayfinderGraphRoute(CREDENTIAL) { _, _ -> PutResult.Kept(5) }
 
                 val answer = route.answer(true, "Bearer lanes-token") { GRAPH.toByteArray() }
