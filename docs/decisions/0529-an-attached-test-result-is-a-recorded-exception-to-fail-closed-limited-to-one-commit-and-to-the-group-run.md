@@ -10,6 +10,8 @@ last-verified: 2027-01-02
 
 Source: [`infra/plans/30-agent-factory.md` § Records](../../infra/plans/30-agent-factory.md#records-decisions)
 
+Refines: [Every pull request carries evidence tied to its head commit](0195-every-pull-request-carries-evidence-tied-to-its-head-commit.md)
+
 ## Context
 
 The principle [Fail closed](../principles/platform/fail-closed.md) refuses an action when Kore cannot prove that it is safe. Today a test job on GitHub gives that proof for each head commit. GitHub runs for each push take too long to keep up with 200 merges in one hour. The plan lets an agent run the tests before its push and attach the result. The test job can then rest on that result.
@@ -18,12 +20,12 @@ A simulation in the research [five-minute merges: the facts behind the plan](../
 
 ## Decision
 
-1. A test job may pass on an attached test result. The result must name one exact commit, the commands run, the counts and the end code. The tool writes the result when the test command runs. The agent types none of it.
+1. While the flag main-group-run is on, a test job may pass on an attached test result. While the flag is off, each test job runs on GitHub. The result must name one exact commit, the commands run, the counts and the end code. The tool writes the result when the test command runs. The agent types none of it.
 2. A sensitive change always runs its tests on GitHub. It never rests on an attached result. The [Factory glossary](../domains/factory/GLOSSARY.md) defines a sensitive change.
 3. A group run on main tests the whole suite on the newest commit of main. A release needs a green group run on its exact commit.
 
 ## Consequences
 
 - This record is the only exception to Fail closed for test jobs. Every other refusal stays as the principle states it.
-- The limit of the exception: an agent has the account of the user, so it can write a false result. The group run finds a false result after the merge and before a release. It finds one only when a test fails. A false result can stay on main for up to 15 minutes. See [A group run on main replaces the push runs, and merges continue for 15 minutes on a red main](../domains/factory/decisions/0523-a-group-run-on-main-replaces-the-push-runs-and-merges-continue-for-15-minutes-on-a-red-main.md).
+- The limit of the exception: an agent has the account of the user, so it can write a false result. The group run finds a false result after the merge and before a release. It finds one only when a test fails. A false result can stay on main until the group run that covers its commit finds it. That takes the wait for the group run, the run itself, and up to 15 minutes of merges on a red main. See [A group run on main replaces the push runs, and merges continue for 15 minutes on a red main](../domains/factory/decisions/0523-a-group-run-on-main-replaces-the-push-runs-and-merges-continue-for-15-minutes-on-a-red-main.md).
 - A new push needs a new attached result. An old result never covers a new commit.

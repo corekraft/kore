@@ -9,9 +9,11 @@ last-verified: 2027-01-02
 
 Source: [`infra/plans/30-agent-factory.md` § Records](../../../../infra/plans/30-agent-factory.md#records-decisions)
 
+Refines: [The owner keeps only money](../../../decisions/0222-the-owner-keeps-only-money.md) and [owner-main decides each change to the live site, and the owner is not asked](../../platform-releases/decisions/0438-owner-main-decides-each-change-to-the-live-site-and-the-owner-is-not-asked.md)
+
 ## Context
 
-The factory merges changes with no person in the loop. Some steps can still change what reaches users or who can act. The principle [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) leaves money to the user. The plan names the other steps that need the user.
+The factory merges changes with no person in the loop. Some steps can still change what reaches users or who can act. The principle [Agents have full autonomy, except for money](../../../principles/safety/agents-have-autonomy-except-for-money.md) leaves money to the user. The plan names the other steps that need the user. This record refines both linked records: the owner also decides the steps below. The principle text stays as it is in this change, because the plan names no slice that changes it yet.
 
 ## Decision
 

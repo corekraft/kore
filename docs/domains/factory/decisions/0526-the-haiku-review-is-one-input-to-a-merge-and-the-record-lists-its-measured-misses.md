@@ -9,6 +9,8 @@ last-verified: 2027-01-02
 
 Source: [`infra/plans/30-agent-factory.md` § Records](../../../../infra/plans/30-agent-factory.md#records-decisions)
 
+Refines: [A deterministic merge tool merges on the principles review verdict](0187-a-deterministic-merge-tool-merges-on-the-principles-review-verdict.md)
+
 ## Context
 
 A merge needs a review. Today a model reads the change. The plan [Build five-minute merges](../../../../infra/plans/30-agent-factory.md) lets fixed code decide each merge. The Haiku review is one input to that decision. Before the fixed check uses the review, its measured misses must be on record.
@@ -23,7 +25,7 @@ The research [five-minute merges: the facts behind the plan](../../../../docs/re
 ## Decision
 
 1. The Haiku review reads each change. Its findings are inputs to the merge. No single finding of the review decides a merge.
-2. The fixed merge check decides each merge. It reads the findings, the checks, the proof and the state of main. It asks no model.
+2. With the flag factory-merge on, the fixed merge check decides each merge. It reads the findings, the checks, the proof and the state of main. It asks no model. Until the flag is on, the merge tool keeps its rule.
 3. The measured misses above are the baseline. A new measurement replaces the baseline. The new record names its date and its sample size.
 
 ## Consequences
