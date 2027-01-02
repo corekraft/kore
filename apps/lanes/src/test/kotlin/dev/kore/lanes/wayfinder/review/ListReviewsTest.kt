@@ -47,6 +47,15 @@ class ListReviewsTest {
     }
 
     @Test
+    fun `keeps an issue in the list when a decision is recorded for another issue`() {
+        review(2, "Two.")
+        review(5, "Five.")
+        decide(2)
+
+        assertThat(listAt(minutesLater = 1).reviews.map { it.issue }).containsExactly(5)
+    }
+
+    @Test
     fun `lists the issues that wait in issue number order`() {
         review(5, "Five.")
         review(2, "Two.")

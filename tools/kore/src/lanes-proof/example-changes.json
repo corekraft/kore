@@ -34,7 +34,7 @@
       "slice": "write-example",
       "goal": "prove-the-example-goal",
       "title": "Write the example into the change log",
-      "text": "The example writes its changes as versions 1 to 9.",
+      "text": "The example writes its changes as versions 1 to 10.",
       "files": ["tools/kore/src/lanes-proof/example.ts"],
       "blockers": [],
       "by": "kore-lanes-proof"
