@@ -1,6 +1,9 @@
+import { mkdir, rm } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { CommandError, type Runner } from "../runtime/index.js";
-import { relayTick, type RelayDeps, type RelayRunInput } from "./run.js";
+import { fileState, relayTick, type RelayDeps, type RelayRunInput } from "./run.js";
 
 const owner = "junners";
 const sub = (number: number, state: string, reason?: string) => ({ number, title: `slice ${number}`, state, state_reason: reason, user: { login: owner, type: "User" } });
@@ -17,7 +20,7 @@ const answers: Record<string, unknown> = {
 
 const ok = (stdout: string) => ({ stdout, stderr: "", code: 0 });
 
-function fakeRunner(options: { live?: string[]; spawnFails?: boolean } = {}): { runner: Runner; spawns: string[] } {
+function fakeRunner(options: { live?: string[]; spawnFails?: boolean; spawnCrashes?: boolean; worktrees?: string } = {}): { runner: Runner; spawns: string[] } {
   const spawns: string[] = [];
   const runner: Runner = {
     async run(command, args) {
@@ -28,10 +31,16 @@ function fakeRunner(options: { live?: string[]; spawnFails?: boolean } = {}): { 
         }
         return ok(JSON.stringify(answers[path]));
       }
+      if (command === "git") {
+        return ok(options.worktrees ?? "");
+      }
       if (command === "hc") {
         return ok(JSON.stringify({ terminals: (options.live ?? []).map((name) => ({ name, state: "live" })) }));
       }
       spawns.push(String(args[args.indexOf("--name") + 1]));
+      if (options.spawnCrashes) {
+        throw new Error("boom");
+      }
       if (options.spawnFails) {
         throw new CommandError(command, args, { stdout: "", stderr: "session spawn refused", code: 1 });
       }
@@ -143,5 +152,38 @@ describe("relayTick", () => {
     await Promise.all([relayTick(input, deps), relayTick(input, deps)]);
 
     expect(fake.spawns.sort()).toEqual(["wayfinder-10201", "wayfinder-10203"]);
+  });
+  it("refuses a slice whose worktree is left from an earlier start, and starts the others", async () => {
+    const fake = fakeRunner({ worktrees: "worktree /repo/.claude/worktrees/wayfinder-10201\nHEAD 0\n" });
+    const { deps } = relayDeps(fake.runner);
+
+    const tick = await relayTick(input, deps);
+
+    expect(tick.started.map((start) => start.slice)).toEqual([10203]);
+    expect(tick.refused[0]).toMatch(/git worktree remove \.claude\/worktrees\/wayfinder-10201/);
+    expect(fake.spawns).toEqual(["wayfinder-10203"]);
+  });
+
+  it("lets an unexpected error stop the tick instead of retrying it", async () => {
+    const { deps } = relayDeps(fakeRunner({ spawnCrashes: true }).runner);
+
+    await expect(relayTick(input, deps)).rejects.toThrow("boom");
+  });
+});
+
+describe("fileState", () => {
+  it("saves the run record to its file and reads it back", async () => {
+    const folder = join(process.cwd(), ".kore", "tmp", `run-${randomUUID()}`);
+    await mkdir(folder, { recursive: true });
+    try {
+      const state = fileState(join(folder, "run-100.json"));
+      expect(await state.read()).toBeUndefined();
+
+      await state.write('{"finishes":[10200]}');
+
+      expect(await state.read()).toBe('{"finishes":[10200]}');
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
   });
 });

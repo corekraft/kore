@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
-import type { Runner } from "../runtime/index.js";
+import { dirname, join } from "node:path";
+import { CommandError, type Runner } from "../runtime/index.js";
 import { nextSlices } from "./next-slices.js";
 import { buildPacket } from "./packet.js";
 
@@ -146,15 +146,17 @@ function parseJson(text: string): RunRecord | undefined {
   }
 }
 
-async function startTurn(deps: RelayDeps, input: RelayRunInput, slice: Issue, turn: number): Promise<string> {
-  const name = sessionName(slice.number);
-  const packet = await packetFor(deps, input.goal, slice, turn);
+async function leftWorktree(deps: RelayDeps, input: RelayRunInput, name: string): Promise<boolean> {
+  const { stdout } = await deps.runner.run("git", ["worktree", "list", "--porcelain"], { cwd: input.repoRoot });
+  return stdout.split("\n").includes(`worktree ${join(input.repoRoot, ".claude", "worktrees", name)}`);
+}
+
+async function spawnTurn(deps: RelayDeps, input: RelayRunInput, slice: number, packet: string): Promise<void> {
   await deps.runner.run(
     "node",
-    ["skills/bin/harness.mjs", "session", "spawn", "--role", "writer", "--model", RELAY_MODEL, "--name", name, "--worktree", "--idea", String(slice.number), "--brief", packet],
+    ["skills/bin/harness.mjs", "session", "spawn", "--role", "writer", "--model", RELAY_MODEL, "--name", sessionName(slice), "--worktree", "--idea", String(slice), "--brief", packet],
     { cwd: input.repoRoot },
   );
-  return name;
 }
 
 async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
@@ -184,14 +186,22 @@ async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
     const turn = (record.turns[key] ?? 0) + 1;
     record.pending[key] = turn;
     await deps.state.write(JSON.stringify(record));
-    try {
-      const name = await startTurn(deps, input, slice, turn);
-      count += 1;
-      record.turns[key] = turn;
-      started.push({ slice: slice.number, turn, name });
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : String(error);
-      refused.push(`Turn ${turn} of slice ${slice.number} did not start: ${reason}. No turn is recorded, so the next tick tries it again.`);
+    const name = sessionName(slice.number);
+    const packet = await packetFor(deps, input.goal, slice, turn);
+    if (await leftWorktree(deps, input, name)) {
+      refused.push(`Turn ${turn} of slice ${slice.number} did not start: the worktree .claude/worktrees/${name} is left from an earlier start. Run git worktree remove .claude/worktrees/${name}, then git branch -d ${name}. No turn is recorded, so the next tick tries it again.`);
+    } else {
+      try {
+        await spawnTurn(deps, input, slice.number, packet);
+        count += 1;
+        record.turns[key] = turn;
+        started.push({ slice: slice.number, turn, name });
+      } catch (error) {
+        if (!(error instanceof CommandError)) {
+          throw error;
+        }
+        refused.push(`Turn ${turn} of slice ${slice.number} did not start: ${error.message}. No turn is recorded, so the next tick tries it again.`);
+      }
     }
     delete record.pending[key];
     await deps.state.write(JSON.stringify(record));

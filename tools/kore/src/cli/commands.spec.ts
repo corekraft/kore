@@ -18,6 +18,8 @@ import {
   ticketWorkCommand,
 } from "./commands-product.js";
 import { usage } from "./usage.js";
+import { parseArgs } from "./flags.js";
+import type { CommandContext } from "./context.js";
 
 function handlerOf(module: object, name: string): unknown {
   return (module as Record<string, unknown>)[name];
@@ -176,4 +178,15 @@ test("secrets and trust mutate on every invocation, since no action of theirs is
 
 test("the command table re-exports the usage text the CLI prints", () => {
   expect(commandsUsage).toBe(usage);
+});
+
+test("kore relay run refuses a missing goal, an unknown action and a bad limit before any call", async () => {
+  const run = vi.fn();
+  const context = (action: string, args: string[]) =>
+    ({ action, parsed: parseArgs(args), repository: { root: "/repo" }, runner: { run }, json: false }) as unknown as CommandContext;
+
+  await expect(relayCommand(context("run", ["--owner", "junners"]))).rejects.toThrow(/--goal <issue number>/);
+  await expect(relayCommand(context("list", ["--goal", "100", "--owner", "junners"]))).rejects.toThrow(/has one action, run/);
+  await expect(relayCommand(context("run", ["--goal", "100", "--owner", "junners", "--limit", "0"]))).rejects.toThrow(/--limit/);
+  expect(run).not.toHaveBeenCalled();
 });
