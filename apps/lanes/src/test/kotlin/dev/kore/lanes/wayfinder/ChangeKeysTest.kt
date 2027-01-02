@@ -25,7 +25,7 @@ class ChangeKeysTest {
             (1..2).map {
                 Thread {
                     start.await()
-                    answers.add(keys.append("key-1", "goal", mapOf("title" to "first"), "owner"))
+                    answers.add(keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L))
                 }
             }
         callers.forEach { it.start() }
@@ -41,8 +41,8 @@ class ChangeKeysTest {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val keys = ChangeKeys(jdbc, clock)
 
-        val first = keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
-        val again = keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+        val first = keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
+        val again = keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
 
         assertThat(first).isInstanceOf(KeyedAppend.Stored::class.java)
         assertThat(again).isInstanceOf(KeyedAppend.Replayed::class.java)
@@ -54,14 +54,34 @@ class ChangeKeysTest {
     fun `gives the first version again when its key is sent after a second key, and keeps the second as newest`() {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val keys = ChangeKeys(jdbc, clock)
-        keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
-        keys.append("key-2", "goal", mapOf("title" to "second"), "owner")
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
+        keys.append("key-2", "goal", mapOf("title" to "second"), "owner", 1L)
 
-        val again = keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+        val again = keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
 
         assertThat(again).isInstanceOf(KeyedAppend.Replayed::class.java)
         assertThat(versionOf(again)).isEqualTo(1L)
         assertThat(PostgresChangeLog(jdbc, clock).lastVersion()).isEqualTo(2L)
+        assertThat(storedRowCount(jdbc)).isEqualTo(2L)
+    }
+
+    @Test
+    fun `refuses an old request that was never stored when a newer change came first, and names the current version`() {
+        val jdbc = LaneRecordsDatabase.migratedJdbc()
+        val keys = ChangeKeys(jdbc, clock)
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
+
+        val stale = keys.append("key-2", "goal", mapOf("title" to "second"), "owner", 0L)
+
+        assertThat(stale).isInstanceOf(KeyedAppend.Refused::class.java)
+        val error = (stale as KeyedAppend.Refused).error
+        assertThat(error.code).isEqualTo("version-stale")
+        assertThat(error.message).contains("version 0").contains("version 1")
+        assertThat(storedRowCount(jdbc)).isEqualTo(1L)
+
+        val current = keys.append("key-2", "goal", mapOf("title" to "second"), "owner", 1L)
+
+        assertThat(versionOf(current)).isEqualTo(2L)
         assertThat(storedRowCount(jdbc)).isEqualTo(2L)
     }
 
@@ -76,12 +96,12 @@ class ChangeKeysTest {
             "CREATE TRIGGER refuse_boom_key BEFORE INSERT ON wayfinder_change_keys FOR EACH ROW WHEN (NEW.change_key = 'boom') EXECUTE FUNCTION refuse_boom_key()",
         )
 
-        assertThatThrownBy { keys.append("boom", "goal", emptyMap(), "owner") }
+        assertThatThrownBy { keys.append("boom", "goal", emptyMap(), "owner", 0L) }
             .isInstanceOf(DataAccessException::class.java)
         assertThat(storedRowCount(jdbc)).isEqualTo(0L)
 
         jdbc.execute("DROP TRIGGER refuse_boom_key ON wayfinder_change_keys")
-        val retried = keys.append("boom", "goal", emptyMap(), "owner")
+        val retried = keys.append("boom", "goal", emptyMap(), "owner", 0L)
 
         assertThat(retried).isInstanceOf(KeyedAppend.Stored::class.java)
         assertThat(versionOf(retried)).isEqualTo(1L)
@@ -92,9 +112,9 @@ class ChangeKeysTest {
     fun `refuses a reused key with another body as key-reused and keeps the version`() {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val keys = ChangeKeys(jdbc, clock)
-        keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
 
-        val refused = keys.append("key-1", "goal", mapOf("title" to "second"), "owner")
+        val refused = keys.append("key-1", "goal", mapOf("title" to "second"), "owner", 0L)
 
         assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
         val error = (refused as KeyedAppend.Refused).error
@@ -109,7 +129,7 @@ class ChangeKeysTest {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val keys = ChangeKeys(jdbc, clock)
 
-        val refused = keys.append(" ", "goal", emptyMap(), "owner")
+        val refused = keys.append(" ", "goal", emptyMap(), "owner", 0L)
 
         assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
         assertThat((refused as KeyedAppend.Refused).error.code).isEqualTo("key-empty")
@@ -121,15 +141,15 @@ class ChangeKeysTest {
     fun `refuses the same key from another caller as key-reused and stores no change for it`() {
         val jdbc = LaneRecordsDatabase.migratedJdbc()
         val keys = ChangeKeys(jdbc, clock)
-        keys.append("key-1", "goal", mapOf("title" to "first"), "owner")
+        keys.append("key-1", "goal", mapOf("title" to "first"), "owner", 0L)
 
-        val refused = keys.append("key-1", "goal", mapOf("title" to "first"), "agent")
+        val refused = keys.append("key-1", "goal", mapOf("title" to "first"), "agent", 0L)
 
         assertThat(refused).isInstanceOf(KeyedAppend.Refused::class.java)
         val error = (refused as KeyedAppend.Refused).error
         assertThat(error.code).isEqualTo("key-reused")
         assertThat(error.message).contains("caller")
-        assertThat(error.next).contains("same kind, body and caller")
+        assertThat(error.next).contains("same kind, body, caller and expected version")
         assertThat(storedRowCount(jdbc)).isEqualTo(1L)
     }
 

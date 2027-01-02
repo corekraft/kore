@@ -38,20 +38,23 @@ class ChangeKeys(private val jdbc: JdbcTemplate, private val clock: Clock) {
         TransactionTemplate(DataSourceTransactionManager(dataSource))
     }
 
-    fun append(key: String, kind: String, body: Map<String, Any?>, caller: String): KeyedAppend {
+    fun append(key: String, kind: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend {
         if (key.isBlank()) return KeyedAppend.Refused(blankKey())
-        val fingerprint = BodyFingerprint.of(linkedMapOf("kind" to kind, "body" to body, "caller" to caller))
+        val fingerprint =
+            BodyFingerprint.of(linkedMapOf("kind" to kind, "body" to body, "caller" to caller, "expectedVersion" to expectedVersion))
         return transactions.execute<KeyedAppend> {
             jdbc.execute(LOCK_SQL)
             val known = jdbc.query(FIND_KEY_SQL, keyRow, key).firstOrNull()
             when {
-                known == null -> {
+                known != null && known.bodyHash == fingerprint ->
+                    KeyedAppend.Replayed(changes.read(upToVersion = known.version).last())
+                known != null -> KeyedAppend.Refused(keyReused(key))
+                changes.lastVersion() != expectedVersion -> KeyedAppend.Refused(versionStale(expectedVersion, changes.lastVersion()))
+                else -> {
                     val stored = changes.append(kind, body, caller)
                     jdbc.update(INSERT_KEY_SQL, key, stored.version, fingerprint)
                     KeyedAppend.Stored(stored)
                 }
-                known.bodyHash == fingerprint -> KeyedAppend.Replayed(changes.read(upToVersion = known.version).last())
-                else -> KeyedAppend.Refused(keyReused(key))
             }
         }
     }
@@ -71,8 +74,15 @@ class ChangeKeys(private val jdbc: JdbcTemplate, private val clock: Clock) {
     private fun keyReused(key: String) =
         ErrorBody(
             code = "key-reused",
-            message = "The key `$key` was already used for another change with a different kind, body or caller. The version did not change.",
-            next = "To make a new change, send it with a new key. To repeat the first change, send the same kind, body and caller with the same key.",
+            message = "The key `$key` was already used for another change with a different kind, body, caller or expected version. The version did not change.",
+            next = "To make a new change, send it with a new key. To repeat the first change, send the same kind, body, caller and expected version with the same key.",
+        )
+
+    private fun versionStale(expected: Long, current: Long) =
+        ErrorBody(
+            code = "version-stale",
+            message = "The change starts from version $expected, but the log is at version $current, so nothing was stored. The version did not change.",
+            next = "Read the current version, then send the change again with that version. Nothing was stored, so the same key can be used.",
         )
 
     companion object {
