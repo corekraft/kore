@@ -267,10 +267,15 @@ class AgentRuntimeConfiguration {
         cluster: SandboxCluster,
         settings: AgentRuntimeSettings,
         sources: TicketSources,
+        flags: FlagSource,
     ): TicketWork? {
         val relay = (cluster as? SubstrateSandboxCluster)?.workRelay() ?: return null
         val log = LoggerFactory.getLogger(AgentRuntimeConfiguration::class.java)
-        return StoredTicketWork(Path.of(settings.substrate.records), sources, relay) { sandbox, text ->
+        return StoredTicketWork(
+            Path.of(settings.substrate.records),
+            sources,
+            relay,
+        ) { sandbox, text ->
             log.warn("The work of the sandbox {} stopped because a secret is in the result of the ticket: {}", sandbox, text)
         }
     }

@@ -65,7 +65,21 @@ interface WorkRelay {
 
 class RelayFailed : RuntimeException()
 
-class RelayRefused(val status: Int) : RuntimeException()
+class RelayRefused(val status: Int, val causeCode: String? = null) : RuntimeException()
+
+val KNOWN_RELAY_CAUSES =
+    setOf(
+        "CLAUDE_WORKING",
+        "INPUT_LINE_NOT_EMPTY",
+        "OPEN_DIALOG",
+        "NO_CLAUDE_CODE",
+        "WRONG_FOLDER",
+        "FOLDER_UNREADABLE",
+        "TERMINAL_NO_ANSWER",
+        "RUN_OPEN",
+        "RUN_REPLACED",
+        "RUN_TAKEN",
+    )
 
 class RelayErrored : RuntimeException()
 
@@ -91,6 +105,7 @@ interface TicketWork {
         ticket: Int,
         files: Boolean = false,
         furtherTickets: Boolean = false,
+        refusedCodes: Boolean = false,
         admit: (TicketSource) -> Unit = {},
         beforeStart: () -> Unit = {},
     ): WorkStatus
@@ -120,7 +135,7 @@ class WorkTicketTaken : RuntimeException()
 
 class WorkRecordUnreadable : RuntimeException()
 
-class WorkRefused(val reason: WorkRefusal) : RuntimeException()
+class WorkRefused(val reason: WorkRefusal, val retry: Boolean = false, val causeCode: String? = null) : RuntimeException()
 
 enum class WorkRefusal { CLAUDE_NOT_WAITING, SOURCE_REFUSED, RELAY_NOT_STARTED }
 

@@ -1,9 +1,12 @@
 package dev.kore.agentruntime.consent
 
+import dev.kore.agentruntime.work.RelayRefused
 import dev.kore.agentruntime.work.RelayState
 import dev.kore.agentruntime.work.StoredTicketWork
 import dev.kore.agentruntime.work.TicketSource
 import dev.kore.agentruntime.work.TicketSources
+import dev.kore.agentruntime.work.WorkRefused
+import dev.kore.agentruntime.work.WorkRefusal
 import dev.kore.agentruntime.work.WorkRelay
 import dev.kore.agentruntime.work.WorkState
 import dev.kore.agentruntime.work.WorkStatus
@@ -72,6 +75,24 @@ private fun ConsentWork.giveWith(source: TicketSource, sum: String): WorkStatus 
 
 private object RunningRelay : WorkRelay {
     override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState = RelayState.Working
+
+    override fun read(sandbox: String, run: Int): RelayState? = RelayState.Working
+
+    override fun close(sandbox: String, run: Int) {}
+}
+
+private class RefusedOnceRelay : WorkRelay {
+    private var refused = false
+    var starts = 0
+
+    override fun start(sandbox: String, ticket: String, archive: ByteArray, run: Int): RelayState {
+        if (!refused) {
+            refused = true
+            throw RelayRefused(409)
+        }
+        starts += 1
+        return RelayState.Working
+    }
 
     override fun read(sandbox: String, run: Int): RelayState? = RelayState.Working
 
@@ -222,6 +243,27 @@ class ConsentWorkTest {
         val count = JsonMapper.builder().build().readTree(Files.readString(directory.resolve("1.count.json")))
         assertEquals(1, count.path("count").asInt(), "The later start of the request id must count once.")
         assertEquals(1234, count.path("requests").path("req-1").asInt())
+    }
+
+    @Test
+    fun `refused, then the same key and body again gives one work`() {
+        val consent = work(directory)
+        val relay = RefusedOnceRelay()
+        val sandbox =
+            StoredTicketWork(directory, TicketSources { TicketSource(TITLE, BODY, BASE, archive(), listOf(QUEUE)) }, relay) { _, _ -> }
+        val sum = sha256Of("$TITLE\n$BODY")
+        fun give(): WorkStatus =
+            consent.give("req-1", "agent-nonprod-lane", 1234, sum) { beforeStart, admit ->
+                sandbox.call("sbx-1", 1234, admit = admit, beforeStart = beforeStart)
+            }
+
+        assertEquals(WorkRefusal.CLAUDE_NOT_WAITING, assertThrows(WorkRefused::class.java) { give() }.reason)
+
+        val status = give()
+
+        assertEquals(WorkState.WORKING, status.state)
+        assertEquals(1, relay.starts, "The same key and body must start the work once.")
+        assertEquals(1, countOn(directory), "The same key and body must count the ticket once.")
     }
 
     @Test

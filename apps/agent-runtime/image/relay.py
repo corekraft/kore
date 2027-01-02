@@ -123,7 +123,7 @@ class Relay(BaseHTTPRequestHandler):
         try:
             said = self.work.start(int(route[1]), *given)
         except (work.Busy, claude_input.NotWaiting) as refused:
-            return self.refuse(409, str(refused))
+            return self.answer(409, {"error": str(refused), "code": refused.code})
         except work.BadSource as refused:
             return self.refuse(400, str(refused))
         except work.BaseFailed as failed:

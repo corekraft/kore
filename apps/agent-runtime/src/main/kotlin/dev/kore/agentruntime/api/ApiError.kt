@@ -129,6 +129,12 @@ private const val WORK_REFUSED_SOURCE_NEXT = "Nothing runs. The relay refuses th
     "and the same source fails again. Correct the repository or send another ticket, then send the call again."
 private const val WORK_REFUSED_RELAY_NEXT = "Nothing runs. The relay could not start the work. " +
     "Read terminal main, correct the cause, then send the call again."
+private const val WORK_REFUSED_RUN_OPEN_NEXT = "Nothing runs. Another run is open in the relay of this agent sandbox. " +
+    "Wait until its work ends in terminal main, then send the same call again."
+private const val WORK_REFUSED_RUN_REPLACED_NEXT = "Nothing runs. The relay of this agent sandbox already replaced " +
+    "the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox."
+private const val WORK_REFUSED_RUN_TAKEN_NEXT = "Nothing runs. The relay of this agent sandbox no longer takes " +
+    "the run number that the service gives to this ticket, so the same call fails again. Send the ticket to a new agent sandbox."
 private const val WORK_TICKET_NEXT = "The ticket is not usable for work. Send the number of another open ticket " +
     "of corekraft/kore, then send the call again."
 private const val WORK_SOURCE_NEXT = "The source of the ticket could not be read. Send the call again. " +
@@ -409,13 +415,26 @@ class ApiErrors {
 
     @ExceptionHandler
     fun workRefused(error: WorkRefused): ResponseEntity<ApiError> =
-        refuse(HttpStatus.CONFLICT, "WORK_REFUSED", error, emptyMap(), message = workRefusedNext(error.reason))
+        refuse(
+            HttpStatus.CONFLICT,
+            "WORK_REFUSED",
+            error,
+            error.causeCode?.let { mapOf("cause" to it) } ?: emptyMap(),
+            retry = error.retry,
+            message = workRefusedNext(error),
+        )
 
-    private fun workRefusedNext(reason: WorkRefusal): String =
-        when (reason) {
-            WorkRefusal.CLAUDE_NOT_WAITING -> WORK_REFUSED_CLAUDE_NEXT
-            WorkRefusal.SOURCE_REFUSED -> WORK_REFUSED_SOURCE_NEXT
-            WorkRefusal.RELAY_NOT_STARTED -> WORK_REFUSED_RELAY_NEXT
+    private fun workRefusedNext(error: WorkRefused): String =
+        when (error.causeCode) {
+            "RUN_OPEN" -> WORK_REFUSED_RUN_OPEN_NEXT
+            "RUN_REPLACED" -> WORK_REFUSED_RUN_REPLACED_NEXT
+            "RUN_TAKEN" -> WORK_REFUSED_RUN_TAKEN_NEXT
+            else ->
+                when (error.reason) {
+                    WorkRefusal.CLAUDE_NOT_WAITING -> WORK_REFUSED_CLAUDE_NEXT
+                    WorkRefusal.SOURCE_REFUSED -> WORK_REFUSED_SOURCE_NEXT
+                    WorkRefusal.RELAY_NOT_STARTED -> WORK_REFUSED_RELAY_NEXT
+                }
         }
 
     @ExceptionHandler
