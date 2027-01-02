@@ -25,9 +25,9 @@ Read the code, the domain documents and the open issues first. Then write two pa
 - **The ask:** what the user wants to get, what is in scope and what is not.
 - **The problem:** who has it, what happens today and what must become true.
 
-If the name of the product has more than one meaning in the repository, list the meanings. In this round, ask only whether your understanding of both parts is right and which meaning the user intends. Each other question depends on that answer and belongs to stage 2. Offer no solution yet.
+If the name of the product has more than one meaning in the repository, list the meanings. In this round, ask only whether your understanding of both parts is right and which meaning the user intends. Each other question depends on that answer and belongs to stage 2. Do not put such a question inside one of these two. An example is "If it is the second meaning, do you want X or Y?". Offer no solution yet.
 
-**Gate:** the user says that your understanding of the ask and the problem is right. If the user changes one of them, write both again from their words, check the code again and repeat this stage.
+**Gate:** the user says that your understanding of the ask and the problem is right. If the user changes one of them, write both again from their words and repeat this stage. Check again only the code that the correction affects.
 
 ## 2. Shape
 
@@ -67,6 +67,8 @@ In the same message, give two or three solutions, your recommendation, its cost 
 
 **Gate:** the user says yes to that question. If the user is not satisfied, find the wrong assumption, change the design and build the next prototype. Approval of one part, such as storage, is not approval of the product.
 
+Look for the correction in the message of the user first. If it is there, name your wrong assumption, say how the design changes and build the next prototype without another question. Ask what is wrong only if the message does not say it. Put a smaller open point into the prototype as a choice to compare. Then ask the question of this gate again.
+
 After the yes, keep the prototype on a local throwaway branch and name that branch in the plan. The slices change the real code later.
 
 ## 5. Breakdown
@@ -79,6 +81,8 @@ Before you ask for the lock, compare the documents with each settled answer and 
 - each new and changed capability, in the capability list of the domain (in kore, `docs/domains/<slug>/CAPABILITIES.md`)
 - the plan and the research note, in the folders that the repository uses
 - a first slice that records each accepted decision that the request replaces, if there is one (in kore, that slice uses the `write-adr` skill)
+
+Find the replaced decisions in the decision records of the repository. In the message about the lock, name each one by its title and say what replaces it. If the plan replaces none, say so. Do this also when the lock must wait for the documents.
 
 **Gate:** the user locks the plan.
 
