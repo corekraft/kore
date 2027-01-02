@@ -6,6 +6,7 @@ import java.time.ZoneOffset
 import java.util.Collections
 import java.util.concurrent.CountDownLatch
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
 
 class ChangeLogTest {
@@ -50,6 +51,13 @@ class ChangeLogTest {
     @Test
     fun `gives version 0 as the last version of an empty log`() {
         assertThat(InMemoryChangeLog(clock).lastVersion()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `refuses to append when no database is set, and names spring datasource url to set`() {
+        assertThatThrownBy { NoDatabaseChangeLog().append("goal", emptyMap(), "caller") }
+            .isInstanceOf(ChangeLogUnavailable::class.java)
+            .hasMessageContaining("spring.datasource.url")
     }
 
     @Test

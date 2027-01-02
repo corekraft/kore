@@ -2,6 +2,7 @@ package dev.kore.lanes.wayfinder
 
 import com.fasterxml.jackson.core.type.TypeReference
 import com.fasterxml.jackson.databind.ObjectMapper
+import dev.kore.lanes.api.ErrorBody
 import java.time.Clock
 import org.springframework.beans.factory.ObjectProvider
 import org.springframework.context.annotation.Bean
@@ -89,8 +90,27 @@ class PostgresChangeLog(private val jdbc: JdbcTemplate, private val clock: Clock
     }
 }
 
+class ChangeLogUnavailable(val error: ErrorBody) : RuntimeException(error.message)
+
+class NoDatabaseChangeLog : ChangeLog {
+    override fun append(kind: String, body: Map<String, Any?>, caller: String): StoredChange = throw unavailable()
+
+    override fun read(upToVersion: Long): List<StoredChange> = throw unavailable()
+
+    override fun lastVersion(): Long = throw unavailable()
+
+    private fun unavailable() =
+        ChangeLogUnavailable(
+            ErrorBody(
+                code = "not-enabled",
+                message = "No Lanes database is set, so the Wayfinder change log has no storage. Set spring.datasource.url to the Lanes database.",
+                next = "Start Lanes with spring.datasource.url set to the Lanes database, then call the route again.",
+            ),
+        )
+}
+
 fun changeLogOf(jdbc: JdbcTemplate?, clock: Clock): ChangeLog =
-    if (jdbc == null || jdbc.dataSource == null) InMemoryChangeLog(clock) else PostgresChangeLog(jdbc, clock)
+    if (jdbc == null || jdbc.dataSource == null) NoDatabaseChangeLog() else PostgresChangeLog(jdbc, clock)
 
 @Configuration(proxyBeanMethods = false)
 class ChangeLogConfiguration {

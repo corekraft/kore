@@ -50,6 +50,19 @@ class WayfinderControllerTest {
     }
 
     @Test
+    fun `answers 503 with the code not-enabled and names spring datasource url when no database is set`() {
+        val controller = WayfinderController(gate, { flagName -> flagName == "lanes-wayfinder" }, NoDatabaseChangeLog())
+        given(gate.check(null, "read")).willReturn(GateVerdict.Admitted("caller"))
+
+        val response = controller.version(null)
+
+        val error = response.body as ErrorBody
+        assertThat(response.statusCode).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE)
+        assertThat(error.code).isEqualTo("not-enabled")
+        assertThat(error.message).contains("spring.datasource.url")
+    }
+
+    @Test
     fun `gives the status and the error body of a refused call unchanged`() {
         val controller = WayfinderController(gate, { flagName -> flagName == "lanes-wayfinder" }, changes)
         val error = ErrorBody(code = "forbidden", message = "m", next = "n")
