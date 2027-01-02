@@ -61,6 +61,12 @@ test('accepts a nextSlice of null when a goal has no open slice', () => {
   assert.deepEqual(pathsWith((copy) => { copy.lanes[0].nextSlice = null; }), []);
 });
 
+test('refuses a next slice with no reason, at the path of the next slice', () => {
+  const errors = checkSnapshot(schema, graphWith((copy) => { delete copy.lanes[0].nextSlice.reason; }));
+  assert.deepEqual(errors.map((error) => error.path), ['$.lanes[0].nextSlice']);
+  assert.match(errors[0].message, /reason is required/);
+});
+
 test('refuses a progress with a negative done count, at the path of done', () => {
   assert.deepEqual(pathsWith((copy) => { copy.lanes[0].progress.done = -1; }), ['$.lanes[0].progress.done']);
 });
