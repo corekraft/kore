@@ -5,7 +5,7 @@ export const mergeTimeHelp: CommandHelp = {
     "Prints the time from push to merge of the most recently updated merged pull requests: the middle value, and the slowest of 9 in 10. The push is read as the earliest start of a check run on the last commit of the pull request, and the merge is GitHub's merge time. A pull request whose last commit has more than 100 checks is not counted. It reads GitHub through gh and changes nothing.",
   when: "When you need to know how long a change takes from its push to its merge.",
   whenNot:
-    "When you need the time of one pull request: read its checks with pr checks.",
+    "When you need the time of one pull request: run merge-time report --json, which gives the minutes of each merge it reads.",
   flags: {
     limit:
       "How many of the most recently updated merged pull requests to read, from 1 to 100; the default is 50.",
