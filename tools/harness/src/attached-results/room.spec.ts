@@ -88,20 +88,19 @@ describe("judgeRoom: free memory must be 8 GiB or more", () => {
 
 describe("checkRoom reads the machine through its ports", () => {
   it("reads the load, the processors and the free bytes once each, and judges them", () => {
-    const ports: RoomPorts = {
-      loadAverage: vi.fn(() => 30),
-      processors: vi.fn(() => 32),
-      freeBytes: vi.fn(() => 40 * GIB),
-    };
+    const loadAverage = vi.fn(() => 30);
+    const processors = vi.fn(() => 32);
+    const freeBytes = vi.fn(() => 40 * GIB);
+    const ports: RoomPorts = { loadAverage, processors, freeBytes };
 
     expect(checkRoom(ports)).toMatchObject({
       room: false,
       exit: NO_ROOM_EXIT,
       load: 30,
     });
-    expect(ports.loadAverage).toHaveBeenCalledExactlyOnceWith();
-    expect(ports.processors).toHaveBeenCalledExactlyOnceWith();
-    expect(ports.freeBytes).toHaveBeenCalledExactlyOnceWith();
+    expect(loadAverage).toHaveBeenCalledExactlyOnceWith();
+    expect(processors).toHaveBeenCalledExactlyOnceWith();
+    expect(freeBytes).toHaveBeenCalledExactlyOnceWith();
   });
 
   it("gives no room when the machine gives no load reading", () => {
