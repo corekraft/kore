@@ -1,0 +1,106 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:GrantService.kt:GrantService$stored.caller != caller || stored.provider != provider || stored.component != component || stored.scopes != scopes</ID>
+    <ID>ForbiddenVoid:GrantRequestsController.kt:GrantRequestsController$Void</ID>
+    <ID>ForbiddenVoid:WorkerIdentityController.kt:WorkerIdentityController$Void</ID>
+    <ID>LongMethod:WorkerIdentityService.kt:WorkerIdentityService$@Synchronized fun issue: IssueOutcome</ID>
+    <ID>LongParameterList:WorkerIdentityService.kt:WorkerIdentityService</ID>
+    <ID>LoopWithTooManyJumpStatements:GrantService.kt:GrantService$for</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$10</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$3</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$4</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$5</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$6</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$7</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$8</ID>
+    <ID>MagicNumber:JdbiGrantStore.kt:JdbiGrantStore$9</ID>
+    <ID>MagicNumber:RequestLifecycle.kt:24</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.APPROVALS_OUT_OF_DATE$503</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.BODY_NOT_THE_CALLER$403</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.CALLER_NOT_LISTED$403</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.GRANT_NOT_APPROVED$422</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.INVALID_EXPIRY$400</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.INVALID_SANDBOX_ID$400</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.KEY_SET_UNREACHABLE$503</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.NO_VALID_TOKEN$401</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.SANDBOX_CONFLICT$409</ID>
+    <ID>MagicNumber:WorkerIdentityService.kt:RefusalCode.SANDBOX_ENDED$409</ID>
+    <ID>MaxLineLength:CallerCheck.kt:CallerCheck$"Send a workload token that holds `kore_suborg`, or the token of a person whose client is on `grants.caller-tokens.person-clients`."</ID>
+    <ID>MaxLineLength:CallerCheck.kt:CallerCheck$"Send the call again. If it fails again, ask the owner of Grants to check that Grants reaches `grants.caller-tokens.jwk-set-uri`."</ID>
+    <ID>MaxLineLength:CallerCheck.kt:CallerCheck$"Send the header `Authorization: Bearer &lt;token&gt;`, with a token of the realm platform for the audience `grants`."</ID>
+    <ID>MaxLineLength:CallerCheck.kt:CallerCheck$"The token has no `kore_suborg`, and its client is not on `grants.caller-tokens.person-clients`, so it is neither a workload token nor the token of a person."</ID>
+    <ID>MaxLineLength:CallerCheck.kt:CallerCheck$"The token holds `kore_suborg`, but its client `$client` is on `grants.caller-tokens.person-clients`, and the token of a person holds no `kore_suborg`."</ID>
+    <ID>MaxLineLength:CallerTokenSettings.kt:"Set $CALLER_CHECK_PROPERTY to true, with grants.caller-tokens.issuer and grants.caller-tokens.jwk-set-uri, "</ID>
+    <ID>MaxLineLength:DataSourceUrlCheck.kt:DataSourceUrlCheck$.</ID>
+    <ID>MaxLineLength:DecisionsController.kt:DecisionsController$"Read the grant request, then send the decision again with If-Match set to the ETag that the read returns, such as \"2\"."</ID>
+    <ID>MaxLineLength:DecisionsController.kt:DecisionsController$"The caller `${caller.id}` may not decide this grant request. Only an approver of the provider `${current.provider}` decides it, and the requester never decides its own request."</ID>
+    <ID>MaxLineLength:DecisionsController.kt:DecisionsController$"The decidedBy `$given` is not the caller `${caller.id}` of the token. The token decides for its own caller."</ID>
+    <ID>MaxLineLength:DecisionsController.kt:DecisionsController$"The grant request changed after it was read, so its version is no longer the one the decision names."</ID>
+    <ID>MaxLineLength:GrantRequestsController.kt:GrantRequestsController$"Send caller as `${caller.id}`, the caller named by the token, or send the request with the token of `$named`."</ID>
+    <ID>MaxLineLength:GrantRequestsController.kt:GrantRequestsController$"Send the request with a workload token, which holds `kore_suborg`, of the workload that needs the grant."</ID>
+    <ID>MaxLineLength:GrantRequestsController.kt:GrantRequestsController$"The caller `$named` in the body is not the caller `${caller.id}` of the token. A request is made for the caller of its token."</ID>
+    <ID>MaxLineLength:GrantRequestsController.kt:GrantRequestsController$"The caller `${caller.id}` is a person, and a person cannot make a grant request. Only a workload makes a request."</ID>
+    <ID>MaxLineLength:GrantService.kt:GrantService$"The grant request `$id` has no grant to revoke. Only an approved request has a grant. Read the grant request to see its state."</ID>
+    <ID>MaxLineLength:GrantService.kt:GrantService$"The grant request is `${request.state}`, so a `$decision` decision cannot change it. Read the grant request to see its state; only a waiting request takes a decision."</ID>
+    <ID>MaxLineLength:GrantService.kt:GrantService$"The grant request is still being granted, so it cannot be refused. Send decide with APPROVE to finish it."</ID>
+    <ID>MaxLineLength:GrantService.kt:GrantService$if</ID>
+    <ID>MaxLineLength:GrantService.kt:GrantService$val noticed = request.copy(sentChannels = request.sentChannels + Channel.EMAIL, version = request.version + 1)</ID>
+    <ID>MaxLineLength:GrantsConfig.kt:GrantsConfig$fun</ID>
+    <ID>MaxLineLength:JdbiGrantStore.kt:JdbiGrantStore$"No grant request has id $requestId, so its idempotency key cannot be bound. Save the request with saveRequest before you bind its key."</ID>
+    <ID>MaxLineLength:JdbiGrantStore.kt:JdbiGrantStore.Companion$"INSERT INTO grant_requests (id, caller, provider, component, scopes, state, created_at, expires_at, version, sent_channels) "</ID>
+    <ID>MaxLineLength:JdbiGrantStore.kt:JdbiGrantStore.Companion$"INSERT INTO grants (id, caller, provider, component, scopes, granted_at, decided_by, reason, revoked_at, revoke_reason) "</ID>
+    <ID>MaxLineLength:JdbiWorkerIdentityStore.kt:JdbiWorkerIdentityStore.Companion$"INSERT INTO worker_identities (id, sandbox_id, suborg, product, lane, idea, requested_by, role, egress, secrets, "</ID>
+    <ID>MaxLineLength:PoliciesController.kt:PoliciesController$"Send the call with a token of an approver of `$provider`, listed in grants.providers.$provider.approvers."</ID>
+    <ID>MaxLineLength:PoliciesController.kt:PoliciesController$"The If-Match version `$expectedVersion` is not the current version `$current` of the approval policy of `$provider` for `$service`. Nothing changed."</ID>
+    <ID>MaxLineLength:PoliciesController.kt:PoliciesController$"The caller `${caller.id}` may not $action the approval policies of the provider `$provider`. Only a person approver of `$provider` sets a policy, and an approver of `$provider` reads one."</ID>
+    <ID>MaxLineLength:PoliciesController.kt:PoliciesController$caller?.let { audit.record("policy caller=${it.id} provider=$provider service=$service policy=${policy.name.lowercase()}") }</ID>
+    <ID>MaxLineLength:RequestStillPendingException.kt:RequestStillPendingException$"The grant request is still being granted. Send create with the same Idempotency-Key to finish it, then remove it."</ID>
+    <ID>MaxLineLength:StaleVersionException.kt:StaleVersionException$"The grant request changed after you read it. Read it again, then retry $operation with the version the read returns: a retry with a fresh read can help."</ID>
+    <ID>MaxLineLength:WorkerCallers.kt:WorkerCallers$?:</ID>
+    <ID>MaxLineLength:WorkerCallers.kt:WorkerCallers$refusal("The token is not valid for Grants: its signature, issuer, audience `$CALLER_AUDIENCE` or expiry fails. Send a token of the realm platform for the audience `$CALLER_AUDIENCE`.")</ID>
+    <ID>MaxLineLength:WorkerIdentityConfig.kt:WorkerIdentityConfig$fun</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$"Send `$field` as 1 to $MAX_TEXT_LENGTH letters, digits, `.`, `_`, `:`, `/` or `-`, starting with a letter or a digit."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$"Send a JSON object with sandboxId, suborg, product, lane, idea, requestedBy, egress, secrets and expiresAt."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$"The field `$field` is empty, longer than $MAX_TEXT_LENGTH characters, or has a character that is not allowed."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$RefusalCode.APPROVALS_OUT_OF_DATE -&gt; "Send the call again. If it fails again, ask the owner of Grants to finish the rollout of the new version."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$RefusalCode.BODY_NOT_THE_CALLER -&gt; "Send `requestedBy` as the `azp` of your token and `suborg` as its `kore_suborg` claim."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$RefusalCode.CALLER_NOT_LISTED -&gt; "Send the call from a client on the list `grants.worker-identity.issuing-clients`, or ask the owner of Grants to add the client to that list."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$RefusalCode.GRANT_NOT_APPROVED -&gt; "Ask a person to approve the name for the suborg, or remove the name from the request."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$RefusalCode.KEY_SET_UNREACHABLE -&gt; "Send the call again. If it fails again, ask the owner of Grants to check that Grants reaches `grants.caller-tokens.jwk-set-uri`."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$RefusalCode.NO_VALID_TOKEN -&gt; "Send the header `Authorization: Bearer &lt;token&gt;`, with a token of the realm platform for the audience `grants` whose client carries the claims `azp` and `kore_suborg`."</ID>
+    <ID>MaxLineLength:WorkerIdentityController.kt:WorkerIdentityController$return ResponseEntity.status(status).body(WorkerIdentityJson.of(WorkerIdentityView(outcome.identity, WorkerIdentityState.ACTIVE)))</ID>
+    <ID>MaxLineLength:WorkerIdentityService.kt:WorkerIdentityService$"Grants has older approvals than the process that issued the worker identity `$id`, so it cannot answer for that identity."</ID>
+    <ID>MaxLineLength:WorkerIdentityService.kt:WorkerIdentityService$log("worker identity issued workerIdentityId=${identity.workerIdentityId} sandboxId=${request.sandboxId} azp=${caller.azp}")</ID>
+    <ID>MaxLineLength:WorkerIdentityService.kt:WorkerIdentityService$log("worker identity revoked by a withdrawn approval workerIdentityId=$id sandboxId=${identity.request.sandboxId}${caller.logTail()}")</ID>
+    <ID>MaxLineLength:WorkerIdentityService.kt:WorkerIdentityService$log("worker identity revoked workerIdentityId=$workerIdentityId sandboxId=${identity.request.sandboxId} azp=${caller.azp}")</ID>
+    <ID>ReturnCount:GrantService.kt:GrantService$fun remove: GrantRequest</ID>
+    <ID>ReturnCount:GrantStore.kt:InMemoryGrantStore$@Synchronized override fun saveRequestIfVersion: Boolean</ID>
+    <ID>ReturnCount:WorkerIdentityService.kt:WorkerIdentityService$@Synchronized fun issue: IssueOutcome</ID>
+    <ID>ReturnCount:WorkerIdentityService.kt:WorkerIdentityService$@Synchronized fun read: WorkerIdentityView?</ID>
+    <ID>ReturnCount:WorkerIdentityService.kt:WorkerIdentityService$private fun unapprovedName: Pair&lt;String, String&gt;?</ID>
+    <ID>SpreadOperator:Application.kt:(*args)</ID>
+    <ID>StringShouldBeRawString:PoliciesController.kt:PoliciesController$"Send the body {\"policy\":\"approve\"}, {\"policy\":\"review\"} or {\"policy\":\"refuse\"}."</ID>
+    <ID>StringShouldBeRawString:PoliciesController.kt:PoliciesController$"Send the body {\"policy\":\"review\"}, using approve, review or refuse."</ID>
+    <ID>SwallowedException:CallerCheck.kt:CallerCheck$invalid: BadJwtException</ID>
+    <ID>SwallowedException:CallerCheck.kt:CallerCheck$invalid: JwtValidationException</ID>
+    <ID>SwallowedException:DecisionsController.kt:DecisionsController$error: OutcomeConflictException</ID>
+    <ID>SwallowedException:DecisionsController.kt:DecisionsController$error: StaleVersionException</ID>
+    <ID>SwallowedException:GrantRequestsController.kt:GrantRequestsController$error: NoSuchElementException</ID>
+    <ID>SwallowedException:WorkerCallers.kt:WorkerCallers$invalid: BadJwtException</ID>
+    <ID>SwallowedException:WorkerCallers.kt:WorkerCallers$invalid: JwtValidationException</ID>
+    <ID>ThrowsCount:CallerCheck.kt:CallerCheck$private fun workload: Caller</ID>
+    <ID>ThrowsCount:DecisionsController.kt:DecisionsController$@PostMapping("/api/v1/grant-requests/{id}/decision") fun decide: ResponseEntity&lt;GrantRequestView&gt;</ID>
+    <ID>ThrowsCount:GrantService.kt:GrantService$fun decide: GrantRequest</ID>
+    <ID>ThrowsCount:WorkerCallers.kt:WorkerCallers$fun resolve: WorkerCaller</ID>
+    <ID>TooManyFunctions:GrantService.kt:GrantService</ID>
+    <ID>TooManyFunctions:JdbiGrantStore.kt:JdbiGrantStore : GrantStore</ID>
+    <ID>TooManyFunctions:WorkerIdentityController.kt:WorkerIdentityController</ID>
+    <ID>TooManyFunctions:WorkerIdentityService.kt:WorkerIdentityService</ID>
+    <ID>UnreachableCatchBlock:CallerCheck.kt:CallerCheck$catch (invalid: JwtValidationException) { throw invalidToken() }</ID>
+    <ID>UnreachableCatchBlock:WorkerCallers.kt:WorkerCallers$catch (invalid: JwtValidationException) { throw invalidToken() }</ID>
+    <ID>UnusedParameter:GrantsConfig.kt:GrantsConfig$urlCheck: DataSourceUrlCheck</ID>
+    <ID>UseOrEmpty:WorkerIdentityController.kt:WorkerIdentityController$body.role?.let { mapOf("role" to it) } ?: emptyMap()</ID>
+  </CurrentIssues>
+</SmellBaseline>
