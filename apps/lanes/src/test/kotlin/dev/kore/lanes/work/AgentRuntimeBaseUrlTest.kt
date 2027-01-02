@@ -47,4 +47,45 @@ class AgentRuntimeBaseUrlTest {
         assertThat(AgentRuntimeBaseUrl.refusalOf("agent-runtime.kore.svc")?.code).isEqualTo("work-base-url-invalid")
         assertThat(AgentRuntimeBaseUrl.refusalOf("http://a b")?.code).isEqualTo("work-base-url-invalid")
     }
+
+    @Test
+    fun `names the setting lanes-agent-runtime-base-url in the refusal of a base URL with no scheme or host`() {
+        val refusal = AgentRuntimeBaseUrl.refusalOf("agent-runtime.kore.svc")
+
+        assertThat(refusal?.message).isEqualTo(
+            "The setting lanes.agent-runtime.base-url is not a URL with a scheme and a host, so Lanes makes no call.",
+        )
+        assertThat(refusal?.next).isEqualTo(
+            "Set lanes.agent-runtime.base-url to a full https URL, such as https://agent-runtime.kore.svc, then send the call again.",
+        )
+    }
+
+    @Test
+    fun `names the setting lanes-agent-runtime-base-url in the refusal of http to a host that is not cluster-internal`() {
+        val refusal = AgentRuntimeBaseUrl.refusalOf("http://agent-runtime.example.com")
+
+        assertThat(refusal?.message).isEqualTo(
+            "The setting lanes.agent-runtime.base-url uses http for host agent-runtime.example.com, " +
+                "which is not localhost, 127.0.0.1, ::1, or a name that ends in .svc or .svc.cluster.local. " +
+                "The bearer token goes along with each call, so Lanes makes no call.",
+        )
+        assertThat(refusal?.next).isEqualTo(
+            "Set lanes.agent-runtime.base-url to an https URL. " +
+                "Use http only for localhost, 127.0.0.1, ::1, or a name that ends in .svc or .svc.cluster.local. " +
+                "Then send the call again.",
+        )
+    }
+
+    @Test
+    fun `names the setting lanes-agent-runtime-base-url in the refusal of a scheme other than https or http`() {
+        val refusal = AgentRuntimeBaseUrl.refusalOf("ftp://agent-runtime.kore.svc")
+
+        assertThat(refusal?.message).isEqualTo(
+            "The setting lanes.agent-runtime.base-url uses the scheme ftp, and Lanes allows only https. " +
+                "The bearer token goes along with each call, so Lanes makes no call.",
+        )
+        assertThat(refusal?.next).isEqualTo(
+            "Set lanes.agent-runtime.base-url to an https URL, then send the call again.",
+        )
+    }
 }
