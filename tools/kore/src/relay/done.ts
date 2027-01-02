@@ -1,6 +1,7 @@
 import { CommandError, type Runner } from "../runtime/index.js";
 import { readHandoff } from "./handoff.js";
 
+const REPOSITORY = "corekraft/kore";
 const PROOF_LOGINS = ["kore-writer"];
 const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
 const PROOF_LINE = /^Runtime proof of head ([0-9a-f]{40})$/;
@@ -22,6 +23,7 @@ interface Comment {
   readonly author?: { readonly login?: string };
   readonly authorAssociation?: string;
   readonly body?: string;
+  readonly url?: string;
 }
 
 interface Pull {
@@ -36,16 +38,18 @@ async function gh(
   args: readonly string[],
   repoRoot: string,
   slice: number,
+  outcome: string,
 ): Promise<string> {
   try {
-    return (await runner.run("gh", args, { cwd: repoRoot })).stdout;
+    const call = [...args, "--repo", REPOSITORY];
+    return (await runner.run("gh", call, { cwd: repoRoot })).stdout;
   } catch (error) {
     if (!(error instanceof CommandError)) {
       throw error;
     }
     const command = `gh ${args.slice(0, 2).join(" ")}`;
     throw new Error(
-      `${command} failed for issue ${slice}: ${error.message}. Nothing was posted or closed. Check that ${command} works, then run kore relay done --slice ${slice} again.`,
+      `${command} failed for issue ${slice}: ${error.message}. ${outcome}`,
     );
   }
 }
@@ -58,8 +62,8 @@ function parse(text: string): unknown {
   }
 }
 
-function hasProof(pull: Pull): boolean {
-  return pull.comments.some((comment) => {
+function findProof(pull: Pull): Comment | undefined {
+  return pull.comments.find((comment) => {
     const login = comment.author?.login ?? "";
     const association = comment.authorAssociation ?? "";
     const first = (comment.body ?? "").split(/\r?\n/, 1)[0] ?? "";
@@ -80,17 +84,28 @@ export async function finishSlice(
       `A slice is the whole number of its issue, not ${slice}. Pass the number in the issue's link.`,
     );
   }
+  const retry = `Nothing was posted or closed. Run kore relay done --slice ${slice} again after the fix.`;
   const issue = parse(
     await gh(
       runner,
-      ["issue", "view", String(slice), "--json", "title"],
+      ["issue", "view", String(slice), "--json", "title,state,comments"],
       repoRoot,
       slice,
+      retry,
     ),
-  ) as { title?: unknown } | undefined;
-  if (typeof issue?.title !== "string") {
+  ) as { title?: unknown; state?: unknown; comments?: unknown } | undefined;
+  if (
+    typeof issue?.title !== "string" ||
+    typeof issue.state !== "string" ||
+    !Array.isArray(issue.comments)
+  ) {
     throw new Error(
-      `gh printed no title for issue ${slice}. Run gh issue view ${slice} --json title to see its output. Nothing was posted or closed.`,
+      `gh printed no title, state or comments for issue ${slice}. Run gh issue view ${slice} --json title,state,comments to see its output. Nothing was posted or closed.`,
+    );
+  }
+  if (issue.state !== "OPEN") {
+    throw new Error(
+      `Issue ${slice} is ${issue.state}, so its slice already finished. Nothing was posted or closed. Check the issue with gh issue view ${slice}.`,
     );
   }
   const pulls = parse(
@@ -110,6 +125,7 @@ export async function finishSlice(
       ],
       repoRoot,
       slice,
+      retry,
     ),
   );
   if (!Array.isArray(pulls)) {
@@ -120,6 +136,7 @@ export async function finishSlice(
   const pull = (pulls as Pull[]).find((item) =>
     item.body.split(/\r?\n/).some((line) => line.trim() === `Refs #${slice}`),
   );
+  const proof = pull && findProof(pull);
   const handoff = await readHandoff(repoRoot, slice, issue.title);
 
   const missing: string[] = [];
@@ -129,7 +146,7 @@ export async function finishSlice(
     reasons.push(
       `No merged pull request has the line Refs #${slice}. Wait until the judge merges it, then run kore relay done --slice ${slice} again.`,
     );
-  } else if (!hasProof(pull)) {
+  } else if (!proof) {
     missing.push("proof");
     reasons.push(
       `Pull request ${pull.number} is merged at head ${pull.headRefOid}, with no runtime proof of that head. Post a comment whose first line is Runtime proof of head ${pull.headRefOid}, then run kore relay done --slice ${slice} again.`,
@@ -141,30 +158,38 @@ export async function finishSlice(
       `No handoff is kept for issue ${slice}. Keep the handoff of this turn, 1,000 characters at most, then run kore relay done --slice ${slice} again.`,
     );
   }
-  if (!pull || missing.length > 0 || handoff === undefined) {
+  if (!pull || !proof || handoff === undefined) {
     return { finished: false, missing, reason: reasons.join(" ") };
   }
 
   const body = [
     "Finished by its agent with kore relay done. The merge, the runtime proof and the handoff were checked.",
     "",
-    `Merged pull request: https://github.com/corekraft/kore/pull/${pull.number}`,
+    `Merged pull request: https://github.com/${REPOSITORY}/pull/${pull.number}`,
+    `Runtime proof: ${proof.url ?? "on the pull request"}`,
     `Head commit: ${pull.headRefOid}`,
     "",
     "Handoff:",
     handoff,
   ].join("\n");
-  await gh(
-    runner,
-    ["issue", "comment", String(slice), "--body", body],
-    repoRoot,
-    slice,
+  const posted = (issue.comments as Comment[]).some((comment) =>
+    (comment.body ?? "").includes(`Head commit: ${pull.headRefOid}`),
   );
+  if (!posted) {
+    await gh(
+      runner,
+      ["issue", "comment", String(slice), "--body", body],
+      repoRoot,
+      slice,
+      retry,
+    );
+  }
   await gh(
     runner,
     ["issue", "close", String(slice), "--reason", "completed"],
     repoRoot,
     slice,
+    `The comment is posted and the issue is still open. Run kore relay done --slice ${slice} again: it posts no second comment.`,
   );
   return { finished: true, pr: pull.number, head: pull.headRefOid };
 }

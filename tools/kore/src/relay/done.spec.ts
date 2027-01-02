@@ -10,8 +10,10 @@ const HEAD = "2ab5e7df1a1b37073e5dd4e3a34f0ac815acfb9c";
 const OLDER = "0123456789abcdef0123456789abcdef01234567";
 const HANDOFF = "The finish works. The next slice starts on its own.";
 const WRITER = { author: { login: "kore-writer" }, authorAssociation: "NONE" };
+const PROOF_URL = "https://github.com/corekraft/kore/pull/10310#issuecomment-1";
 const proof = (commit: string) => ({
   ...WRITER,
+  url: PROOF_URL,
   body: `Runtime proof of head ${commit}\n\nWorks.`,
 });
 const pull = (comments = [proof(HEAD)]) => ({
@@ -21,22 +23,31 @@ const pull = (comments = [proof(HEAD)]) => ({
   comments,
 });
 
-function answer(args: readonly string[], pulls: object[]): string {
+function answer(
+  args: readonly string[],
+  pulls: object[],
+  issue: object,
+): string {
   if (args[0] === "pr") {
     return JSON.stringify(pulls);
   }
   if (args[1] === "view") {
-    return JSON.stringify({ title: "Wayfinder Relay: finish a slice" });
+    return JSON.stringify({
+      title: "Wayfinder Relay: finish a slice",
+      state: "OPEN",
+      comments: [],
+      ...issue,
+    });
   }
   return "";
 }
 
-function runnerWith(pulls: object[]) {
+function runnerWith(pulls: object[], issue: object = {}) {
   const calls: string[][] = [];
   const runner: Runner = {
     async run(_command, args) {
       calls.push([...args]);
-      return { stdout: answer(args, pulls), stderr: "", code: 0 };
+      return { stdout: answer(args, pulls, issue), stderr: "", code: 0 };
     },
   };
   return { runner, calls };
@@ -96,6 +107,7 @@ it("finishes a slice with all three parts: one comment with the links and the ha
   const comment = calls.find((args) => args[1] === "comment") ?? [];
   const body = comment[comment.indexOf("--body") + 1] ?? "";
   expect(body).toContain("https://github.com/corekraft/kore/pull/10310");
+  expect(body).toContain(PROOF_URL);
   expect(body).toContain(HEAD);
   expect(body).toContain(HANDOFF);
   expect(calls).toContainEqual([
@@ -104,7 +116,30 @@ it("finishes a slice with all three parts: one comment with the links and the ha
     String(SLICE),
     "--reason",
     "completed",
+    "--repo",
+    "corekraft/kore",
   ]);
+});
+
+it("refuses a finish of an issue that is already closed, and posts nothing", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner, calls } = runnerWith([pull()], { state: "CLOSED" });
+
+  await expect(finish(runner)).rejects.toThrow("already finished");
+  expect(writes(calls)).toEqual([]);
+});
+
+it("a retry after the comment was posted closes the issue and posts no second comment", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const posted = { body: `Finished.\n\nHead commit: ${HEAD}` };
+  const { runner, calls } = runnerWith([pull()], { comments: [posted] });
+
+  expect(await finish(runner)).toEqual({
+    finished: true,
+    pr: 10310,
+    head: HEAD,
+  });
+  expect(writes(calls).map((args) => args[1])).toEqual(["close"]);
 });
 
 it("refuses a slice number that is not a whole issue number, before any call to GitHub", async () => {
