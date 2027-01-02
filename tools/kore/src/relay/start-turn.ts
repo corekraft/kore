@@ -73,7 +73,7 @@ async function liveTerminals(
     .map((terminal: { address?: unknown }) => String(terminal.address));
 }
 
-async function isKeptBranch(
+async function branchExists(
   runner: Runner,
   repoRoot: string,
   branch: string,
@@ -127,9 +127,10 @@ async function makeWorktree(
       { cwd: repoRoot },
     );
   } catch (error) {
-    if (await isKeptBranch(runner, repoRoot, branch)) {
+    const heldElsewhere = listing.split("\n").includes(`${BRANCH_LINE}${branch}`);
+    if (!heldElsewhere && (await branchExists(runner, repoRoot, branch))) {
       return {
-        error: `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one. No terminal started. Run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`,
+        error: `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one: ${commandReason(error)}. No terminal started. Run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`,
       };
     }
     return {

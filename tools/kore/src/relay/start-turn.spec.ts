@@ -169,6 +169,30 @@ describe("startTurn refuses a kept branch that has no folder", () => {
       `git branch --list ${BRANCH}`,
     ]);
   });
+
+  it("keeps git's reason when another worktree holds the branch, and does not call it kept", async () => {
+    const { runner } = fakeRunner((call) => {
+      if (call.command !== "git") {
+        return hcAnswer(call);
+      }
+      if (call.args[0] === "branch") {
+        return `+ ${BRANCH}\n`;
+      }
+      if (call.args[1] === "list") {
+        return `worktree /repo/.claude/worktrees/other\nHEAD 0\nbranch refs/heads/${BRANCH}\n`;
+      }
+      throw commandFailed(call, `fatal: a branch named '${BRANCH}' already exists`);
+    });
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringContaining(`fatal: a branch named '${BRANCH}' already exists`),
+    });
+    expect(result).not.toEqual({
+      error: expect.stringContaining("is kept with no folder"),
+    });
+  });
 });
 
 describe("startTurn decides whether a slice may start", () => {
