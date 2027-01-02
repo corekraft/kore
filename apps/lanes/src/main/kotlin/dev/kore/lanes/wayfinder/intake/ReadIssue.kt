@@ -53,14 +53,15 @@ class ReadIssueController(
 ) {
     @GetMapping(PATH)
     fun read(
-        @PathVariable issue: Int,
+        @PathVariable issue: String,
         @RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?,
     ): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         val verdict = gate.check(authorization, READ_SCOPE)
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
+        val number = issue.toIntOrNull() ?: return ResponseEntity.badRequest().body(notANumber(issue))
         if (!isOn(CLAIMS_FLAG, flags)) return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(claimsOff())
-        return when (val result = reader.read(issue)) {
+        return when (val result = reader.read(number)) {
             is GitHubResult.Done -> ResponseEntity.ok(result.value)
             is GitHubResult.Refused ->
                 ResponseEntity.status(statusOf(result.code))
@@ -70,6 +71,13 @@ class ReadIssueController(
 
     private fun statusOf(code: String): HttpStatus =
         if (code == "issue-not-found") HttpStatus.NOT_FOUND else HttpStatus.SERVICE_UNAVAILABLE
+
+    private fun notANumber(issue: String) =
+        ErrorBody(
+            code = "bad-request",
+            message = "The issue `$issue` is not a number. Lanes reads an issue by its number.",
+            next = "Send the issue number as digits, for example `/wayfinder/intake/1`, then call this route again.",
+        )
 
     private fun claimsOff() =
         ErrorBody(

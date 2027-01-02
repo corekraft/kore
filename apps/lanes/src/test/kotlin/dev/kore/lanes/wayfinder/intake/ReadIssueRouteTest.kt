@@ -68,8 +68,16 @@ class ReadIssueRouteTest {
         assertThat(response.body()).contains("\"code\":\"forbidden\"")
     }
 
-    private fun get(authorization: String?): HttpResponse<String> {
-        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder/intake/1")).GET()
+    @Test
+    fun `answers 400 with the code bad-request through the real filter chain for an issue number that is not a number`() {
+        val response = get(authorization = "Bearer $readToken", path = "/wayfinder/intake/abc")
+
+        assertThat(response.statusCode()).isEqualTo(400)
+        assertThat(response.body()).contains("\"code\":\"bad-request\"")
+    }
+
+    private fun get(authorization: String?, path: String = "/wayfinder/intake/1"): HttpResponse<String> {
+        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).GET()
         if (authorization != null) builder.header("Authorization", authorization)
         return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }
