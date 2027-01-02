@@ -97,6 +97,7 @@ agents_ssh_pubkey_files:
 agents_gh_helper: "!/home/{{ agents_user }}/.local/share/mise/shims/gh auth git-credential"
 agents_gh_real: "/home/{{ agents_user }}/.local/share/mise/shims/gh"
 agents_gh_reader_mint: "/home/{{ agents_user }}/.local/share/mise/shims/node /home/{{ agents_user }}/development/corekraft/kore/skills/bin/harness.mjs gh-reader token"
+agents_gh_call_log: "/home/{{ agents_user }}/.local/state/kore/gh-calls"
 
 agents_git_user_name: Jun Jose
 agents_git_user_email: junners@users.noreply.github.com
@@ -115,4 +116,5 @@ agents_scorecard_enabled: "{{ agents_loop_host and agents_local_environment.feat
 agents_ledger_copy_enabled: "{{ agents_loop_host and agents_local_environment.features['kore-ledger-copy-timer'] | default(false) }}"
 agents_ledger_offsite_copy_enabled: "{{ agents_loop_host and agents_local_environment.features['ledger-offsite-copy'] | default(false) }}"
 agents_cockpit_publish_enabled: "{{ agents_loop_host and agents_local_environment.features['kore-cockpit-publish-timer'] | default(false) }}"
+agents_gh_call_guard_enabled: "{{ agents_local_environment.features['gh-call-guard'] | default(false) }}"
 agents_gh_reader_enabled: "{{ agents_local_environment.features['gh-reader-wrapper'] | default(false) }}"

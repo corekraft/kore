@@ -11,6 +11,8 @@ Source: the owner's decision of 2026-12-12.
 
 Extends: [Polling moves to a read-only kore-reader App](0265-polling-moves-to-a-read-only-kore-reader-app.md)
 
+Refined by: [The gh wrapper refuses the watch commands and logs each call](0520-the-gh-wrapper-refuses-the-watch-commands-and-logs-each-call.md). The wrapper refuses `gh run watch` and `gh pr checks --watch` for each login, logs each call, and does not hold a mint that could not start.
+
 ## Context
 
 [Polling moves to a read-only kore-reader App](0265-polling-moves-to-a-read-only-kore-reader-app.md)
