@@ -11,6 +11,8 @@ const OLDER = "0123456789abcdef0123456789abcdef01234567";
 const HANDOFF = "The finish works. The next slice starts on its own.";
 const WRITER = { author: { login: "kore-writer" }, authorAssociation: "NONE" };
 const PROOF_URL = "https://github.com/corekraft/kore/pull/10310#issuecomment-1";
+const FINISH = "Finished by its agent with kore relay done.";
+const finishComment = { ...WRITER, body: `${FINISH}\n\nHead commit: ${HEAD}` };
 const proof = (commit: string) => ({
   ...WRITER,
   url: PROOF_URL,
@@ -121,18 +123,36 @@ it("finishes a slice with all three parts: one comment with the links and the ha
   ]);
 });
 
-it("refuses a finish of an issue that is already closed, and posts nothing", async () => {
+it("refuses a finish of an issue closed as not planned, and posts nothing", async () => {
   vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
-  const { runner, calls } = runnerWith([pull()], { state: "CLOSED" });
+  const { runner, calls } = runnerWith([pull()], {
+    state: "CLOSED",
+    stateReason: "NOT_PLANNED",
+  });
 
-  await expect(finish(runner)).rejects.toThrow("already finished");
+  await expect(finish(runner)).rejects.toThrow("not planned");
+  expect(writes(calls)).toEqual([]);
+});
+
+it("returns the stored result for a retry after the issue closed as completed", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const { runner, calls } = runnerWith([pull()], {
+    state: "CLOSED",
+    stateReason: "COMPLETED",
+    comments: [finishComment],
+  });
+
+  expect(await finish(runner)).toEqual({
+    finished: true,
+    pr: 10310,
+    head: HEAD,
+  });
   expect(writes(calls)).toEqual([]);
 });
 
 it("a retry after the comment was posted closes the issue and posts no second comment", async () => {
   vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
-  const posted = { body: `Finished.\n\nHead commit: ${HEAD}` };
-  const { runner, calls } = runnerWith([pull()], { comments: [posted] });
+  const { runner, calls } = runnerWith([pull()], { comments: [finishComment] });
 
   expect(await finish(runner)).toEqual({
     finished: true,
@@ -152,6 +172,37 @@ it("accepts a proof that opens with its sender line, and its proof line after it
   const { runner } = runnerWith([pull([signed])]);
 
   expect(await finish(runner)).toMatchObject({ finished: true, head: HEAD });
+});
+
+it("refuses a proof from an author with no right, and posts nothing", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const stranger = {
+    author: { login: "someone" },
+    authorAssociation: "NONE",
+    url: PROOF_URL,
+    body: `Runtime proof of head ${HEAD}\n\nWorks.`,
+  };
+  const { runner, calls } = runnerWith([pull([stranger])]);
+
+  expect(await finish(runner)).toEqual({
+    finished: false,
+    missing: ["proof"],
+    reason: expect.stringContaining("no runtime proof"),
+  });
+  expect(writes(calls)).toEqual([]);
+});
+
+it("does not count a finish comment from an author with no right as the finish", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const stranger = {
+    author: { login: "someone" },
+    authorAssociation: "NONE",
+    body: `${FINISH}\n\nHead commit: ${HEAD}`,
+  };
+  const { runner, calls } = runnerWith([pull()], { comments: [stranger] });
+
+  expect(await finish(runner)).toMatchObject({ finished: true });
+  expect(writes(calls).map((args) => args[1])).toEqual(["comment", "close"]);
 });
 
 it("refuses a slice number that is not a whole issue number, before any call to GitHub", async () => {
