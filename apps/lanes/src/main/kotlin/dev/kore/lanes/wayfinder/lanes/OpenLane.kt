@@ -200,13 +200,9 @@ class OpenLaneController(
     )
 
     private fun badProduct(product: String?) = ErrorBody(
-        code = "bad-request",
-        message = if (product == null) {
-            "The call names no product, so Lanes opened or listed no lane. Each lane belongs to one product."
-        } else {
-            "The product `$product` is not a slug. A slug holds lower-case letters, digits and hyphens, such as alpha."
-        },
-        next = "Send the product as a slug of lower-case letters, digits and hyphens, for example `$PATH?product=alpha`.",
+        "bad-request",
+        if (product == null) "The call names no product, so Lanes opened or listed no lane." else "The product `$product` is not a slug.",
+        "Send the product as a slug of lower-case letters, digits and hyphens, for example `$PATH?product=alpha`.",
     )
 
     private fun keyReused(key: String) = ErrorBody(
