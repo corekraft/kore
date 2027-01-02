@@ -13,7 +13,7 @@ type PathJudgement =
 
 const PRODUCTION_LAYER = "infra/environments/prod/";
 const APP_PATH = /^apps\/([^/]+)\//;
-const SOURCE_UNDER_SRC = /(^|\/)src\//;
+const SOURCE_UNDER_SRC = /(^|\/)src\/.*\.(ts|tsx|js|jsx|kt|java)$/;
 const MIGRATION_FOLDER = /(^|\/)db\/migration\//;
 
 export class LiveChange {

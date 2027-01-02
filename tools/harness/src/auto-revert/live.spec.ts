@@ -19,6 +19,28 @@ describe("the live check for named flags", () => {
     expect(verdict.live).toBe(true);
   });
 
+  it.each([
+    "apps/undercurrent/src/cockpit.ts",
+    "apps/undercurrent/src/cockpit.tsx",
+    "apps/undercurrent/src/cockpit.js",
+    "apps/undercurrent/src/cockpit.jsx",
+    "apps/undercurrent/src/main/kotlin/Cockpit.kt",
+    "apps/undercurrent/src/main/java/Cockpit.java",
+  ])(
+    "calls a source file %s not live when its named flag is off in prod",
+    async (path) => {
+      const check = new LiveChange(
+        readerOf({
+          undercurrent: { ...OFF_FLAGS, "undercurrent.registration": false },
+        }),
+      );
+
+      const verdict = await check.isLive([path], ["undercurrent.registration"]);
+
+      expect(verdict.live).toBe(false);
+    },
+  );
+
   it("calls an app change not live when every flag it names is off in prod", async () => {
     const check = new LiveChange(
       readerOf({
@@ -75,6 +97,8 @@ describe("the live check for app files no runtime flag holds", () => {
     "apps/undercurrent/src/db/migration/0008-backfill.ts",
     "apps/undercurrent/frontend/Dockerfile",
     "apps/undercurrent/images.json",
+    "apps/undercurrent/src/main/resources/application.yml",
+    "apps/undercurrent/src/styles/cockpit.css",
   ])(
     "calls a change of %s live when every flag of the app is off in prod",
     async (path) => {
