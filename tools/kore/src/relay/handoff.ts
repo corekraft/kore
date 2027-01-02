@@ -77,7 +77,7 @@ export async function keepHandoff(
   const file = handoffFile(root, slice);
   if (!Number.isInteger(turn) || turn < 1) {
     throw new Error(
-      `A turn is a whole number from 1, not ${turn}. Pass the turn number that the packet gave the agent.`,
+      `A turn is a whole number from 1, not ${turn}. Pass the number of this turn.`,
     );
   }
   const characters = Array.from(text).length;

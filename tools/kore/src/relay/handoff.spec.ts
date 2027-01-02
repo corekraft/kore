@@ -183,7 +183,7 @@ test("refuses a slice that is not a whole positive number", async () => {
 
 test("refuses a turn that is not a whole number from 1", async () => {
   await expect(keepHandoff(root, slice, 0, "d")).rejects.toThrow(
-    "A turn is a whole number from 1, not 0",
+    "A turn is a whole number from 1, not 0. Pass the number of this turn.",
   );
   expect(writeFile).not.toHaveBeenCalled();
 });
