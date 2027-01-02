@@ -13,6 +13,8 @@ Refines: [A timer on kore-vps applies the host layer and holds what the accept r
 
 It also refines [A timer on kore-vps rolls out the platform from main](0247-a-timer-on-kore-vps-rolls-out-the-platform-from-main.md).
 
+Refined by: [One release gate waits at a time, and only the newest commit waits behind it](0521-one-release-gate-waits-at-a-time-and-only-the-newest-commit-waits-behind-it.md). One gate runs at a time, and GitHub cancels the gate of an older commit that still waits.
+
 ## Context
 
 A push to main runs `integration.yml`. `release.yaml` ran the integration tests a second time in its `integration` job. That took about 30 minutes of runner time per push, and GitHub Actions allows 20 jobs at once.
