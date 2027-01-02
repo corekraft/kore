@@ -67,6 +67,8 @@ async function answerOf(runner: Runner, call: RecordedCall, token: string) {
     const answered = await runner.run("curl", [
       "--silent",
       "--show-error",
+      "--max-time",
+      "60",
       "--request",
       call.method,
       "--header",

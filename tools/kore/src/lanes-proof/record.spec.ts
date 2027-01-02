@@ -1,6 +1,10 @@
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
-import { lanesProofRecord, parseCalls } from "./record.js";
+import {
+  lanesProofRecord,
+  lanesProofRecordCommand,
+  parseCalls,
+} from "./record.js";
 
 const { insideToken, outsideToken } = vi.hoisted(() => ({
   insideToken: [
@@ -110,6 +114,46 @@ test("refuses to record unless a Lanes image of this commit runs", async () => {
   );
   expect(wrong).toContain("Run `kore lanes-proof up` at this checkout");
   expect(none).toContain("Run `kore lanes-proof up` at this checkout");
+  expect(vi.mocked(wrongBuild.runner.run)).not.toHaveBeenCalledWith(
+    "curl",
+    expect.anything(),
+  );
+  expect(vi.mocked(noBuild.runner.run)).not.toHaveBeenCalledWith(
+    "curl",
+    expect.anything(),
+  );
+});
+
+test("each call has a time limit, so a Lanes that never answers does not hold the record", async () => {
+  const { runner } = fakeRunner();
+  await lanesProofRecord({ root, runner, calls });
+  const curl = vi
+    .mocked(runner.run)
+    .mock.calls.find(([command]) => command === "curl");
+  expect(curl?.[1]).toContain("--max-time");
+});
+
+test("the record command reads the calls flag and writes the record with no token", async () => {
+  const { runner } = fakeRunner();
+  const write = vi
+    .spyOn(process.stdout, "write")
+    .mockImplementation(() => true);
+  try {
+    const flags = new Map<string, string | boolean>([
+      ["calls", JSON.stringify(calls)],
+    ]);
+    const code = await lanesProofRecordCommand({
+      repository: { root },
+      runner,
+      parsed: { flags },
+    });
+    const text = write.mock.calls.map(([chunk]) => String(chunk)).join("");
+    expect(code).toBe(0);
+    expect(text).toContain("# Lanes proof record");
+    expect(text).not.toContain(insideToken);
+  } finally {
+    write.mockRestore();
+  }
 });
 
 const refusal = (text: string | undefined) => {
