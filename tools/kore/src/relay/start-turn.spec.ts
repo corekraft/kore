@@ -137,7 +137,6 @@ describe("startTurn reuses the worktree of a slice", () => {
   });
 });
 
-// A kept branch: git holds the branch, no worktree is on it, and git refuses -b.
 function keptBranchAnswer(call: Call): string {
   if (call.command !== "git") {
     return hcAnswer(call);

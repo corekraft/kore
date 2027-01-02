@@ -73,8 +73,6 @@ async function liveTerminals(
     .map((terminal: { address?: unknown }) => String(terminal.address));
 }
 
-// Returns the refusal of a kept branch with no folder, or undefined when the
-// failure is another one and the caller names it.
 async function keptBranchError(
   runner: Runner,
   repoRoot: string,
