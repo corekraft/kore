@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { harness, overlay, OVERLAY, ROOT } from "../testing/index.js";
+import type { FileSystem } from "../runtime/index.js";
 import {
   type CheckChange,
   type CheckEvent,
@@ -9,6 +11,11 @@ import {
 
 const PULL_REQUEST = 10180;
 const URL = "https://github.com/corekraft/kore/actions/runs/1001";
+
+function flagFixture(on: boolean): { fs: FileSystem; root: string } {
+  const fixture = harness({ [OVERLAY]: overlay({ "factory-merge": on }) });
+  return { fs: fixture.fs, root: ROOT };
+}
 
 const finishedUnit: CheckChange = {
   pullRequests: [PULL_REQUEST],
@@ -31,7 +38,7 @@ async function collect(
   const events: CheckEvent[] = [];
   const options: EventsOptions = {
     pullRequest: PULL_REQUEST,
-    flagOn: true,
+    ...flagFixture(true),
     changes: feedOf([]),
     ...overrides,
   };
@@ -140,7 +147,7 @@ describe("pullRequestEvents reads the feed as it arrives, and only when the flag
     }
     const stream = pullRequestEvents({
       pullRequest: PULL_REQUEST,
-      flagOn: true,
+      ...flagFixture(true),
       changes: liveFeed(),
     });
     const first = await stream.next();
@@ -155,7 +162,23 @@ describe("pullRequestEvents reads the feed as it arrives, and only when the flag
       reads.push("read");
       yield finishedUnit;
     }
-    const events = await collect({ flagOn: false, changes: feed() });
+    const events = await collect({ ...flagFixture(false), changes: feed() });
+    expect(events).toEqual([]);
+    expect(reads).toEqual([]);
+  });
+
+  it("reads no change when the local overlay does not declare factory-merge", async () => {
+    const reads: string[] = [];
+    async function* feed(): AsyncGenerator<CheckChange> {
+      reads.push("read");
+      yield finishedUnit;
+    }
+    const fixture = harness({ [OVERLAY]: overlay({}) });
+    const events = await collect({
+      fs: fixture.fs,
+      root: ROOT,
+      changes: feed(),
+    });
     expect(events).toEqual([]);
     expect(reads).toEqual([]);
   });

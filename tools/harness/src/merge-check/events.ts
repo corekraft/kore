@@ -1,3 +1,9 @@
+import { environments, readOverlay } from "../flag/index.js";
+import type { FileSystem } from "../runtime/index.js";
+
+const FACTORY_MERGE = "factory-merge";
+const LOCAL_ENVIRONMENT = "local";
+
 export const CHECK_STATUSES = ["queued", "in_progress", "completed"] as const;
 export type CheckStatus = (typeof CHECK_STATUSES)[number];
 
@@ -21,14 +27,15 @@ export interface CheckEvent {
 
 export interface EventsOptions {
   pullRequest: number;
-  flagOn: boolean;
+  fs: FileSystem;
+  root: string;
   changes: AsyncIterable<CheckChange>;
 }
 
 export async function* pullRequestEvents(
   options: EventsOptions,
 ): AsyncGenerator<CheckEvent> {
-  if (!options.flagOn) {
+  if (!(await factoryMergeOn(options.fs, options.root))) {
     return;
   }
   const lastSeen = new Map<string, { rank: number; state: string }>();
@@ -57,6 +64,14 @@ export async function* pullRequestEvents(
       url: change.url,
     };
   }
+}
+
+async function factoryMergeOn(fs: FileSystem, root: string): Promise<boolean> {
+  if (!(await environments(fs, root)).includes(LOCAL_ENVIRONMENT)) {
+    return false;
+  }
+  const overlay = await readOverlay(fs, root, LOCAL_ENVIRONMENT);
+  return overlay.features[FACTORY_MERGE] === true;
 }
 
 function assertStatus(change: CheckChange): void {
