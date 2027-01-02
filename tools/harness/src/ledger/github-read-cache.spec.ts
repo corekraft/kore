@@ -46,15 +46,8 @@ const pull = {
   },
 };
 
-const issue = {
-  number: 9,
-  title: "Serve reads from a cache",
-  labels: { nodes: [{ name: "ready-for-agent" }] },
-};
-
-const answer = (pulls: unknown[], ready: unknown[] = []) => ({
+const answer = (pulls: unknown[]) => ({
   pulls: { totalCount: pulls.length, nodes: pulls },
-  ready: { totalCount: ready.length, nodes: ready },
 });
 
 const heldLock = () => ({
@@ -115,10 +108,10 @@ describe("readCachePath", () => {
 });
 
 describe("pollReadCache writes what GitHub holds", () => {
-  it("reads both lists in one batched request, and stamps the file with the time the read started", async () => {
+  it("reads the open pull requests, and no issues, in one request, and stamps the file with the time the read started", async () => {
     const d = deps();
     vi.mocked(acquire).mockResolvedValue(heldLock());
-    vi.mocked(repositoryGraphql).mockResolvedValue(answer([pull], [issue]));
+    vi.mocked(repositoryGraphql).mockResolvedValue(answer([pull]));
 
     vi.mocked(checkOutcome)
       .mockReturnValueOnce("pass")
@@ -130,7 +123,7 @@ describe("pollReadCache writes what GitHub holds", () => {
       d.runner,
       expect.any(String),
       "corekraft/kore",
-      expect.stringMatching(/pullRequests[\s\S]*issues/),
+      expect.stringMatching(/^pulls: pullRequests(?![\s\S]*issues)/),
     );
     expect(d.fs.writeFile).toHaveBeenCalledWith(PATH, expect.any(String));
     expect(written(d)).toEqual({
@@ -148,13 +141,6 @@ describe("pollReadCache writes what GitHub holds", () => {
             { name: "scan", outcome: "fail", url: CHECK_URL },
           ],
           labels: ["shape:impl"],
-        },
-      ],
-      readyIssues: [
-        {
-          number: 9,
-          title: "Serve reads from a cache",
-          labels: ["ready-for-agent"],
         },
       ],
     });
@@ -217,7 +203,6 @@ describe("pollReadCache when the poll fails", () => {
     vi.mocked(acquire).mockResolvedValue(heldLock());
     vi.mocked(repositoryGraphql).mockResolvedValue({
       pulls: { totalCount: 101, nodes: [pull] },
-      ready: { totalCount: 0, nodes: [] },
     });
 
     expect(await pollReadCache(d)).toEqual({
@@ -232,7 +217,6 @@ describe("pollReadCache when the poll fails", () => {
     vi.mocked(acquire).mockResolvedValue(heldLock());
     vi.mocked(repositoryGraphql).mockResolvedValue({
       pulls: {},
-      ready: { totalCount: 0, nodes: [] },
     });
 
     expect(await pollReadCache(d)).toEqual({

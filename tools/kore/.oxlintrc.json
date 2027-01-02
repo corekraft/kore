@@ -105,6 +105,10 @@
             "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
           },
           {
+            "group": ["**/lanes-proof/**", "!**/lanes-proof/index.js"],
+            "message": "import from the lanes-proof barrel (lanes-proof/index.js), not one of its files"
+          },
+          {
             "group": ["**/local/**", "!**/local/index.js"],
             "message": "import from the local barrel (local/index.js), not one of its files"
           },
@@ -127,6 +131,10 @@
           {
             "group": ["**/resolver/**", "!**/resolver/index.js"],
             "message": "import from the resolver barrel (resolver/index.js), not one of its files"
+          },
+          {
+            "group": ["**/relay/**", "!**/relay/index.js"],
+            "message": "import from the relay barrel (relay/index.js), not one of its files"
           },
           {
             "group": ["**/security/**", "!**/security/index.js"],
@@ -204,6 +212,10 @@
                 "message": "import from the kore-api barrel (kore-api/index.js), not one of its files"
               },
               {
+                "group": ["**/lanes-proof/**", "!**/lanes-proof/index.js"],
+                "message": "import from the lanes-proof barrel (lanes-proof/index.js), not one of its files"
+              },
+              {
                 "group": ["**/local/**", "!**/local/index.js"],
                 "message": "import from the local barrel (local/index.js), not one of its files"
               },
@@ -226,6 +238,10 @@
               {
                 "group": ["**/resolver/**", "!**/resolver/index.js"],
                 "message": "import from the resolver barrel (resolver/index.js), not one of its files"
+              },
+              {
+                "group": ["**/relay/**", "!**/relay/index.js"],
+                "message": "import from the relay barrel (relay/index.js), not one of its files"
               },
               {
                 "group": ["**/security/**", "!**/security/index.js"],

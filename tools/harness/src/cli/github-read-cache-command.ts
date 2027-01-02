@@ -44,8 +44,8 @@ function refuse(
 
 const help: CommandHelp = {
   purpose:
-    "Reads GitHub once for the open pull requests and the ready-for-agent issues, in one batched request, and writes them to the read cache file beside the stage ledger, stamped with the time the read started. A failed read leaves the file and its time as they were. It waits, when the last request was less than 10 seconds ago, so the requests make at most one each 10 seconds, for any number of sessions.",
-  when: "When a reader that moves to the read cache needs the pull requests and issues as of the last poll.",
+    "Reads GitHub once for the open pull requests and their checks, in one request, and writes them to the read cache file beside the stage ledger, stamped with the time the read started. A failed read leaves the file and its time as they were. It waits, when the last request was less than 10 seconds ago, so the requests make at most one each 10 seconds, for any number of sessions.",
+  when: "When a reader that moves to the read cache needs the pull requests as of the last poll.",
   whenNot:
     "When a reader needs a live answer, since the cache is only as new as its last poll.",
   flags: {
@@ -80,7 +80,7 @@ const help: CommandHelp = {
 
 export const pollReadCacheCommand: Command = {
   summary:
-    "read GitHub's open pull requests and ready issues once into the read cache file; does nothing while github-read-cache is off",
+    "read GitHub's open pull requests and their checks once into the read cache file; does nothing while github-read-cache is off",
   options: REPOSITORY_OPTIONS,
   help,
   async run(context) {
@@ -116,11 +116,11 @@ export const pollReadCacheCommand: Command = {
     if (!result.ok) {
       return refuse(context, result.message, 1);
     }
-    const { polledAt, pulls, readyIssues } = result.cache;
+    const { polledAt, pulls } = result.cache;
     say(
       context,
-      `polled GitHub at ${polledAt}: ${pulls.length} open pull request(s) and ${readyIssues.length} ready issue(s), written to ${path}`,
-      { polledAt, pulls: pulls.length, readyIssues: readyIssues.length, path },
+      `polled GitHub at ${polledAt}: ${pulls.length} open pull request(s), written to ${path}`,
+      { polledAt, pulls: pulls.length, path },
     );
     return 0;
   },

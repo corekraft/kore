@@ -4,8 +4,7 @@ import { checkOutcome, type CheckOutcome } from "./check-outcome.js";
 import { repositoryGraphql, type Raw } from "./github-graphql.js";
 import { acquire } from "./poll-lock.js";
 
-const SELECTION = `pulls: pullRequests(first: 100, states: OPEN) { totalCount nodes { number headRefOid mergeable reviewDecision labels(first: 50) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { totalCount nodes { ... on CheckRun { name status conclusion detailsUrl } ... on StatusContext { context state targetUrl } } } } } } } } }
-ready: issues(first: 100, states: OPEN, labels: ["ready-for-agent"]) { totalCount nodes { number title labels(first: 50) { nodes { name } } } }`;
+const SELECTION = `pulls: pullRequests(first: 100, states: OPEN) { totalCount nodes { number headRefOid mergeable reviewDecision labels(first: 50) { nodes { name } } commits(last: 1) { nodes { commit { statusCheckRollup { state contexts(first: 100) { totalCount nodes { ... on CheckRun { name status conclusion detailsUrl } ... on StatusContext { context state targetUrl } } } } } } } } }`;
 
 export interface CachedCheck {
   name: string;
@@ -23,17 +22,10 @@ export interface CachedPull {
   labels: string[];
 }
 
-export interface CachedIssue {
-  number: number;
-  title: string;
-  labels: string[];
-}
-
 export interface ReadCache {
   polledAt: string;
   repo: string;
   pulls: CachedPull[];
-  readyIssues: CachedIssue[];
 }
 
 export type PollReadCache =
@@ -148,11 +140,6 @@ const pullOf = (raw: Raw): CachedPull | string | undefined => {
   };
 };
 
-const issueOf = ({ number, title, ...raw }: Raw): CachedIssue | undefined =>
-  Number.isSafeInteger(number) && typeof title === "string"
-    ? { number: number as number, title, labels: names(raw["labels"]) }
-    : undefined;
-
 function readList<T>(
   connection: unknown,
   what: string,
@@ -192,7 +179,7 @@ export async function pollReadCache(
     const polledAt = deps.clock.now().toISOString();
     const got = await repositoryGraphql(
       deps.runner,
-      "read of open pull requests and ready issues",
+      "read of open pull requests",
       deps.repo,
       SELECTION,
     );
@@ -200,14 +187,10 @@ export async function pollReadCache(
       return { ok: false, message: got };
     }
     const pulls = readList(got["pulls"], "open pull requests", pullOf);
-    const readyIssues = readList(got["ready"], "ready issues", issueOf);
     if (typeof pulls === "string") {
       return { ok: false, message: pulls };
     }
-    if (typeof readyIssues === "string") {
-      return { ok: false, message: readyIssues };
-    }
-    const cache: ReadCache = { polledAt, repo: deps.repo, pulls, readyIssues };
+    const cache: ReadCache = { polledAt, repo: deps.repo, pulls };
     await deps.fs.writeFile(deps.path, `${JSON.stringify(cache, null, 2)}\n`);
     return { ok: true, cache };
   } finally {
