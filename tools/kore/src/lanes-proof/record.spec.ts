@@ -51,7 +51,8 @@ function fakeRunner(options: { image?: string; code?: number } = {}) {
       header === `Authorization: Bearer ${insideToken}` ? 200 : 403;
     return answer(`{"echo":"${header}"}\n${status}`);
   };
-  return { runner: { run: vi.fn(run) } as Runner };
+  const mock = vi.fn(run);
+  return { runner: { run: mock } as Runner, mock };
 }
 
 const failureOf = (promise: Promise<string>) =>
@@ -114,22 +115,14 @@ test("refuses to record unless a Lanes image of this commit runs", async () => {
   );
   expect(wrong).toContain("Run `kore lanes-proof up` at this checkout");
   expect(none).toContain("Run `kore lanes-proof up` at this checkout");
-  expect(vi.mocked(wrongBuild.runner.run)).not.toHaveBeenCalledWith(
-    "curl",
-    expect.anything(),
-  );
-  expect(vi.mocked(noBuild.runner.run)).not.toHaveBeenCalledWith(
-    "curl",
-    expect.anything(),
-  );
+  expect(wrongBuild.mock).not.toHaveBeenCalledWith("curl", expect.anything());
+  expect(noBuild.mock).not.toHaveBeenCalledWith("curl", expect.anything());
 });
 
 test("each call has a time limit, so a Lanes that never answers does not hold the record", async () => {
-  const { runner } = fakeRunner();
+  const { runner, mock } = fakeRunner();
   await lanesProofRecord({ root, runner, calls });
-  const curl = vi
-    .mocked(runner.run)
-    .mock.calls.find(([command]) => command === "curl");
+  const curl = mock.mock.calls.find(([command]) => command === "curl");
   expect(curl?.[1]).toContain("--max-time");
 });
 
