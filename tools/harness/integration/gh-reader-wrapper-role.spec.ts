@@ -60,6 +60,12 @@ describe("the agents role delivers the gh wrapper", () => {
       "KORE_GH_READER_MINT:={{ agents_gh_reader_mint }}",
     );
     expect(read("defaults/main.yaml")).toContain("harness.mjs gh-reader token");
+    expect(read("templates/gh-reader.conf.j2")).toContain(
+      "KORE_GH_CALL_LOG:={{ agents_gh_call_log }}",
+    );
+    expect(read("defaults/main.yaml")).toMatch(
+      /^agents_gh_call_log: "\/home\/\{\{ agents_user \}\}\/\.local\/state\/kore\/gh-calls"$/m,
+    );
   });
 
   it("points the real gh at the mise shim, never at the wrapper itself", () => {

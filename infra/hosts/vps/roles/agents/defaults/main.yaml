@@ -97,6 +97,7 @@ agents_ssh_pubkey_files:
 agents_gh_helper: "!/home/{{ agents_user }}/.local/share/mise/shims/gh auth git-credential"
 agents_gh_real: "/home/{{ agents_user }}/.local/share/mise/shims/gh"
 agents_gh_reader_mint: "/home/{{ agents_user }}/.local/share/mise/shims/node /home/{{ agents_user }}/development/corekraft/kore/skills/bin/harness.mjs gh-reader token"
+agents_gh_call_log: "/home/{{ agents_user }}/.local/state/kore/gh-calls"
 
 agents_git_user_name: Jun Jose
 agents_git_user_email: junners@users.noreply.github.com
