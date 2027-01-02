@@ -59,6 +59,16 @@ const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
     "infra/charts/platform-substrate/upstream/manifests/ate-install/ate-system-networkpolicies.yaml",
     ["security"],
   ],
+  ["infra/charts/platform-substrate/patches/admission.yaml", ["guards"]],
+  [
+    "infra/charts/kore-external-gateway-admission/templates/koreexternalgatewayadmission.yaml",
+    ["guards"],
+  ],
+  ["apps/flagger/src/main/kotlin/dev/kore/flagger/api/Callers.kt", ["rights"]],
+  [
+    "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/api/CallerResolver.kt",
+    ["rights"],
+  ],
 ];
 
 describe("sensitiveKinds", () => {

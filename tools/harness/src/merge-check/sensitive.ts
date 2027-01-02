@@ -26,6 +26,8 @@ const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
   ]),
   rights: new Set([
     "auth",
+    "caller",
+    "callers",
     "access",
     "right",
     "rights",
@@ -54,6 +56,7 @@ const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
     "gatekeeper",
     "gate",
     "gates",
+    "admission",
   ]),
   workflows: new Set(["workflow", "workflows"]),
 };
