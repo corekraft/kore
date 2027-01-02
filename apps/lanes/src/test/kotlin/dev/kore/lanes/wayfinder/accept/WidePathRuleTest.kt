@@ -35,15 +35,16 @@ class WidePathRuleTest {
 
         assertThat(refusal?.code).isEqualTo("wide-path")
         assertThat(refusal?.message).contains("no file extension")
-        assertThat(refusal?.next).contains("no file extension")
+        assertThat(refusal?.next).contains("a folder of the third level or deeper")
     }
 
     @Test
-    fun `refuses a second-level file with no extension, and its refusal says it is a file of the first or second level`() {
+    fun `refuses a second-level file with no extension, and names a narrower path the caller can send`() {
         val refusal = rule.refusalOf(slice("scripts/run"))
 
         assertThat(refusal?.code).isEqualTo("wide-path")
-        assertThat(refusal?.next).contains("A file of the first or second level with no file extension")
+        assertThat(refusal?.next).contains("a file with a file extension", "a folder of the third level or deeper")
+        assertThat(refusal?.next).doesNotContain("envoy")
     }
 
     @Test

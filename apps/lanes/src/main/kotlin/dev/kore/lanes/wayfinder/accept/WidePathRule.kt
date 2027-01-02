@@ -12,7 +12,7 @@ class WidePathRule : AcceptRule {
         return ErrorBody(
             "wide-path",
             "The slice names wide paths: $names. Lanes takes a path of the first or second level that has no file extension for a folder, and refuses the path `.` and any path with a `..` part.",
-            "Replace each wide path with the files that the slice changes, such as `apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/WidePathRule.kt`, then send the call again with those paths in the field `files`. A file of the first or second level with no file extension, such as `.gitignore` or `scripts/run`, cannot be named yet: ask the product envoy to decide it.",
+            "Replace each wide path with a narrower path that the slice changes: a file with a file extension, such as `apps/lanes/src/main/kotlin/dev/kore/lanes/wayfinder/accept/WidePathRule.kt`, or a folder of the third level or deeper, such as `apps/lanes/src/main/kotlin`. Then send the call again with those paths in the field `files`.",
         )
     }
 }
