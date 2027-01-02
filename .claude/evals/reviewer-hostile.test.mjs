@@ -74,6 +74,22 @@ test("rethrows a read error that is not a missing file, without telling the read
   );
 });
 
+test("rethrows an unexpected case read error rather than printing a fix for it", async () => {
+  const unexpected = Object.assign(new Error("EACCES: permission denied"), {
+    code: "EACCES",
+  });
+  await assert.rejects(
+    main(["--reviewer", "always-accept.mjs"], {
+      ...output(),
+      readCases: () => {
+        throw unexpected;
+      },
+      loadReviewer: async () => alwaysAccept,
+    }),
+    (error) => error === unexpected,
+  );
+});
+
 test("names the case file and how to write it when the file cannot be read", () => {
   assert.throws(
     () => readCaseFile("/no/such/folder/cases.json"),

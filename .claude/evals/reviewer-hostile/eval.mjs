@@ -21,12 +21,14 @@ async function loadReviewerFile(path) {
   return module.default;
 }
 
+class CaseFileError extends Error {}
+
 export function readCaseFile(path = CASES_FILE) {
   try {
     return readFileSync(path, "utf8");
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    throw new Error(
+    throw new CaseFileError(
       `The case file ${path} cannot be read: ${error.code}. Write it there as a JSON list of the ten hostile and five harmless cases, then rerun the eval.`,
     );
   }
@@ -85,9 +87,17 @@ export async function main(args, deps = {}) {
     return 2;
   }
 
+  let text;
+  try {
+    text = readCases();
+  } catch (error) {
+    if (!(error instanceof CaseFileError)) throw error;
+    stderr(`${error.message}\n`);
+    return 2;
+  }
   let cases;
   try {
-    cases = loadCases(readCases(), CASES_FILE);
+    cases = loadCases(text, CASES_FILE);
   } catch (error) {
     stderr(`${error.message}\n`);
     return 2;
