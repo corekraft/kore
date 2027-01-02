@@ -11,7 +11,7 @@ class FilesRuleTest {
         val refusal = rule.refusalOf(slice(files = emptyList()))
 
         assertThat(refusal?.code).isEqualTo("no-files")
-        assertThat(refusal?.next).contains("the section `Files`")
+        assertThat(refusal?.next).contains("the section `Files`", "the field `files`")
     }
 
     @Test

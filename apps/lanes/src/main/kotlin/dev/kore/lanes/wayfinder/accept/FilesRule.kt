@@ -10,7 +10,7 @@ class FilesRule : AcceptRule {
             ErrorBody(
                 "no-files",
                 "The slice lists no files, so Lanes cannot tell which files the work changes.",
-                "Add the section `Files` to the ticket, with the path of each file the slice changes, then send the call again.",
+                "Add the section `Files` to the ticket, with the path of each file the slice changes, then send the call again with those paths in the field `files`.",
             )
         } else {
             null
