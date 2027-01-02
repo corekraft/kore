@@ -1,18 +1,36 @@
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
-import { hostname, tmpdir } from "node:os";
-import { join } from "node:path";
 import { expect, test, vi } from "vitest";
-import type { Runner, RunResult } from "../runtime/index.js";
+import {
+  withEnvironmentLock,
+  type Runner,
+  type RunResult,
+} from "../runtime/index.js";
 import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
 import { lanesProofJdbcUrl } from "./up.js";
+
+vi.mock("../runtime/index.js", () => ({
+  withEnvironmentLock: vi.fn(
+    async (
+      _root: string,
+      _environment: string,
+      operation: () => Promise<unknown>,
+    ) => operation(),
+  ),
+}));
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
 const root = "/work/kore";
 const pause = async () => {};
+const silent = () => {};
 const noBuildLock = <T>(operation: () => Promise<T>) => operation();
 const start = (runner: Runner) =>
-  lanesProofUp({ root, runner, pause, withBuildLock: noBuildLock });
+  lanesProofUp({
+    root,
+    runner,
+    pause,
+    withBuildLock: noBuildLock,
+    announce: silent,
+  });
 const recordingBuildLock =
   (calls: string[]) =>
   async <T>(operation: () => Promise<T>): Promise<T> => {
@@ -132,35 +150,15 @@ test("up names its run, and the command that stops it, before the first Compose 
   expect(calls[announced]).toContain(`kore lanes-proof down ${started.run}`);
 });
 
-test("up waits for a build lock that another run holds, and builds after it is released", async () => {
-  const checkout = await mkdtemp(join(tmpdir(), "lanes-proof-checkout-"));
-  const lock = join(checkout, ".kore", "locks", "lanes-proof-build.lock");
-  const { runner, calls } = fakeRunner();
-  const release = setTimeout(() => {
-    calls.push("held-lock:released");
-    void rm(lock, { force: true });
-  }, 200);
-  try {
-    await mkdir(join(checkout, ".kore", "locks"), { recursive: true });
-    await writeFile(
-      lock,
-      JSON.stringify({
-        pid: process.pid,
-        host: hostname(),
-        token: "00000000-0000-4000-8000-000000000004",
-        acquiredAt: new Date().toISOString(),
-        cwd: checkout,
-      }),
-    );
-    await lanesProofUp({ root: checkout, runner, pause });
-    expect(at(calls, "held-lock:released")).toBeGreaterThan(-1);
-    expect(at(calls, "held-lock:released")).toBeLessThan(
-      at(calls, "jibDockerBuild"),
-    );
-  } finally {
-    clearTimeout(release);
-    await rm(checkout, { recursive: true, force: true });
-  }
+test("up takes the build lock of its checkout, and waits up to an hour for a run that holds it", async () => {
+  const { runner } = fakeRunner();
+  await lanesProofUp({ root, runner, pause, announce: silent });
+  expect(withEnvironmentLock).toHaveBeenCalledWith(
+    root,
+    "lanes-proof-build",
+    expect.any(Function),
+    { waitMs: 60 * 60_000 },
+  );
 });
 
 test("up refuses a checkout whose HEAD moved while it waited for the build lock, and builds nothing", async () => {
