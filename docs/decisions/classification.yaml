@@ -1932,4 +1932,9 @@
       "home": "factory",
       "why": "Five kinds of merge step wait for the user, and no agent or tool takes them alone.",
     },
+  "0532":
+    {
+      "home": "lanes",
+      "why": "A goal change is a second lane-opened of the same lane, and the last one gives the lane its goal, which only the Lanes readers use.",
+    },
 }
