@@ -1,3 +1,4 @@
+import type { BackupException } from "./backup-exceptions.js";
 import { databaseBackupErrors } from "./database-backup.js";
 import {
   externalDataErrors,
@@ -109,12 +110,14 @@ export interface SpecFileInput {
   xrdSpec: SchemaNode;
   backupTarget?: boolean | undefined;
   backupKind?: BackupKind | undefined;
+  backupExceptions?: readonly BackupException[] | undefined;
   sloFieldOn?: boolean | undefined;
   features?: Record<string, boolean> | undefined;
 }
 
 export function specFileErrors(input: SpecFileInput): string[] {
   const { file, stem, manifest, xrdSpec } = input;
+  const backupExceptions = input.backupExceptions ?? [];
   const errors = schemaErrors(specEnvelope(xrdSpec), manifest, "", {
     unknownField: specUnknownField(stem),
   }).map((message) => `${file}: ${message}`);
@@ -141,6 +144,7 @@ export function specFileErrors(input: SpecFileInput): string[] {
       file,
       manifest,
       backupTargetDeclared: input.backupTarget === true,
+      ...(backupExceptions.length === 0 ? {} : { backupExceptions }),
     }),
     ...externalDataErrors({
       file,
