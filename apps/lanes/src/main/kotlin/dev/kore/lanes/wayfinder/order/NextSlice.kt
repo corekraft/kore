@@ -72,12 +72,13 @@ private class SliceBoard {
     private val blockersOf = mutableMapOf<String, MutableSet<String>>()
     private val started = mutableSetOf<String>()
     private val finished = mutableSetOf<String>()
+    private val unreadable = mutableSetOf<String>()
 
     fun openSlicesOf(goal: String): List<String> =
         goalOf.filter { (slice, sliceGoal) -> sliceGoal == goal && isOpen(slice) }.keys.toList()
 
     private fun isOpen(slice: String): Boolean =
-        slice !in finished && slice !in started && blockersOf[slice].orEmpty().all { it in finished }
+        slice !in unreadable && slice !in finished && slice !in started && blockersOf[slice].orEmpty().all { it in finished }
 
     fun apply(change: StoredChange) {
         val body = change.body
@@ -85,10 +86,20 @@ private class SliceBoard {
             "slice-accepted" -> {
                 val slice = textOf(body, "slice") ?: return
                 goalOf[slice] = textOf(body, "goal") ?: return
-                blockersOf.getOrPut(slice) { mutableSetOf() }.addAll(blockersIn(body))
+                val blockers = blockersIn(body)
+                if (blockers == null) unreadable.add(slice) else blockersOf.getOrPut(slice) { mutableSetOf() }.addAll(blockers)
             }
-            "blocker-added" -> blockerOf(body)?.let { (slice, blocker) -> blockersOf.getOrPut(slice) { mutableSetOf() }.add(blocker) }
-            "blocker-removed" -> blockerOf(body)?.let { (slice, blocker) -> blockersOf[slice]?.remove(blocker) }
+            "blocker-added", "blocker-removed" -> {
+                val slice = textOf(body, "slice") ?: return
+                val blocker = textOf(body, "blocker")
+                if (blocker == null) {
+                    unreadable.add(slice)
+                } else if (change.kind == "blocker-added") {
+                    blockersOf.getOrPut(slice) { mutableSetOf() }.add(blocker)
+                } else {
+                    blockersOf[slice]?.remove(blocker)
+                }
+            }
             "slice-started" -> textOf(body, "slice")?.let { started.add(it) }
             "slice-given-back" -> textOf(body, "slice")?.let { started.remove(it) }
             "slice-finished" -> textOf(body, "slice")?.let { finished.add(it) }
@@ -100,10 +111,9 @@ private class SliceBoard {
 
         private fun textOf(body: Map<String, Any?>, key: String): String? = body[key] as? String
 
-        private fun blockerOf(body: Map<String, Any?>): Pair<String, String>? =
-            textOf(body, "slice")?.let { slice -> textOf(body, "blocker")?.let { slice to it } }
-
-        private fun blockersIn(body: Map<String, Any?>): List<String> =
-            (body["blockers"] as? List<*>)?.filterIsInstance<String>().orEmpty()
+        private fun blockersIn(body: Map<String, Any?>): List<String>? {
+            val values = body["blockers"] as? List<*> ?: return null
+            return values.map { it as? String ?: return null }
+        }
     }
 }

@@ -133,6 +133,13 @@ class NextSliceTest {
     }
 
     @Test
+    fun `keeps a slice blocked when one of its blockers cannot be read`() {
+        append("slice-accepted", mapOf("slice" to "1", "goal" to GOAL, "blockers" to listOf(3)))
+
+        assertThat(nextSlice.next(GOAL)).isNull()
+    }
+
+    @Test
     fun `ignores the slices of another goal`() {
         accept("1", goal = "other-goal")
         accept("2")
