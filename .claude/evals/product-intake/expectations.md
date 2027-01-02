@@ -4,7 +4,7 @@ What the `product-intake` skill must do. Each case comes from the intake of Wayf
 
 If a case fails, the skill changes and the case stays ([Agent expectations only expand](../../../docs/principles/platform-agents/agent-expectations-only-expand.md)).
 
-Status: the user agreed to these cases on 2027-01-02. On the same day, **each of the 18 cases passed in all 3 samples**. The skill text was that of `48c9e7f32`, and the cost limits were those of `20ccbec9d`.
+Status: the user agreed to these cases on 2027-01-02. On the same day, **each of the 18 cases passed in all 3 samples**. The skill text and the cost limits were those of this change.
 
 - **How the cases ran:** through `pi`, and not through `claude`. The model of the role and of the grader was `claude-opus-5-6`. Thus these runs have no line in the eval history.
 - **The runs before:** the skill changed twice, each time for cases that did not pass. First, cases 1, 3, 9 and 11 did not pass in each sample. After that change, cases 2, 12, 14 and 15 did not pass in each sample. No expectation changed.
