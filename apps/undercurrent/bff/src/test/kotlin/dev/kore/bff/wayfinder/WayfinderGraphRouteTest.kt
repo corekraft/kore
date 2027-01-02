@@ -186,6 +186,27 @@ class WayfinderGraphRouteTest :
                 mvc.perform(graphPut("Bearer agent-token")).andReturn().response.status shouldBe 403
                 stored.shouldBeEmpty()
             }
+
+            it("answers the PUT 404 with no database set up while the flag is off") {
+                val flags = FlagStates(readStateFile = { """{"$WAYFINDER_FLAG":false}""" })
+                val mvc =
+                    MockMvcBuilders.standaloneSetup(WayfinderGraphController(flags, null)).build()
+
+                mvc.perform(graphPut("Bearer lanes-token")).andReturn().response.status shouldBe 404
+            }
+
+            it(
+                "answers the PUT 503 with the cause and the fix when no database is set up and the flag is on"
+            ) {
+                val flags = FlagStates(readStateFile = { """{"$WAYFINDER_FLAG":true}""" })
+                val mvc =
+                    MockMvcBuilders.standaloneSetup(WayfinderGraphController(flags, null)).build()
+
+                val response = mvc.perform(graphPut("Bearer lanes-token")).andReturn().response
+                response.status shouldBe 503
+                response.contentAsString shouldContain "\"cause\""
+                response.contentAsString shouldContain "spring.datasource.url"
+            }
         }
     })
 
