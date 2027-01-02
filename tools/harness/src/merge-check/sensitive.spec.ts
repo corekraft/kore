@@ -6,7 +6,7 @@ const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
   ["infra/charts/platform-apis/templates/appproject-rbac.yaml", ["rights"]],
   [
     "infra/tofu/stacks/openbao-vault/signin-test-job-policy.hcl",
-    ["secrets", "guards"],
+    ["secrets", "rights", "guards"],
   ],
   [
     "infra/charts/golden-path-workload/templates/service-env-secrets.yaml",
@@ -31,9 +31,11 @@ const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
   ],
   [
     "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/signin/SecurityConfiguration.kt",
-    ["security"],
+    ["security", "rights"],
   ],
   ["apps/grants/src/main/approvers/ApprovalRights.kt", ["rights"]],
+  ["tools/harness/src/approve/approver.ts", ["guards"]],
+  ["tools/harness/src/sender/index.ts", ["guards"]],
 ];
 
 describe("sensitiveKinds", () => {
@@ -90,6 +92,18 @@ describe("sensitiveKinds", () => {
 
   it.each(REAL_PATHS)("marks %s as %j", (path, kinds) => {
     expect(sensitiveKinds([path])).toEqual(kinds);
+  });
+
+  it("marks the role, authorizer and sign-in files as rights", () => {
+    const paths = [
+      "infra/charts/opa-authorizer/templates/all.yaml",
+      "apps/flagger/src/main/resources/roles.yaml",
+      "infra/charts/platform-substrate/patches/narrowed-roles.yaml",
+      "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/signin/SigninSettings.kt",
+    ];
+    for (const path of paths) {
+      expect(sensitiveKinds([path])).toEqual(["rights"]);
+    }
   });
 
   it("marks nothing for an empty change", () => {
