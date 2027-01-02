@@ -7,6 +7,7 @@ import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.InMemoryChangeLog
 import dev.kore.lanes.wayfinder.KeyedAppend
 import dev.kore.lanes.wayfinder.NoDatabaseChangeLog
+import dev.kore.lanes.wayfinder.PostgresChangeLog
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneOffset
@@ -193,8 +194,9 @@ class CreateGoalTest {
 
 class CreateGoalTitleRaceTest {
     @Test
-    fun `refuses the second of two calls at the same time that name one title`() {
-        val create = CreateGoal(keyedGoalAppendOf(LaneRecordsDatabase.migratedJdbc()))
+    fun `refuses the second of two calls at the same time that name one title and stores one goal`() {
+        val database = LaneRecordsDatabase.migratedJdbc()
+        val create = CreateGoal(keyedGoalAppendOf(database))
         val start = CountDownLatch(1)
         val answers = Collections.synchronizedList(mutableListOf<CreateGoalAnswer>())
         val callers =
@@ -212,6 +214,8 @@ class CreateGoalTitleRaceTest {
         val refused = answers.filterIsInstance<CreateGoalAnswer.Refused>().single()
         assertThat(refused.status).isEqualTo(HttpStatus.CONFLICT)
         assertThat(refused.error.code).isEqualTo("goal-title-taken")
+        val stored = ListGoals(PostgresChangeLog(database, Clock.systemUTC())).of("kore").goals
+        assertThat(stored).hasSize(1)
     }
 }
 
