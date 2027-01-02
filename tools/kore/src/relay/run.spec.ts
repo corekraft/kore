@@ -87,7 +87,7 @@ describe("relayTick", () => {
     const fake = fakeRunner();
     const { deps, stored } = relayDeps(fake.runner);
 
-    await expect(relayTick({ ...input, goal: 101 }, deps)).rejects.toThrow(/Goal 101 was filed by someone-else, not by the --owner login junners/);
+    await expect(relayTick({ ...input, goal: 101 }, deps)).rejects.toThrow(/Goal "goal from outside" \(https:\/\/github\.com\/corekraft\/kore\/issues\/101\) was filed by someone-else, not by the --owner login junners/);
     expect(fake.spawns).toEqual([]);
     expect(stored()).toBeUndefined();
   });
@@ -100,6 +100,14 @@ describe("relayTick", () => {
     expect(tick.started.map((start) => start.slice)).toEqual([10201]);
     expect(tick.waiting).toEqual([10203]);
     expect(tick).toMatchObject({ live: 0, limit: 1 });
+  });
+
+  it("names a slice whose spawn was refused by its title and issue URL", async () => {
+    const { deps } = relayDeps(fakeRunner({ spawnFails: true }).runner);
+
+    const tick = await relayTick(input, deps);
+
+    expect(tick.refused[0]).toContain('of "slice 10201" (https://github.com/corekraft/kore/issues/10201) did not start');
   });
 
   it("records no turn for a refused start, so the next tick tries it again", async () => {

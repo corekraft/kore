@@ -8,6 +8,7 @@ import { buildPacket } from "./packet.js";
 export const DEFAULT_LIMIT = 8;
 export const RELAY_MODEL = "claude-haiku-5-5";
 const ISSUES = "repos/corekraft/kore/issues";
+const ISSUE_WEB = "https://github.com/corekraft/kore/issues";
 
 export interface RelayRunInput {
   readonly goal: number;
@@ -159,7 +160,7 @@ async function startSlice(input: RelayRunInput, deps: RelayDeps, record: RunReco
     await spawnTurn(deps, input, slice.number, packet);
   } catch (error) {
     if (!(error instanceof CommandError)) { throw error; }
-    return `Turn ${turn} of slice ${slice.number} did not start: ${error.message}. Its intent stays recorded, so the next tick checks hc ls and records the turn if its terminal is live.`;
+    return `Turn ${turn} of "${slice.title}" (${ISSUE_WEB}/${slice.number}) did not start: ${error.message}. Its intent stays recorded, so the next tick checks hc ls and records the turn if its terminal is live.`;
   }
   record.turns[key] = turn;
   delete record.pending[key];
@@ -187,8 +188,9 @@ async function startWanted(input: RelayRunInput, deps: RelayDeps, record: RunRec
 }
 
 async function tick(input: RelayRunInput, deps: RelayDeps): Promise<RelayTick> {
-  const author = ((await ghJson(deps, `${ISSUES}/${input.goal}`)) as Issue).user ?? { login: "", type: "" };
-  if (!isTrusted(author, input.owner)) { throw new Error(`Goal ${input.goal} was filed by ${author.login || "no account"}, not by the --owner login ${input.owner} or a Kore app, so no turn starts for it. Pass the owner's login with --owner, or file the goal from an account the owner trusts, then run again.`); }
+  const goal = (await ghJson(deps, `${ISSUES}/${input.goal}`)) as Issue;
+  const author = goal.user ?? { login: "", type: "" };
+  if (!isTrusted(author, input.owner)) { throw new Error(`Goal "${goal.title}" (${ISSUE_WEB}/${input.goal}) was filed by ${author.login || "no account"}, not by the --owner login ${input.owner} or a Kore app, so no turn starts for it. Pass the owner's login with --owner, or file the goal from an account the owner trusts, then run again.`); }
   const record = parseRecord(await deps.state.read(), input.goal);
   const live = await liveTerminals(deps);
   settlePending(record, live);
