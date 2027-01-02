@@ -6,65 +6,94 @@ function readerOf(flagsByApp: Record<string, Record<string, boolean>>) {
 }
 
 const PROD_FILE = "infra/environments/prod/environment.yaml";
+const APP_FILE = "apps/undercurrent/src/main.ts";
 const OFF_FLAGS = { "undercurrent.cockpit-screen": false };
+const NO_FLAGS: string[] = [];
 
-describe("the live check", () => {
+describe("the live check for named flags", () => {
   it("calls a change of the production layer live", async () => {
     const check = new LiveChange(readerOf({}));
 
-    const verdict = await check.isLive([PROD_FILE]);
+    const verdict = await check.isLive([PROD_FILE], NO_FLAGS);
 
     expect(verdict.live).toBe(true);
   });
 
-  it("calls an app change with every prod flag off not live", async () => {
+  it("calls an app change not live when every flag it names is off in prod", async () => {
     const check = new LiveChange(
       readerOf({
         undercurrent: { ...OFF_FLAGS, "undercurrent.registration": false },
       }),
     );
 
-    const verdict = await check.isLive(["apps/undercurrent/src/main.ts"]);
+    const verdict = await check.isLive(
+      [APP_FILE],
+      ["undercurrent.registration"],
+    );
 
     expect(verdict.live).toBe(false);
   });
 
-  it("calls an app change live when one of its prod flags is on", async () => {
+  it("calls an app change live when a flag it names is on in prod", async () => {
     const check = new LiveChange(
       readerOf({
         undercurrent: { ...OFF_FLAGS, "undercurrent.registration": true },
       }),
     );
 
-    const verdict = await check.isLive(["apps/undercurrent/src/main.ts"]);
+    const verdict = await check.isLive(
+      [APP_FILE],
+      ["undercurrent.registration"],
+    );
 
     expect(verdict.live).toBe(true);
     expect(verdict.reason).toContain("undercurrent.registration");
   });
+});
 
-  it("calls an app change live and names the app when its prod flags cannot be read", async () => {
-    const check = new LiveChange(readerOf({}));
+describe("the live check for app changes it cannot settle", () => {
+  it("calls an app change live when it names no flag, even with every prod flag off", async () => {
+    const check = new LiveChange(readerOf({ undercurrent: OFF_FLAGS }));
 
-    const verdict = await check.isLive(["apps/undercurrent/src/main.ts"]);
+    const verdict = await check.isLive([APP_FILE], NO_FLAGS);
 
     expect(verdict.live).toBe(true);
     expect(verdict.reason).toContain("undercurrent");
   });
 
-  it("calls an app change with no prod flag value live", async () => {
-    const check = new LiveChange(readerOf({ grants: {} }));
+  it("calls an app change live when a flag it names has no prod value", async () => {
+    const check = new LiveChange(readerOf({ undercurrent: OFF_FLAGS }));
 
-    const verdict = await check.isLive(["apps/grants/src/main.kt"]);
+    const verdict = await check.isLive(
+      [APP_FILE],
+      ["undercurrent.unknown-flag"],
+    );
 
     expect(verdict.live).toBe(true);
+    expect(verdict.reason).toContain("undercurrent.unknown-flag");
   });
 
+  it("calls an app change live and names the app when its prod flags cannot be read", async () => {
+    const check = new LiveChange(readerOf({}));
+
+    const verdict = await check.isLive(
+      [APP_FILE],
+      ["undercurrent.registration"],
+    );
+
+    expect(verdict.live).toBe(true);
+    expect(verdict.reason).toContain("undercurrent");
+  });
+});
+
+describe("the live check for other paths", () => {
   it("calls a change outside the production layer and the app folders live", async () => {
     const check = new LiveChange(readerOf({}));
 
-    const verdict = await check.isLive([
-      "infra/charts/golden-path-workload/values.yaml",
-    ]);
+    const verdict = await check.isLive(
+      ["infra/charts/golden-path-workload/values.yaml"],
+      NO_FLAGS,
+    );
 
     expect(verdict.live).toBe(true);
   });
@@ -72,7 +101,7 @@ describe("the live check", () => {
   it("calls a change with no path live, because no path proves it is not", async () => {
     const check = new LiveChange(readerOf({}));
 
-    const verdict = await check.isLive([]);
+    const verdict = await check.isLive([], NO_FLAGS);
 
     expect(verdict.live).toBe(true);
   });
@@ -80,10 +109,10 @@ describe("the live check", () => {
   it("calls a mixed change live when one of its paths is live", async () => {
     const check = new LiveChange(readerOf({ undercurrent: OFF_FLAGS }));
 
-    const verdict = await check.isLive([
-      "apps/undercurrent/src/main.ts",
-      PROD_FILE,
-    ]);
+    const verdict = await check.isLive(
+      [APP_FILE, PROD_FILE],
+      ["undercurrent.cockpit-screen"],
+    );
 
     expect(verdict.live).toBe(true);
   });
@@ -92,10 +121,10 @@ describe("the live check", () => {
     const reader = readerOf({ undercurrent: OFF_FLAGS });
     const check = new LiveChange(reader);
 
-    await check.isLive([
-      "apps/undercurrent/src/main.ts",
-      "apps/undercurrent/src/cockpit.ts",
-    ]);
+    await check.isLive(
+      [APP_FILE, "apps/undercurrent/src/cockpit.ts"],
+      ["undercurrent.cockpit-screen"],
+    );
 
     expect(reader).toHaveBeenCalledTimes(1);
     expect(reader).toHaveBeenCalledWith("undercurrent");

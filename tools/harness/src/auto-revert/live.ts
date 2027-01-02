@@ -17,7 +17,10 @@ const APP_PATH = /^apps\/([^/]+)\//;
 export class LiveChange {
   constructor(private readonly readProdFlags: ProdFlagsReader) {}
 
-  async isLive(changedPaths: readonly string[]): Promise<LiveVerdict> {
+  async isLive(
+    changedPaths: readonly string[],
+    carryingFlags: readonly string[],
+  ): Promise<LiveVerdict> {
     if (changedPaths.length === 0) {
       return {
         live: true,
@@ -28,7 +31,7 @@ export class LiveChange {
     const flagsByApp = new Map<string, ProdFlags | undefined>();
     const offApps = new Set<string>();
     for (const path of changedPaths) {
-      const judgement = await this.judgePath(path, flagsByApp);
+      const judgement = await this.judgePath(path, flagsByApp, carryingFlags);
       if (judgement.live) {
         return { live: true, reason: judgement.reason };
       }
@@ -36,13 +39,14 @@ export class LiveChange {
     }
     return {
       live: false,
-      reason: `Every changed path is an app change whose prod flags are all off: ${[...offApps].join(", ")}.`,
+      reason: `Every changed path is an app change whose named flags are all off in prod: ${[...offApps].join(", ")}.`,
     };
   }
 
   private async judgePath(
     path: string,
     flagsByApp: Map<string, ProdFlags | undefined>,
+    carryingFlags: readonly string[],
   ): Promise<PathJudgement> {
     if (path.startsWith(PRODUCTION_LAYER)) {
       return {
@@ -57,34 +61,8 @@ export class LiveChange {
         reason: `${path} is outside the production layer and the app folders, so its route to production is unknown.`,
       };
     }
-    return this.judgeAppPath(app, await this.prodFlagsOf(app, flagsByApp));
-  }
-
-  private judgeAppPath(
-    app: string,
-    flags: ProdFlags | undefined,
-  ): PathJudgement {
-    if (flags === undefined) {
-      return {
-        live: true,
-        reason: `The prod flags of ${app} cannot be read, so its change counts as live. Repair the prod flag values of ${app} so the check can read them.`,
-      };
-    }
-    const flagEntries = Object.entries(flags);
-    if (flagEntries.length === 0) {
-      return {
-        live: true,
-        reason: `${app} has no prod flag value, so its change counts as live. Give each flag of ${app} a prod value.`,
-      };
-    }
-    const onFlag = flagEntries.find(([, on]) => on);
-    if (onFlag !== undefined) {
-      return {
-        live: true,
-        reason: `Flag ${onFlag[0]} is on in prod for ${app}, so the change reaches users.`,
-      };
-    }
-    return { live: false, app };
+    const flags = await this.prodFlagsOf(app, flagsByApp);
+    return judgeAppPath(app, flags, carryingFlags);
   }
 
   private async prodFlagsOf(
@@ -96,4 +74,38 @@ export class LiveChange {
     }
     return flagsByApp.get(app);
   }
+}
+
+function judgeAppPath(
+  app: string,
+  flags: ProdFlags | undefined,
+  carryingFlags: readonly string[],
+): PathJudgement {
+  if (flags === undefined) {
+    return {
+      live: true,
+      reason: `The prod flags of ${app} cannot be read, so its change counts as live. Repair the prod flag values of ${app} so the check can read them.`,
+    };
+  }
+  if (carryingFlags.length === 0) {
+    return {
+      live: true,
+      reason: `No flag is named for the change to ${app}, so it counts as live. Name each flag that carries the change.`,
+    };
+  }
+  const unknown = carryingFlags.find((name) => !Object.hasOwn(flags, name));
+  if (unknown !== undefined) {
+    return {
+      live: true,
+      reason: `Flag ${unknown} has no prod value for ${app}, so the change counts as live. Check the flag name against the flags of ${app}.`,
+    };
+  }
+  const onFlag = carryingFlags.find((name) => flags[name] === true);
+  if (onFlag !== undefined) {
+    return {
+      live: true,
+      reason: `Flag ${onFlag} is on in prod for ${app}, so the change reaches users.`,
+    };
+  }
+  return { live: false, app };
 }
