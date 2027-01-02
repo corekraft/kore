@@ -12,12 +12,15 @@ import {
 type Level = "none" | "read" | "write";
 type Grants = Map<string, Level>;
 
-const EXPRESSION = /\$\{\{([\s\S]*?)\}\}/g;
+const EXPRESSION = /\$\{\{((?:'[^']*(?:'|$)|[^'])*?)(?:\}\}|$)/g;
 const SECRET_USE =
   /\bsecrets\b(?:\s*\.\s*([A-Za-z_]\w*)|\s*\[\s*(['"])(.+?)\2\s*\])?/gi;
 const RANK: Record<Level, number> = { none: 0, read: 1, write: 2 };
 const NO_RIGHTS: Grants = new Map();
-const DEFAULT_RIGHTS: Grants = new Map<string, Level>([["*", "write"]]);
+const DEFAULT_RIGHTS: Grants = new Map<string, Level>([
+  ["*", "write"],
+  ["id-token", "none"],
+]);
 const JOB_KEYS_JUDGED_APART = ["steps", "permissions", "secrets"];
 
 const same = (a: unknown, b: unknown): boolean =>
@@ -138,14 +141,8 @@ function secretsOf(value: unknown): Set<string> {
       }
     }
   }
-  const keyed = isNode(value) ? value["secrets"] : undefined;
-  if (keyed === "inherit") {
+  if (isNode(value) && value["secrets"] === "inherit") {
     names.add("secrets: inherit");
-  }
-  if (isNode(keyed)) {
-    for (const key of Object.keys(keyed)) {
-      names.add(`secrets.${key.toUpperCase()}`);
-    }
   }
   return names;
 }
@@ -154,8 +151,9 @@ function secretFindings(path: string, was: Node, now: Node): Finding[] {
   const top = (node: Node) => secretsOf(without(node, ["jobs"]));
   const wasJobs = jobsOf(was);
   return [...jobsOf(now)].flatMap(([id, job]) => {
-    const known = new Set([...top(was), ...secretsOf(wasJobs.get(id) ?? {})]);
-    return [...new Set([...top(now), ...secretsOf(job)])]
+    const old: Node = wasJobs.get(id) ?? {};
+    const known = new Set([...top(was), ...secretsOf(old)]);
+    const fresh = [...new Set([...top(now), ...secretsOf(job)])]
       .filter((name) => !known.has(name))
       .map((name) =>
         finding(
@@ -164,11 +162,35 @@ function secretFindings(path: string, was: Node, now: Node): Finding[] {
           `${path}: job ${id} uses ${name}, which main does not use in that job. Only the owner accepts a new secret.`,
         ),
       );
+    const mapChanged =
+      isNode(job["secrets"]) && !same(old["secrets"], job["secrets"]);
+    return [
+      ...fresh,
+      ...(mapChanged
+        ? [
+            finding(
+              path,
+              "new-secret",
+              `${path}: job ${id} changes its secrets: map. Only the owner accepts a new secret.`,
+            ),
+          ]
+        : []),
+    ];
   });
 }
 
 const stepsOf = (job: Node): unknown[] =>
   Array.isArray(job["steps"]) ? job["steps"] : [];
+
+function keepsSteps(was: unknown[], now: unknown[]): boolean {
+  let next = 0;
+  for (const step of now) {
+    if (next < was.length && same(step, was[next])) {
+      next += 1;
+    }
+  }
+  return next === was.length;
+}
 
 function jobWeakenings(path: string, was: Node, now: Node): Finding[] {
   const after = jobsOf(now);
@@ -177,16 +199,15 @@ function jobWeakenings(path: string, was: Node, now: Node): Finding[] {
     if (job === undefined) {
       return [weakerFinding(path, `job ${id} is removed`)];
     }
-    const newSteps = stepsOf(job);
-    const changedStep = stepsOf(old).some(
-      (step) => !newSteps.some((next) => same(next, step)),
-    );
+    const changedStep = !keepsSteps(stepsOf(old), stepsOf(job));
     const changed = keysOf(old, job).filter(
       (key) =>
         !JOB_KEYS_JUDGED_APART.includes(key) && !same(old[key], job[key]),
     );
     return [
-      ...(changedStep ? [`a step of job ${id} is removed or changed`] : []),
+      ...(changedStep
+        ? [`a step of job ${id} is removed, changed or reordered`]
+        : []),
       ...(changed.length > 0
         ? [`job ${id} changes ${changed.join(", ")}`]
         : []),
