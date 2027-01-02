@@ -1,11 +1,14 @@
 package dev.kore.bff.wayfinder
 
+import java.sql.SQLException
 import javax.sql.DataSource
 import org.jdbi.v3.core.Jdbi
 import org.jdbi.v3.core.JdbiException
 
 internal const val WAYFINDER_DATABASE_DOWN =
     "The records database is down. Send the graph again in a minute."
+
+private const val CONNECTION_FAILURE_STATE = "08"
 
 private const val UPSERT =
     "INSERT INTO wayfinder_graph (singleton, version, body) VALUES (TRUE, :version, :body) " +
@@ -48,8 +51,12 @@ class WayfinderGraphStore(dataSource: DataSource) {
             } else {
                 PutResult.Kept(newest()?.version ?: version)
             }
-        } catch (_: JdbiException) {
-            PutResult.Unavailable(WAYFINDER_DATABASE_DOWN)
+        } catch (failure: JdbiException) {
+            if (isConnectionFailure(failure)) {
+                PutResult.Unavailable(WAYFINDER_DATABASE_DOWN)
+            } else {
+                throw failure
+            }
         }
 
     fun newest(): StoredGraph? =
@@ -61,4 +68,9 @@ class WayfinderGraphStore(dataSource: DataSource) {
                 .map { StoredGraph((it["version"] as Number).toLong(), it["body"] as String) }
                 .orElse(null)
         }
+
+    private fun isConnectionFailure(failure: Throwable): Boolean =
+        generateSequence(failure) { it.cause }
+            .filterIsInstance<SQLException>()
+            .any { it.sqlState?.startsWith(CONNECTION_FAILURE_STATE) == true }
 }
