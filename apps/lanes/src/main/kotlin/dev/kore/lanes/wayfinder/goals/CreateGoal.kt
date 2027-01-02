@@ -96,6 +96,8 @@ class ListGoals(private val changes: ChangeLog) {
     }
 }
 
+private const val MAX_KEY_CHARACTERS = 64
+
 private val json = JsonMapper.builder().build()
 
 fun parseCreateGoal(key: String?, body: String?): CreateGoalRequest {
@@ -104,6 +106,13 @@ fun parseCreateGoal(key: String?, body: String?): CreateGoalRequest {
             "bad-request",
             "The call has no Idempotency-Key header. Send the header Idempotency-Key with a new key of 1 to 64 characters for each new goal.",
             "Send the request again with an Idempotency-Key header, and the same key on each retry of the same goal.",
+        )
+    }
+    if (key.length > MAX_KEY_CHARACTERS) {
+        refuse(
+            "bad-request",
+            "The Idempotency-Key is longer than $MAX_KEY_CHARACTERS characters. Send a key of 1 to $MAX_KEY_CHARACTERS characters.",
+            "Send the request again with a shorter Idempotency-Key of 1 to $MAX_KEY_CHARACTERS characters.",
         )
     }
     val node = objectOf(body)

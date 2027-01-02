@@ -1,5 +1,8 @@
 package dev.kore.lanes.wayfinder.goals
 
+import dev.kore.lanes.api.ErrorBody
+import dev.kore.lanes.security.BearerGate
+import dev.kore.lanes.security.GateVerdict
 import dev.kore.lanes.wayfinder.InMemoryChangeLog
 import dev.kore.lanes.wayfinder.KeyedAppend
 import java.time.Clock
@@ -8,14 +11,18 @@ import java.time.ZoneOffset
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatThrownBy
 import org.junit.jupiter.api.Test
+import org.mockito.BDDMockito.given
+import org.mockito.Mockito.mock
+import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.http.HttpStatus
 
 class CreateGoalTest {
     private val clock = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), ZoneOffset.UTC)
     private val changes = InMemoryChangeLog(clock)
-    private val keyed = KeyedGoalAppend { _, body, caller, _ -> KeyedAppend.Stored(changes.append(GOAL_CREATED, body, caller)) }
+    private val keyed = ReplayingGoalAppend(changes)
     private val create = CreateGoal(keyed)
     private val list = ListGoals(changes)
+    private val gate = mock(BearerGate::class.java)
 
     @Test
     fun `shows a new goal in the list of its product`() {
@@ -58,12 +65,91 @@ class CreateGoalTest {
 
     @Test
     fun `refuses a create with no Idempotency-Key header`() {
-        val body = """{"product":"kore","title":"Ship it","capability":"lanes/wayfinder","version":0}"""
-
-        assertThatThrownBy { parseCreateGoal(key = null, body = body) }
+        assertThatThrownBy { parseCreateGoal(key = null, body = BODY) }
             .isInstanceOfSatisfying(GoalRefused::class.java) { assertThat(it.error.message).contains("Idempotency-Key") }
     }
 
+    @Test
+    fun `refuses an Idempotency-Key longer than 64 characters`() {
+        assertThatThrownBy { parseCreateGoal(key = "k".repeat(65), body = BODY) }
+            .isInstanceOfSatisfying(GoalRefused::class.java) { assertThat(it.error.message).contains("64 characters") }
+    }
+
+    @Test
+    fun `answers 404 and stores nothing while the lanes-wayfinder flag is off`() {
+        val response = controller(flagOn = false).createGoal("Bearer token", KEY, BODY)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verifyNoInteractions(gate)
+        assertThat(changes.lastVersion()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `answers 403 and stores nothing when the token lacks accept-work`() {
+        given(gate.check("Bearer token", "accept-work")).willReturn(
+            GateVerdict.Refused(HttpStatus.FORBIDDEN, ErrorBody("forbidden", "m", "n")),
+        )
+
+        val response = controller().createGoal("Bearer token", KEY, BODY)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.FORBIDDEN)
+        assertThat(changes.lastVersion()).isEqualTo(0L)
+    }
+
+    @Test
+    fun `gives the same goal and stores one change when the same key is sent twice`() {
+        given(gate.check("Bearer token", "accept-work")).willReturn(GateVerdict.Admitted("owner"))
+
+        val first = controller().createGoal("Bearer token", KEY, BODY).body
+        val second = controller().createGoal("Bearer token", KEY, BODY).body
+
+        assertThat(second).isEqualTo(first)
+        assertThat(changes.lastVersion()).isEqualTo(1L)
+    }
+
+    @Test
+    fun `answers 409 and stores nothing when the version is stale`() {
+        given(gate.check("Bearer token", "accept-work")).willReturn(GateVerdict.Admitted("owner"))
+        controller().createGoal("Bearer token", "key-first", BODY)
+
+        val response = controller().createGoal("Bearer token", "key-second", BODY)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat((response.body as ErrorBody).code).isEqualTo("version-stale")
+        assertThat(changes.lastVersion()).isEqualTo(1L)
+    }
+
+    private fun controller(flagOn: Boolean = true) =
+        GoalsController(gate, { flagName -> flagOn && flagName == "lanes-wayfinder" }, CreateGoal(keyed), ListGoals(changes))
+
     private fun request(product: String) =
         CreateGoalRequest(key = "key-$product", product = product, title = "Ship it", capability = "lanes/wayfinder", version = 0L)
+
+    private companion object {
+        const val KEY = "key-create"
+        const val BODY = """{"product":"kore","title":"Ship it","capability":"lanes/wayfinder","version":0}"""
+    }
+}
+
+class ReplayingGoalAppend(private val changes: InMemoryChangeLog) : KeyedGoalAppend {
+    private val versionByKey = mutableMapOf<String, Long>()
+    private val bodyByKey = mutableMapOf<String, Map<String, Any?>>()
+
+    override fun append(key: String, body: Map<String, Any?>, caller: String, expectedVersion: Long): KeyedAppend {
+        val known = versionByKey[key]
+        if (known != null) {
+            return if (bodyByKey[key] == body) {
+                KeyedAppend.Replayed(changes.read(known).last())
+            } else {
+                KeyedAppend.Refused(ErrorBody("key-reused", "The key was used for another goal.", "Send the goal with a new key."))
+            }
+        }
+        if (expectedVersion != changes.lastVersion()) {
+            return KeyedAppend.Refused(ErrorBody("version-stale", "The version is not the current one.", "Read the version, then send again."))
+        }
+        val stored = changes.append(GOAL_CREATED, body, caller)
+        versionByKey[key] = stored.version
+        bodyByKey[key] = body
+        return KeyedAppend.Stored(stored)
+    }
 }
