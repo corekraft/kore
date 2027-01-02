@@ -89,5 +89,12 @@
       "slice": "read-version",
       "blocker": "write-example"
     }
+  },
+  {
+    "kind": "review-needed",
+    "body": {
+      "issue": 2,
+      "why": "Read a blocked issue from the GitHub mock: an outside user wrote it and it needs triage."
+    }
   }
 ]
