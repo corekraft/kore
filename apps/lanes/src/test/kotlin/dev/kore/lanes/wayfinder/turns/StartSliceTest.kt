@@ -172,16 +172,14 @@ class StartSliceTest {
         changes.append("slice-accepted", mapOf("slice" to slice, "text" to text, "goal" to "prove-the-example-goal", "title" to "t", "files" to listOf("a.kt"), "blockers" to blockers, "by" to "owner"), "owner")
     }
 
-    private fun blockerAdded(slice: String, blocker: String) {
-        changes.append("blocker-added", mapOf("slice" to slice, "blocker" to blocker), "owner")
-    }
+    private fun blockerAdded(slice: String, blocker: String) = record("blocker-added", "slice" to slice, "blocker" to blocker)
 
-    private fun blockerRemoved(slice: String, blocker: String) {
-        changes.append("blocker-removed", mapOf("slice" to slice, "blocker" to blocker), "owner")
-    }
+    private fun blockerRemoved(slice: String, blocker: String) = record("blocker-removed", "slice" to slice, "blocker" to blocker)
 
-    private fun finished(slice: String) {
-        changes.append("slice-finished", mapOf("slice" to slice, "commit" to "abc123"), "agent")
+    private fun finished(slice: String) = record("slice-finished", "slice" to slice, "commit" to "abc123")
+
+    private fun record(kind: String, vararg fields: Pair<String, Any>) {
+        changes.append(kind, fields.toMap(), "owner")
     }
 
     private fun startedChanges() = changes.read(changes.lastVersion()).filter { it.kind == "slice-started" }

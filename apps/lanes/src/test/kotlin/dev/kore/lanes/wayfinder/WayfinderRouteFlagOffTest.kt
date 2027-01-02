@@ -40,8 +40,17 @@ class WayfinderRouteFlagOffTest {
         assertThat(response.statusCode()).isEqualTo(404)
     }
 
-    private fun get(authorization: String?): HttpResponse<String> {
-        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port/wayfinder")).GET()
+    @Test
+    fun `answers 404 to a start POST with no token, so the security chain passes it to the route`() {
+        val response = send("POST", "/wayfinder/slices/define-kinds/start", authorization = null)
+
+        assertThat(response.statusCode()).isEqualTo(404)
+    }
+
+    private fun get(authorization: String?) = send("GET", "/wayfinder", authorization)
+
+    private fun send(method: String, path: String, authorization: String?): HttpResponse<String> {
+        val builder = HttpRequest.newBuilder(URI.create("http://localhost:$port$path")).method(method, HttpRequest.BodyPublishers.noBody())
         if (authorization != null) builder.header("Authorization", authorization)
         return HttpClient.newHttpClient().send(builder.build(), HttpResponse.BodyHandlers.ofString())
     }

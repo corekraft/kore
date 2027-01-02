@@ -58,6 +58,7 @@ class SecurityConfiguration {
                     "/claims",
                     "/claims/*/give-back",
                     "/claims/*/end",
+                    "/wayfinder/slices/*/start",
                     NextClaimController.PATH,
                     "/lanes/*/record",
                 )
@@ -95,6 +96,7 @@ class SecurityConfiguration {
                     "/claims/*/give-back",
                     "/claims/*/end",
                     "/lanes/*/record",
+                    "/wayfinder/slices/*/start",
                     LinkedIssuesController.PATH,
                     NextClaimController.PATH,
                     "/actuator/health",

@@ -135,15 +135,7 @@ class SliceStartsConfiguration {
     fun sliceStarts(changes: ChangeLog, jdbc: ObjectProvider<JdbcTemplate>): SliceStarts {
         val database = jdbc.getIfAvailable()?.takeIf { it.dataSource != null }
         val write = if (database == null) {
-            SliceWrite { _, _, _, _, _ ->
-                KeyedAppend.Refused(
-                    ErrorBody(
-                        code = "not-enabled",
-                        message = "No Lanes database is set, so a slice start has no storage. Set spring.datasource.url to the Lanes database.",
-                        next = "Start Lanes with spring.datasource.url set to the Lanes database, then call the start again.",
-                    ),
-                )
-            }
+            SliceWrite { _, _, _, _, _ -> KeyedAppend.Refused(ErrorBody("not-enabled", "No Lanes database is set, so a slice start has no storage. Set spring.datasource.url to the Lanes database.", "Start Lanes with spring.datasource.url set to the Lanes database, then call the start again.")) }
         } else {
             val keys = ChangeKeys(database, Clock.systemUTC())
             SliceWrite { key, kind, body, caller, expectedVersion -> keys.append(key, kind, body, caller, expectedVersion) }
