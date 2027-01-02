@@ -60,9 +60,16 @@ class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeW
     fun linksOf(slice: String): LinksOutcome {
         val log = changes.read(changes.lastVersion())
         if (!isAccepted(slice, log)) return LinksOutcome.UnknownSlice(unknownSlice(slice, "it has no blockers to show."))
-        val blockers = log.filter { it.kind == BLOCKER_ADDED && it.body["slice"]?.toString() == slice }.mapNotNull { it.body["blocker"] }
-        val waiting = log.filter { it.kind == BLOCKER_ADDED && it.body["blocker"]?.toString() == slice }.mapNotNull { it.body["slice"] }
+        val links = log.flatMap(::linksIn).distinctBy { it.first.toString() to it.second.toString() }
+        val blockers = links.filter { it.first.toString() == slice }.map { it.second }
+        val waiting = links.filter { it.second.toString() == slice }.map { it.first }
         return LinksOutcome.Found(SliceLinks(slice, log.lastOrNull()?.version ?: 0L, blockers, waiting))
+    }
+
+    private fun linksIn(change: StoredChange): List<Pair<Any, Any>> {
+        val slice = change.body["slice"] ?: return emptyList()
+        val blockers = if (change.kind == SLICE_ACCEPTED) change.body["blockers"] as? List<*> else listOfNotNull(change.body["blocker"])
+        return if (change.kind == BLOCKER_ADDED || change.kind == SLICE_ACCEPTED) blockers.orEmpty().filterNotNull().map { slice to it } else emptyList()
     }
 
     private fun isAccepted(slice: String, log: List<StoredChange>): Boolean = log.any { it.kind == SLICE_ACCEPTED && it.body["slice"]?.toString() == slice }

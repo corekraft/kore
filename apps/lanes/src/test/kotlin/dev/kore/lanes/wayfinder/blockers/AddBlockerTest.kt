@@ -88,6 +88,25 @@ class AddBlockerTest {
         assertThat(links.error.code).isEqualTo("unknown-slice")
     }
 
+    @Test
+    fun `shows the blockers that an accepted slice carries, and the slice waiting for them`() {
+        logOf(listOf(acceptedWith(1L, 10070), acceptedWith(2L, 10075, 10070)))
+
+        assertThat(blockers.linksOf("10075")).isEqualTo(LinksOutcome.Found(SliceLinks("10075", 2L, listOf(10070), emptyList())))
+        assertThat(blockers.linksOf("10070")).isEqualTo(LinksOutcome.Found(SliceLinks("10070", 2L, emptyList(), listOf(10075))))
+    }
+
+    @Test
+    fun `lists a link once when the accepted slice and a blocker-added change both carry it`() {
+        val added = StoredChange(3L, "blocker-added", mapOf("slice" to 10075, "blocker" to 10070), "caller", at)
+        logOf(listOf(acceptedWith(1L, 10070), acceptedWith(2L, 10075, 10070), added))
+
+        assertThat(blockers.linksOf("10075")).isEqualTo(LinksOutcome.Found(SliceLinks("10075", 3L, listOf(10070), emptyList())))
+    }
+
+    private fun acceptedWith(version: Long, slice: Int, vararg blockers: Int) =
+        StoredChange(version, "slice-accepted", mapOf("slice" to slice, "goal" to "g", "blockers" to blockers.toList()), "owner", at)
+
     private fun accepted(vararg slices: String): List<StoredChange> =
         slices.mapIndexed { index, slice -> StoredChange(index + 1L, "slice-accepted", mapOf("slice" to slice, "goal" to "g"), "owner", at) }
 
