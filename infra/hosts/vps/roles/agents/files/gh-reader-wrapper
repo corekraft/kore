@@ -84,7 +84,7 @@ refuse_watch() {
 
 case "${words[*]}" in
   "run watch")
-    refuse_watch 'gh run watch is refused: it polls GitHub every 3 seconds, and one watch can use the 5,000 calls an hour that every agent shares. This is not the result of the run. For the checks of a pull request, run `harness pr checks <pr> --wait` from a checkout of its repository. For another run, run `until [ "$(gh run view <id> --json status --jq .status)" = completed ]; do sleep 60; done` in the background, then read the run once.'
+    refuse_watch 'gh run watch is refused: it polls GitHub every 3 seconds, and one watch can use the 5,000 calls an hour that every agent shares. This is not the result of the run. For the checks of a pull request, run `harness pr checks <pr> --wait` from a checkout of its repository. For another run, run `while s=$(gh run view <id> -R <owner/repo> --json status --jq .status) && [ "$s" != completed ]; do sleep 60; done` in the background, then read the run once. A failed read ends the loop, so check that the run is completed.'
     ;;
   "pr checks")
     for argument in "${args[@]}"; do

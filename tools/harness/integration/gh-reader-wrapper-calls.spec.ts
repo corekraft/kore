@@ -39,8 +39,10 @@ describe("the gh wrapper refuses a command that polls GitHub every few seconds",
     expect(made.status).toBe(64);
     expect(made.stdout).toBe("");
     expect(made.stderr).toMatch(/gh run watch .*refused/);
-    expect(made.stderr).toContain("gh run view <id> --json status");
-    expect(made.stderr).toContain("sleep 60");
+    expect(made.stderr).toContain(
+      'while s=$(gh run view <id> -R <owner/repo> --json status --jq .status) && [ "$s" != completed ]; do sleep 60; done',
+    );
+    expect(made.stderr).toContain("A failed read ends the loop");
   });
 
   it.each([
