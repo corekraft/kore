@@ -73,6 +73,31 @@ async function liveTerminals(
     .map((terminal: { address?: unknown }) => String(terminal.address));
 }
 
+async function keptBranchError(
+  runner: Runner,
+  repoRoot: string,
+  target: { readonly folder: string; readonly branch: string },
+  listing: string,
+  reason: string,
+): Promise<string | undefined> {
+  const { folder, branch } = target;
+  if (listing.split("\n").includes(`${BRANCH_LINE}${branch}`)) {
+    return undefined;
+  }
+  let listed: string;
+  try {
+    ({ stdout: listed } = await runner.run("git", ["branch", "--list", branch], {
+      cwd: repoRoot,
+    }));
+  } catch (error) {
+    return `git could not make the worktree on branch ${branch}: ${reason}. Also git branch --list ${branch} failed: ${commandReason(error)}. No terminal started. Check git branch --list ${branch} and git worktree list, then start the slice again.`;
+  }
+  if (listed.trim() === "") {
+    return undefined;
+  }
+  return `Branch ${branch} is kept with no folder: git worktree list shows no worktree on it, so git refuses to make one: ${reason}. No terminal started. To keep the commits of the branch, run git worktree add ${folder} ${branch}, then start the slice again. If the branch has no work to keep, run git branch -d ${branch} to delete it, which refuses unmerged work, then start the slice again.`;
+}
+
 async function makeWorktree(
   runner: Runner,
   repoRoot: string,
@@ -109,6 +134,16 @@ async function makeWorktree(
       { cwd: repoRoot },
     );
   } catch (error) {
+    const kept = await keptBranchError(
+      runner,
+      repoRoot,
+      { folder, branch },
+      listing,
+      commandReason(error),
+    );
+    if (kept !== undefined) {
+      return { error: kept };
+    }
     return {
       error: `git could not make the worktree ${folder} on branch ${branch}: ${commandReason(error)}. No terminal started. Check git worktree list. Remove a stale worktree with git worktree remove ${folder}, and a stale branch with git branch -d ${branch}, which refuses unmerged work. Then start the slice again.`,
     };
