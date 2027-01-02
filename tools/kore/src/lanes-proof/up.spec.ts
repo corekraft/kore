@@ -265,7 +265,7 @@ test("the command refuses an action it does not know, and names the actions it h
   await expect(
     lanesProofCommand({ action: "start", repository: { root }, runner }),
   ).rejects.toThrow(
-    'No action named "start". Run `kore lanes-proof up`, `kore lanes-proof down` or `kore lanes-proof token`.',
+    'No action named "start". Run `kore lanes-proof up`, `kore lanes-proof down`, `kore lanes-proof token` or `kore lanes-proof record --calls <json list>`.',
   );
   expect(calls).toEqual([]);
 });
