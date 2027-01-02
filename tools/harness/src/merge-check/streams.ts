@@ -3,8 +3,10 @@ export interface StreamHandle {
   stop(): Promise<void>;
 }
 
+export const FACTORY_MERGE_FLAG = "factory-merge";
+
 export interface StreamPorts {
-  flagOn(): Promise<boolean>;
+  flagOn(flag: string): Promise<boolean>;
   openPullRequests(): Promise<readonly number[]>;
   open(pr: number): Promise<StreamHandle>;
   readState(pr: number): Promise<void>;
@@ -47,7 +49,7 @@ export class KeepStreams {
 
   private async keep(): Promise<KeepStreamsResult> {
     const failures: StreamFailure[] = [];
-    if (!(await this.ports.flagOn())) {
+    if (!(await this.ports.flagOn(FACTORY_MERGE_FLAG))) {
       const freed = await this.free(() => true, failures);
       refuseFailures(failures);
       return { skipped: true, reason: "flag-off", freed };

@@ -18,6 +18,7 @@ interface FakeStream extends StreamHandle {
 
 interface FakeWorld {
   flag: boolean;
+  flagsAsked: string[];
   open: number[];
   issued: FakeStream[];
   reads: number[];
@@ -33,6 +34,7 @@ function fakeWorld(
 ): FakeWorld {
   const world: FakeWorld = {
     flag: options.flag ?? true,
+    flagsAsked: [],
     open: [...(options.open ?? [PR])],
     issued: [],
     reads: [],
@@ -41,7 +43,10 @@ function fakeWorld(
     failingStops: new Set(),
     log: [],
     ports: {
-      flagOn: async () => world.flag,
+      flagOn: async (flag) => {
+        world.flagsAsked.push(flag);
+        return world.flag;
+      },
       openPullRequests: async () => [...world.open],
       open: async (pr) => {
         world.log.push(`open:${pr}`);
@@ -234,6 +239,14 @@ describe("KeepStreams frees the stream of a pull request that is no longer open"
 });
 
 describe("KeepStreams does nothing new while the flag is off", () => {
+  it("asks for the factory-merge flag by its name before it opens anything", async () => {
+    const world = fakeWorld();
+
+    await new KeepStreams(world.ports).run();
+
+    expect(world.flagsAsked).toEqual(["factory-merge"]);
+  });
+
   it("opens and reads nothing while factory-merge is off", async () => {
     const world = fakeWorld({ flag: false, open: [PR, OTHER_PR] });
 
