@@ -6,6 +6,6 @@
     },
   "sandbox":
     {
-      "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:95bf0d3bf6e7620b99b0b77668109c65b18cea4d4b76825215582c2e6301cee8"
+      "image": "ghcr.io/corekraft/agent-runtime/agent-sandbox@sha256:fa03770ac1c9f75f9d79ec0d9d17ddde86c6225ffcc1941a5ba533f1e337dc8a"
     }
 }
