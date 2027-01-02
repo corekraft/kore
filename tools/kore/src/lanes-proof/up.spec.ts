@@ -105,11 +105,11 @@ test("down removes the containers, network and volumes, then the images of the r
 });
 
 test("the command refuses an action it does not know, and names the two it has", async () => {
-  const { runner } = fakeRunner();
+  const { runner, calls } = fakeRunner();
   await expect(
     lanesProofCommand({ action: "start", repository: { root }, runner }),
   ).rejects.toThrow(
     'No action named "start". Run `kore lanes-proof up` or `kore lanes-proof down`.',
   );
-  expect(runner.run).not.toHaveBeenCalled();
+  expect(calls).toEqual([]);
 });
