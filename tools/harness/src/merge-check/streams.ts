@@ -11,17 +11,23 @@ export interface StreamPorts {
 }
 
 export type KeepStreamsResult =
-  | { skipped: true; reason: "flag-off" }
+  | { skipped: true; reason: "flag-off"; freed: number[] }
   | {
       skipped: false;
       started: number[];
       restarted: number[];
+      reread: number[];
       kept: number[];
       freed: number[];
     };
 
+interface HeldStream {
+  stream: StreamHandle;
+  read: boolean;
+}
+
 export class KeepStreams {
-  private readonly streams = new Map<number, StreamHandle>();
+  private readonly held = new Map<number, HeldStream>();
   private queue: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly ports: StreamPorts) {}
@@ -34,34 +40,47 @@ export class KeepStreams {
 
   private async keep(): Promise<KeepStreamsResult> {
     if (!(await this.ports.flagOn())) {
-      return { skipped: true, reason: "flag-off" };
+      return {
+        skipped: true,
+        reason: "flag-off",
+        freed: await this.free(() => true),
+      };
     }
     const open = new Set(await this.ports.openPullRequests());
-    const freed = await this.freeClosed(open);
+    const freed = await this.free((pr) => !open.has(pr));
     const started: number[] = [];
     const restarted: number[] = [];
+    const reread: number[] = [];
     const kept: number[] = [];
     for (const pr of open) {
-      const stream = this.streams.get(pr);
-      if (stream?.alive()) {
-        kept.push(pr);
-        continue;
+      const before = this.held.get(pr);
+      let entry: HeldStream;
+      if (before?.stream.alive()) {
+        if (before.read) {
+          kept.push(pr);
+          continue;
+        }
+        reread.push(pr);
+        entry = before;
+      } else {
+        entry = { stream: await this.ports.open(pr), read: false };
+        this.held.set(pr, entry);
+        (before === undefined ? started : restarted).push(pr);
       }
-      this.streams.set(pr, await this.ports.open(pr));
       await this.ports.readState(pr);
-      (stream === undefined ? started : restarted).push(pr);
+      entry.read = true;
     }
-    return { skipped: false, started, restarted, kept, freed };
+    return { skipped: false, started, restarted, reread, kept, freed };
   }
 
-  private async freeClosed(open: ReadonlySet<number>): Promise<number[]> {
+  private async free(isFreed: (pr: number) => boolean): Promise<number[]> {
     const freed: number[] = [];
-    for (const [pr, stream] of this.streams) {
-      if (open.has(pr)) {
+    for (const [pr, held] of this.held) {
+      if (!isFreed(pr)) {
         continue;
       }
-      this.streams.delete(pr);
-      await stream.stop();
+      await held.stream.stop();
+      this.held.delete(pr);
       freed.push(pr);
     }
     return freed;

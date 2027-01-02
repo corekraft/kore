@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   KeepStreams,
   type KeepStreamsResult,
@@ -11,27 +11,18 @@ const OTHER_PR = 10181;
 const MERGED_PR = 10182;
 
 interface FakeStream extends StreamHandle {
+  pr: number;
   lose(): void;
-}
-
-function fakeStream(): FakeStream {
-  let alive = true;
-  return {
-    alive: () => alive,
-    stop: vi.fn(async () => {
-      alive = false;
-    }),
-    lose: () => {
-      alive = false;
-    },
-  };
 }
 
 interface FakeWorld {
   flag: boolean;
   open: number[];
-  issued: { pr: number; stream: FakeStream }[];
+  issued: FakeStream[];
   reads: number[];
+  failingReads: Set<number>;
+  stopped: number[];
+  failingStops: Set<number>;
   log: string[];
   ports: StreamPorts;
 }
@@ -44,18 +35,38 @@ function fakeWorld(
     open: [...(options.open ?? [PR])],
     issued: [],
     reads: [],
+    failingReads: new Set(),
+    stopped: [],
+    failingStops: new Set(),
     log: [],
     ports: {
       flagOn: async () => world.flag,
       openPullRequests: async () => [...world.open],
       open: async (pr) => {
         world.log.push(`open:${pr}`);
-        const stream = fakeStream();
-        world.issued.push({ pr, stream });
+        let alive = true;
+        const stream: FakeStream = {
+          pr,
+          alive: () => alive,
+          stop: async () => {
+            world.stopped.push(pr);
+            if (world.failingStops.delete(pr)) {
+              throw new Error(`stop failed for ${pr}`);
+            }
+            alive = false;
+          },
+          lose: () => {
+            alive = false;
+          },
+        };
+        world.issued.push(stream);
         return stream;
       },
       readState: async (pr) => {
         world.log.push(`read:${pr}`);
+        if (world.failingReads.delete(pr)) {
+          throw new Error(`state read failed for ${pr}`);
+        }
         world.reads.push(pr);
       },
     },
@@ -64,9 +75,7 @@ function fakeWorld(
 }
 
 function streamsOf(world: FakeWorld, pr: number): FakeStream[] {
-  return world.issued
-    .filter((entry) => entry.pr === pr)
-    .map((entry) => entry.stream);
+  return world.issued.filter((stream) => stream.pr === pr);
 }
 
 describe("KeepStreams starts a stopped stream again", () => {
@@ -83,6 +92,7 @@ describe("KeepStreams starts a stopped stream again", () => {
       skipped: false,
       started: [],
       restarted: [PR],
+      reread: [],
       kept: [],
       freed: [],
     });
@@ -101,6 +111,26 @@ describe("KeepStreams starts a stopped stream again", () => {
 
     expect(world.log).toEqual([`open:${PR}`, `read:${PR}`]);
   });
+
+  it("reads the state again on the next run when the read fails, and opens no second stream", async () => {
+    const world = fakeWorld();
+    const keeper = new KeepStreams(world.ports);
+    world.failingReads.add(PR);
+    await expect(keeper.run()).rejects.toThrow(`state read failed for ${PR}`);
+
+    const result = await keeper.run();
+
+    expect(result).toEqual<KeepStreamsResult>({
+      skipped: false,
+      started: [],
+      restarted: [],
+      reread: [PR],
+      kept: [],
+      freed: [],
+    });
+    expect(streamsOf(world, PR)).toHaveLength(1);
+    expect(world.reads).toEqual([PR]);
+  });
 });
 
 describe("KeepStreams keeps one stream for each open pull request", () => {
@@ -112,6 +142,7 @@ describe("KeepStreams keeps one stream for each open pull request", () => {
       skipped: false,
       started: [PR, OTHER_PR],
       restarted: [],
+      reread: [],
       kept: [],
       freed: [],
     });
@@ -128,6 +159,7 @@ describe("KeepStreams keeps one stream for each open pull request", () => {
       skipped: false,
       started: [],
       restarted: [],
+      reread: [],
       kept: [PR],
       freed: [],
     });
@@ -157,10 +189,32 @@ describe("KeepStreams frees the stream of a pull request that is no longer open"
       skipped: false,
       started: [],
       restarted: [],
+      reread: [],
       kept: [PR],
       freed: [MERGED_PR],
     });
     expect(streamsOf(world, MERGED_PR)[0]?.alive()).toBe(false);
+  });
+
+  it("keeps a stream whose stop fails, and stops it again on the next run", async () => {
+    const world = fakeWorld({ open: [PR, MERGED_PR] });
+    const keeper = new KeepStreams(world.ports);
+    await keeper.run();
+    world.open = [PR];
+    world.failingStops.add(MERGED_PR);
+    await expect(keeper.run()).rejects.toThrow(`stop failed for ${MERGED_PR}`);
+
+    const result = await keeper.run();
+
+    expect(result).toEqual<KeepStreamsResult>({
+      skipped: false,
+      started: [],
+      restarted: [],
+      reread: [],
+      kept: [PR],
+      freed: [MERGED_PR],
+    });
+    expect(world.stopped).toEqual([MERGED_PR, MERGED_PR]);
   });
 
   it("opens no stream for a merged pull request", async () => {
@@ -171,7 +225,7 @@ describe("KeepStreams frees the stream of a pull request that is no longer open"
   });
 });
 
-describe("KeepStreams does nothing while the flag is off", () => {
+describe("KeepStreams does nothing new while the flag is off", () => {
   it("opens and reads nothing while factory-merge is off", async () => {
     const world = fakeWorld({ flag: false, open: [PR, OTHER_PR] });
 
@@ -180,7 +234,26 @@ describe("KeepStreams does nothing while the flag is off", () => {
     expect(result).toEqual<KeepStreamsResult>({
       skipped: true,
       reason: "flag-off",
+      freed: [],
     });
     expect(world.log).toEqual([]);
+  });
+
+  it("stops every held stream when the flag is turned off, and opens none", async () => {
+    const world = fakeWorld({ open: [PR, OTHER_PR] });
+    const keeper = new KeepStreams(world.ports);
+    await keeper.run();
+    world.flag = false;
+
+    const result = await keeper.run();
+
+    expect(result).toEqual<KeepStreamsResult>({
+      skipped: true,
+      reason: "flag-off",
+      freed: [PR, OTHER_PR],
+    });
+    expect(streamsOf(world, PR)[0]?.alive()).toBe(false);
+    expect(streamsOf(world, OTHER_PR)[0]?.alive()).toBe(false);
+    expect(world.issued).toHaveLength(2);
   });
 });
