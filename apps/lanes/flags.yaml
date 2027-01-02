@@ -159,6 +159,18 @@
         ],
         "soakHours": 24
       }
+    },
+    {
+      "name": "lanes-wayfinder",
+      "default": false,
+      "owner": "lanes-lead",
+      "safetyPattern": "feature-flagged",
+      "expiry": "2027-06-30",
+      "rollout": {
+        "kind": "flag",
+        "criteria": ["a live run on kore-nonprod answers version 0 at GET /wayfinder with the flag on"],
+        "soakHours": 24
+      }
     }
   ]
 }
