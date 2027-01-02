@@ -310,7 +310,7 @@ test("the token action prints the token and a newline, for the scopes and user i
   const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
   try {
     const runner = runnerAnswering("header.payload.signature\n", calls);
-    expect(await lanesProofCommand({ action: "token", repository: { root }, runner, parsed: { flags } })).toBe(0);
+    expect(await lanesProofCommand({ action: "token", repository: { root }, runner, parsed: { positional: [], flags } })).toBe(0);
     expect(write).toHaveBeenCalledWith("header.payload.signature\n");
     expect(calls[0]).toContain("scope=read&user=inside-user");
   } finally {
