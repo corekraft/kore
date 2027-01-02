@@ -59,8 +59,8 @@ export function answerOf(
   path: string,
   query: URLSearchParams,
 ): { status: number; type: string; body: string } {
-  if (path === "/health") return { status: 200, type: "text/plain", body: "ok\n" };
-  if (path === "/jwks") return { status: 200, type: "application/json", body: JSON.stringify(mock.keySet()) };
+  if (path === "/health") { return { status: 200, type: "text/plain", body: "ok\n" }; }
+  if (path === "/jwks") { return { status: 200, type: "application/json", body: JSON.stringify(mock.keySet()) }; }
   if (path === "/token") {
     const scopes = (query.get("scope") ?? "").split(/[\s,]+/).filter(Boolean);
     if (scopes.length === 0) {
