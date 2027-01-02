@@ -1,0 +1,124 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { join } from "node:path";
+import {
+  type FailedTest,
+  type GroupChange,
+  orderSuspects,
+} from "./suspects.js";
+
+export type FindChangeResult =
+  | {
+      readonly found: true;
+      readonly cause: GroupChange;
+    }
+  | {
+      readonly found: false;
+      readonly reason: string;
+    };
+
+export interface WorktreeHost {
+  addWorktree(sha: string, path: string): void;
+  removeWorktree(path: string): void;
+  runTest(path: string, command: readonly string[]): boolean;
+}
+
+export function findChange(
+  groupOldestFirst: readonly GroupChange[],
+  failed: FailedTest,
+  passesAt: (sha: string) => boolean,
+): FindChangeResult {
+  if (groupOldestFirst.length === 0) {
+    throw new Error(
+      "The group names no change. Pass the changes of the group, oldest first, each with the files it changes.",
+    );
+  }
+  const passing = new Map<string, boolean>();
+  for (const suspect of orderSuspects(groupOldestFirst, failed)) {
+    passing.set(suspect.sha, passesAt(suspect.sha));
+  }
+  const passes = (change: GroupChange) => passing.get(change.sha) === true;
+
+  for (let index = 1; index < groupOldestFirst.length; index++) {
+    const change = groupOldestFirst[index];
+    const before = groupOldestFirst[index - 1];
+    if (change !== undefined && before !== undefined) {
+      if (!passes(change) && passes(before)) {
+        return { found: true, cause: change };
+      }
+    }
+  }
+
+  const oldest = groupOldestFirst[0];
+  if (oldest !== undefined && !passes(oldest)) {
+    return {
+      found: false,
+      reason: `The failed test already fails at the oldest change of the group, \`${oldest.sha}\`, so its cause is before the group. Pass a group that starts at an older commit.`,
+    };
+  }
+  return {
+    found: false,
+    reason:
+      "The failed test passes at every change of the group, so no change of the group causes it. Pass a group that ends at a commit where the test fails.",
+  };
+}
+
+export function worktreeTest(
+  host: WorktreeHost,
+  scratchRoot: string,
+  command: readonly string[],
+): (sha: string) => boolean {
+  if (command.length === 0) {
+    throw new Error(
+      "The test command is empty. Pass the command that runs the failed test, such as `mise run test-related <file>`.",
+    );
+  }
+  return (sha) => {
+    const path = join(scratchRoot, `suspect-${sha}`);
+    host.addWorktree(sha, path);
+    try {
+      return host.runTest(path, command);
+    } finally {
+      host.removeWorktree(path);
+    }
+  };
+}
+
+export function gitWorktreeHost(repoRoot: string): WorktreeHost {
+  return {
+    addWorktree(sha, path) {
+      try {
+        execFileSync("git", ["worktree", "add", "--detach", path, sha], {
+          cwd: repoRoot,
+          stdio: "pipe",
+        });
+      } catch (error) {
+        throw new Error(
+          `Could not add a worktree of \`${sha}\` at \`${path}\`. ${errorText(error)} Check that the commit exists in \`${repoRoot}\` and that the path is free.`,
+        );
+      }
+    },
+    removeWorktree(path) {
+      execFileSync("git", ["worktree", "remove", "--force", path], {
+        cwd: repoRoot,
+        stdio: "pipe",
+      });
+    },
+    runTest(path, command) {
+      const [program = "", ...args] = command;
+      const result = spawnSync(program, args, { cwd: path, stdio: "ignore" });
+      if (result.error !== undefined) {
+        throw new Error(
+          `The test command \`${command.join(" ")}\` could not start in \`${path}\`. Pass a command that runs on this host, such as \`mise run test-related <file>\`.`,
+        );
+      }
+      return result.status === 0;
+    },
+  };
+}
+
+function errorText(error: unknown): string {
+  if (error instanceof Error && "stderr" in error) {
+    return String(error.stderr).trim();
+  }
+  return error instanceof Error ? error.message : String(error);
+}
