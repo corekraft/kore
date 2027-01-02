@@ -1,0 +1,39 @@
+import { createPublicKey, verify } from "node:crypto";
+import { expect, test } from "vitest";
+import { answerOf, IdentityMock } from "./identity-mock.js";
+
+const issuer = "http://identity:8081";
+
+function claimsOf(token: string): Record<string, unknown> {
+  const [, payload = ""] = token.split(".");
+  return JSON.parse(Buffer.from(payload, "base64url").toString("utf8"));
+}
+
+test("a token with the scope read holds the audience lanes, azp, sub and the scope", () => {
+  const mock = new IdentityMock(issuer);
+  expect(claimsOf(mock.token({ scopes: ["read"], user: "inside-user" }))).toMatchObject({
+    aud: "lanes",
+    azp: expect.any(String),
+    sub: "inside-user",
+    scope: "read",
+  });
+});
+
+test("the key set verifies a token the mock signs, and refuses it once its payload is changed", () => {
+  const mock = new IdentityMock(issuer);
+  const publicKey = createPublicKey({ key: mock.keySet().keys[0]!, format: "jwk" });
+  const token = mock.token({ scopes: ["read"], user: "inside-user" });
+  const [header, payload, signature] = token.split(".");
+  const forgedPayload = { ...claimsOf(token), scope: "write" };
+  const forged = Buffer.from(JSON.stringify(forgedPayload)).toString("base64url");
+  const check = (body: string) =>
+    verify("sha256", Buffer.from(body), publicKey, Buffer.from(signature!, "base64url"));
+  expect(check(`${header}.${payload}`)).toBe(true);
+  expect(check(`${header}.${forged}`)).toBe(false);
+});
+
+test("the token route refuses a request with no scope, and names the scope to send", () => {
+  const answer = answerOf(new IdentityMock(issuer), "/token", new URLSearchParams());
+  expect(answer.status).toBe(400);
+  expect(answer.body).toContain("scope=read");
+});

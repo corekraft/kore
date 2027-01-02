@@ -5,7 +5,12 @@ import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { withEnvironmentLock } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
+import {
+  lanesProofCommand,
+  lanesProofDown,
+  lanesProofToken,
+  lanesProofUp,
+} from "./up.js";
 import { lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
@@ -72,6 +77,7 @@ test("up starts clean, builds, starts the database, migrates, starts Lanes, chec
     "down --volumes",
     "jibDockerBuild",
     "up -d --wait db",
+    "up -d --wait identity",
     "run --rm migrate",
     "up -d --wait lanes",
     "curl",
@@ -263,7 +269,54 @@ test("the command refuses an action it does not know, and names the two it has",
   await expect(
     lanesProofCommand({ action: "start", repository: { root }, runner }),
   ).rejects.toThrow(
-    'No action named "start". Run `kore lanes-proof up` or `kore lanes-proof down`.',
+    'No action named "start". Run `kore lanes-proof up`, `kore lanes-proof down` or `kore lanes-proof token`.',
   );
   expect(calls).toEqual([]);
+});
+
+const answering = (stdout: string) => {
+  const calls: string[] = [];
+  const runner = {
+    run: vi.fn(async (command: string, args: readonly string[]) => {
+      calls.push([command, ...args].join(" "));
+      return { stdout, stderr: "", code: 0 };
+    }),
+  } as Runner;
+  return { runner, calls };
+};
+
+test("token asks the identity mock for a token with the scopes, and prints that token alone", async () => {
+  const { runner, calls } = answering("header.payload.signature\n");
+  expect(
+    await lanesProofToken({ runner, scopes: "read write", user: "inside-user" }),
+  ).toBe("header.payload.signature");
+  expect(calls).toEqual([
+    "curl --fail --silent --show-error --max-time 2 http://127.0.0.1:18081/token?scope=read+write&user=inside-user",
+  ]);
+});
+
+test("token refuses a call with no scopes, and names the command that gives one", async () => {
+  const { runner, calls } = answering("");
+  await expect(lanesProofToken({ runner, scopes: undefined })).rejects.toThrow(
+    "No scopes were given. Run `kore lanes-proof token --scopes read` to get a token that holds the scope read.",
+  );
+  expect(calls).toEqual([]);
+});
+
+test("token names kore lanes-proof up when the identity mock does not answer", async () => {
+  const runner = {
+    run: vi.fn(async () => {
+      throw Object.assign(new Error("curl failed (7)"), { result: { code: 7 } });
+    }),
+  } as Runner;
+  await expect(lanesProofToken({ runner, scopes: "read" })).rejects.toThrow(
+    "The identity mock did not answer at http://127.0.0.1:18081: curl failed (7). Run `kore lanes-proof up` first, then run this command again.",
+  );
+});
+
+test("Lanes checks each token against the key set of the identity mock, and its run turns lanes-wayfinder on", () => {
+  const compose = readFileSync(new URL("./compose.yaml", import.meta.url), "utf8");
+  expect(compose).toContain('LANES_PLATFORM_JWK_SET_URI: "http://identity:8081/jwks"');
+  expect(compose).toContain('LANES_PLATFORM_ISSUER: "http://identity:8081"');
+  expect(compose).toContain('{"lanes-wayfinder": true}');
 });

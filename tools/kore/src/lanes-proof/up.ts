@@ -10,6 +10,7 @@ const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
 const image = "kore-lanes-proof";
 const url = "http://127.0.0.1:18080/health";
+const identityUrl = "http://127.0.0.1:18081";
 const healthTries = 60;
 const notReady = [7, 22, 28, 52, 56];
 export const lanesProofJdbcUrl = `jdbc:${"postgresql"}://db:5432/lanes`;
@@ -129,6 +130,7 @@ async function startLanes(scope: LanesProofScope) {
         ),
     ],
     ["the database start", () => run(["up", "-d", "--wait", "db"])],
+    ["the identity start", () => run(["up", "-d", "--wait", "identity"])],
     ["the migration", () => run(["run", "--rm", "migrate"])],
     ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
     ["the health check", healthy],
@@ -160,10 +162,47 @@ export async function lanesProofDown({ root, runner }: LanesProofScope) {
   }
 }
 
+export async function lanesProofToken({
+  runner,
+  scopes,
+  user,
+}: {
+  runner: Runner;
+  scopes: string | undefined;
+  user?: string | undefined;
+}): Promise<string> {
+  if (scopes === undefined || scopes.trim() === "") {
+    throw new Error(
+      "No scopes were given. Run `kore lanes-proof token --scopes read` to get a token that holds the scope read.",
+    );
+  }
+  const query = new URLSearchParams({
+    scope: scopes,
+    ...(user === undefined ? {} : { user }),
+  });
+  try {
+    const answered = await runner.run("curl", [
+      "--fail",
+      "--silent",
+      "--show-error",
+      "--max-time",
+      "2",
+      `${identityUrl}/token?${query}`,
+    ]);
+    return answered.stdout.trim();
+  } catch (error) {
+    const cause = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `The identity mock did not answer at ${identityUrl}: ${cause}. Run \`kore lanes-proof up\` first, then run this command again.`,
+    );
+  }
+}
+
 export async function lanesProofCommand(input: {
   action: string | undefined;
   repository: { root: string };
   runner: Runner;
+  parsed?: { flags: Map<string, string | boolean> };
 }): Promise<number> {
   const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
@@ -175,7 +214,19 @@ export async function lanesProofCommand(input: {
     await lanesProofDown(scope);
     return 0;
   }
+  if (input.action === "token") {
+    const flags = input.parsed?.flags;
+    const scopes = flags?.get("scopes");
+    const user = flags?.get("user");
+    const token = await lanesProofToken({
+      runner: input.runner,
+      scopes: typeof scopes === "string" ? scopes : undefined,
+      user: typeof user === "string" ? user : undefined,
+    });
+    process.stdout.write(`${token}\n`);
+    return 0;
+  }
   throw new Error(
-    `No action named "${input.action ?? ""}". Run \`kore lanes-proof up\` or \`kore lanes-proof down\`.`,
+    `No action named "${input.action ?? ""}". Run \`kore lanes-proof up\`, \`kore lanes-proof down\` or \`kore lanes-proof token\`.`,
   );
 }
