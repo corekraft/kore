@@ -84,7 +84,7 @@ it("refuses a second call for a head the judge already sent back, and spawns onc
   const judged = {
     author: { login: "kore-judge" },
     authorAssociation: "NONE",
-    body: `Sent back by the judge: the proof names no test.\n\nhead ${HEAD}`,
+    body: `sender: judge judge-42 (judge send-back)\nSent back by the judge: the proof names no test.\n\nhead ${HEAD}`,
   };
 
   const first = await startWith(view(proven));

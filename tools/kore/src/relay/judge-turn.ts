@@ -9,6 +9,7 @@ const PULL_REQUEST_NUMBER = /^[1-9][0-9]{0,9}$/;
 const HEAD_COMMIT = /^[0-9a-f]{40}$/;
 const PROOF_LINE = /^Runtime proof of head ([0-9a-f]{40})$/;
 const SEND_BACK = "Sent back by the judge: ";
+const SENDER_PREFIX = "sender: ";
 const NO_IDEA = "Wayfinder judge turn: the pull request names its own slice";
 
 export interface StartJudgeInput {
@@ -50,6 +51,9 @@ function proves(comment: Comment, head: string): boolean {
 
 function sentBack(comment: Comment, head: string): boolean {
   const lines = bodyLines(comment);
+  if (lines[0]?.startsWith(SENDER_PREFIX)) {
+    lines.shift();
+  }
   return (
     trusted(comment, JUDGE_LOGINS) &&
     (lines[0] ?? "").startsWith(SEND_BACK) &&
