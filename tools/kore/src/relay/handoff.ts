@@ -127,20 +127,25 @@ export async function keepHandoff(
       },
       {
         waitMs: KEEP_WAIT_MS,
+        onWait: (message) => {
+          process.stderr.write(
+            `The handoff of "${title}" waits for its lock. ${message}. ${issueLink(slice)}\n`,
+          );
+        },
         onRecover: () => {
           process.stderr.write(
-            `Recovered the lock of "${title}" left by a stopped keep. Read the stored handoff before you keep a new one.\n`,
+            `Recovered the lock of "${title}" left by a stopped keep. Read the stored handoff before you keep a new one. ${issueLink(slice)}\n`,
           );
         },
       },
     );
   } catch (error) {
-    if (entered) {
+    if (entered || (error as NodeJS.ErrnoException).code !== undefined) {
       throw error;
     }
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(
-      `The handoff of "${title}" did not start because its lock is not free: ${reason}. Wait for the other keep to finish, then keep the handoff again. ${issueLink(slice)}`,
+      `The handoff of "${title}" did not start: ${reason} ${issueLink(slice)}`,
       { cause: error },
     );
   }

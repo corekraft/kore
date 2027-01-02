@@ -47,7 +47,11 @@ test("takes the slice's own environment lock, waiting up to five seconds", async
     root,
     "relay-handoff-10046",
     expect.any(Function),
-    expect.objectContaining({ waitMs: 5000 }),
+    expect.objectContaining({
+      waitMs: 5000,
+      onRecover: expect.any(Function),
+      onWait: expect.any(Function),
+    }),
   );
 });
 
@@ -80,22 +84,26 @@ test("reads and writes the handoff only while it holds the slice lock", async ()
   expect(heldAt).toEqual([true, true, true]);
 });
 
-test("names the issue title, the cause and the fix when the slice lock is not free", async () => {
+test("names the issue title, the cause and the link when the slice lock is not free", async () => {
   vi.mocked(withEnvironmentLock).mockRejectedValueOnce(
     new Error("another mutation is already running"),
   );
 
   const failure = keepHandoff(root, slice, title, 3, "blocked");
   await expect(failure).rejects.toThrow(
-    `The handoff of "${title}" did not start because its lock is not free`,
-  );
-  await expect(failure).rejects.toThrow(
-    "another mutation is already running",
-  );
-  await expect(failure).rejects.toThrow(
-    "Wait for the other keep to finish, then keep the handoff again.",
+    `The handoff of "${title}" did not start: another mutation is already running`,
   );
   await expect(failure).rejects.toThrow(link);
+  expect(writeFile).not.toHaveBeenCalled();
+});
+
+test("passes a system error from the slice lock through unchanged", async () => {
+  const denied = withCode("EACCES");
+  vi.mocked(withEnvironmentLock).mockRejectedValueOnce(denied);
+
+  await expect(keepHandoff(root, slice, title, 3, "blocked")).rejects.toBe(
+    denied,
+  );
   expect(writeFile).not.toHaveBeenCalled();
 });
 
