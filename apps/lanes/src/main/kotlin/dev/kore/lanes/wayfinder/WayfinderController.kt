@@ -11,12 +11,16 @@ import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RestController
 
 @RestController
-class WayfinderController(private val gate: BearerGate, private val flags: FlagSource) {
+class WayfinderController(
+    private val gate: BearerGate,
+    private val flags: FlagSource,
+    private val changes: ChangeLog,
+) {
     @GetMapping(PATH)
     fun version(@RequestHeader(HttpHeaders.AUTHORIZATION, required = false) authorization: String?): ResponseEntity<*> {
         if (!isOn(FLAG, flags)) return ResponseEntity.notFound().build<Any>()
         return when (val verdict = gate.check(authorization, READ_SCOPE)) {
-            is GateVerdict.Admitted -> ResponseEntity.ok(WayfinderVersion(version = VERSION))
+            is GateVerdict.Admitted -> ResponseEntity.ok(WayfinderVersion(version = changes.lastVersion()))
             is GateVerdict.Refused -> ResponseEntity.status(verdict.status).body(verdict.error)
         }
     }
@@ -25,8 +29,7 @@ class WayfinderController(private val gate: BearerGate, private val flags: FlagS
         const val PATH = "/wayfinder"
         const val FLAG = "lanes-wayfinder"
         const val READ_SCOPE = "read"
-        const val VERSION = 0
     }
 }
 
-data class WayfinderVersion(val version: Int)
+data class WayfinderVersion(val version: Long)
