@@ -128,7 +128,7 @@ test("the pod may reach exactly the addresses and the port of the Kubernetes API
 
 test("a cluster that gives no address of its API stops the install and says what to do", async () => {
   await expect(egressOnCluster([])).rejects.toThrow(
-    /gives no address or no port of the Kubernetes API.*run kore platform up again/,
+    /The EndpointSlice kubernetes in the namespace default gives no address or no port of the Kubernetes API, and the service needs both\. Check the cluster, then run kore platform up --environment <environment> again\./,
   );
 });
 

@@ -22,7 +22,17 @@ class ImageProgramTest {
 
     private fun gradle(project: Path, script: String, vararg arguments: String): Pair<Int, String> {
         Files.writeString(project.resolve("settings.gradle.kts"), "")
-        Files.writeString(project.resolve("build.gradle.kts"), "apply(from = \"${Path.of(script).toAbsolutePath()}\")\n")
+        Files.writeString(
+            project.resolve("build.gradle.kts"),
+            "apply(from = \"${Path.of(script).toAbsolutePath()}\")\n" +
+                "if (extra.has(\"kubectlAteSource\")) {\n" +
+                "    val shownSource = extra[\"kubectlAteSource\"]\n" +
+                "    val shownSha256 = extra[\"kubectlAteSha256\"]\n" +
+                "    tasks.register(\"showKubectlAte\") {\n" +
+                "        doLast { println(\"kubectl-ate=\" + shownSource + \" \" + shownSha256) }\n" +
+                "    }\n" +
+                "}\n",
+        )
         val log = project.resolve("gradle.log")
         val builder = ProcessBuilder(
             "${built("gradleHome")}/bin/gradle", "--no-daemon", "--offline", "-p", project.toString(), *arguments,
@@ -41,11 +51,61 @@ class ImageProgramTest {
     @Test
     fun `the image holds the program of the pinned release, and user 65532 can run it`() {
         val release = "https://github.com/agent-substrate/substrate/releases/download/${built("programVersion")}"
+        val os = System.getProperty("os.name")
+        val cpu = System.getProperty("os.arch")
+        val asset = when {
+            os.startsWith("Mac") -> if (cpu in setOf("aarch64", "arm64")) "darwin-arm64" else "darwin-amd64"
+            else -> "linux-amd64"
+        }
 
-        assertEquals("$release/kubectl-ate-linux-amd64", built("programSource"))
+        assertEquals("$release/kubectl-ate-$asset", built("programSource"))
         assertEquals(built("programFile"), "${built("programLayer")}/kubectl-ate")
         assertEquals("755", built("programPermissions"))
         assertEquals("65532", built("user"))
+    }
+
+    @Test
+    fun `each supported host picks the kubectl-ate file and digest of its own OS and CPU`(@TempDir project: Path) {
+        val release = "https://github.com/agent-substrate/substrate/releases/download/${built("programVersion")}"
+        val cases = listOf(
+            listOf("Mac OS X", "aarch64", "kubectl-ate-darwin-arm64", "8cc3c176094a0f5654f961a357666286496032720862b690f69065e5f9a5f25d"),
+            listOf("Mac OS X", "x86_64", "kubectl-ate-darwin-amd64", "1491a704dbf2d28afc61edcd82b2c2debed9116d32dd54eadbb5982e134de58a"),
+            listOf("Linux", "amd64", "kubectl-ate-linux-amd64", "249ad8d16424c61bc03a941f47212de70288a212407b95084d058532bced320e"),
+        )
+
+        cases.forEachIndexed { index, (os, cpu, asset, digest) ->
+            val folder = project.resolve("host-$index")
+            Files.createDirectories(folder)
+            val (exit, output) = gradle(
+                folder, "kubectl-ate.gradle.kts", "showKubectlAte",
+                "-PkubectlAteOs=$os", "-PkubectlAteArch=$cpu",
+            )
+
+            assertEquals(0, exit, output)
+            assertTrue(output.lines().contains("kubectl-ate=$release/$asset $digest"), output)
+        }
+    }
+
+    @Test
+    fun `a macOS download is checked against the pinned digest of the macOS file`(@TempDir project: Path) {
+        val other = project.resolve("other")
+        Files.writeString(other, "not the program")
+        val actual = MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(other))
+            .joinToString("") { "%02x".format(it) }
+
+        val (exit, output) = gradle(
+            project, "kubectl-ate.gradle.kts", "fetchKubectlAte",
+            "-PkubectlAteSource=${other.toUri()}",
+            "-PkubectlAteOs=Mac OS X", "-PkubectlAteArch=aarch64",
+        )
+
+        assertEquals(1, exit, output)
+        assertTrue(
+            "has SHA-256 $actual, expected 8cc3c176094a0f5654f961a357666286496032720862b690f69065e5f9a5f25d." in output,
+            output,
+        )
+        assertTrue("kubectl-ate-darwin-arm64.sha256" in output, output)
+        assertFalse(Files.exists(project.resolve("build/kubectl-ate/kubectl-ate")))
     }
 
     @Test
