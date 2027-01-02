@@ -2,81 +2,94 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import type { Runner } from "../runtime/index.js";
 
-const composeBinary = "docker-cli-plugin-docker-compose";
+const compose = "docker-cli-plugin-docker-compose";
 const project = "lanes-proof";
-const imageName = "kore-lanes-proof";
-const port = 18080;
-const buildTimeoutMs = 30 * 60_000;
+const image = "kore-lanes-proof";
+const url = "http://127.0.0.1:18080/health";
+const healthTries = 60;
 
 export interface LanesProofScope {
   root: string;
   runner: Runner;
+  pause?: (ms: number) => Promise<void>;
 }
 
-export interface LanesProofStarted {
-  commit: string;
-  image: string;
-  url: string;
-}
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
 
-function composeFile(root: string): string {
-  return join(root, "tools/kore/src/lanes-proof/compose.yaml");
-}
-
-export async function lanesProofUp(
-  scope: LanesProofScope & { port: number },
-): Promise<LanesProofStarted> {
+export async function lanesProofUp(scope: LanesProofScope) {
   const { root, runner } = scope;
-  const commit = (
-    await runner.run("git", ["rev-parse", "HEAD"], { cwd: root })
-  ).stdout.trim();
-  const image = `${imageName}:${commit}`;
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    LANES_IMAGE: image,
-    LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
-    LANES_PROOF_PORT: String(scope.port),
-  };
-  const compose = (args: string[]) =>
-    runner.run(
-      composeBinary,
-      ["-p", project, "-f", composeFile(root), ...args],
-      { env },
+  const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
+  const git = async (args: string[]) =>
+    (await runner.run("git", args, { cwd: root })).stdout.trim();
+  const dirty = await git(["status", "--porcelain"]);
+  if (dirty !== "") {
+    throw new Error(
+      `lanes-proof up needs a clean checkout: ${dirty.split("\n").join(", ")} differ from HEAD. Commit them, then run \`kore lanes-proof up\` again.`,
     );
+  }
+  const commit = await git(["rev-parse", "HEAD"]);
+  const tag = `${image}:${commit}`;
+  const env = {
+    ...process.env,
+    LANES_IMAGE: tag,
+    LANES_PROOF_DB_PASSWORD: randomBytes(24).toString("hex"),
+  };
+  const run = (args: string[]) =>
+    runner.run(compose, ["-p", project, "-f", file, ...args], { env });
+  const healthy = async () => {
+    for (let tries = 1; ; tries += 1) {
+      const answered = await runner
+        .run("curl", ["--fail", "--silent", "--max-time", "2", url])
+        .then(
+          () => true,
+          () => false,
+        );
+      if (answered) {
+        return;
+      }
+      if (tries === healthTries) {
+        throw new Error(
+          `${url} did not answer after ${healthTries} tries. Run \`${compose} -p ${project} -f ${file} logs lanes\` to read why Lanes stopped.`,
+        );
+      }
+      await (scope.pause ?? sleep)(2000);
+    }
+  };
   const steps: [string, () => Promise<unknown>][] = [
+    ["the clean start", () => run(["down", "--volumes", "--remove-orphans"])],
     [
       "the image build",
       () =>
         runner.run(
           "./gradlew",
-          ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${image}`],
-          { cwd: join(root, "apps/lanes"), env, timeoutMs: buildTimeoutMs },
+          ["--no-daemon", "jibDockerBuild", `-Djib.to.image=${tag}`],
+          { cwd: join(root, "apps/lanes"), env, timeoutMs: 30 * 60_000 },
         ),
     ],
-    ["the database start", () => compose(["up", "-d", "--wait", "db"])],
-    ["the migration", () => compose(["run", "--rm", "migrate"])],
-    ["the Lanes start", () => compose(["up", "-d", "--wait", "lanes"])],
+    ["the database start", () => run(["up", "-d", "--wait", "db"])],
+    ["the migration", () => run(["run", "--rm", "migrate"])],
+    ["the Lanes start", () => run(["up", "-d", "--wait", "lanes"])],
+    ["the health check", healthy],
   ];
   for (const [label, step] of steps) {
-    try {
-      await step();
-    } catch (error) {
+    await step().catch((error: unknown) => {
       const cause = error instanceof Error ? error.message : String(error);
       throw new Error(
-        `lanes-proof up stopped at ${label}: ${cause}. Run \`kore lanes-proof down\` to remove what this run made, correct the cause above, then run \`kore lanes-proof up\` again.`,
+        `lanes-proof up stopped at ${label}: ${cause}. Run \`kore lanes-proof down\`, correct the cause above, then run \`kore lanes-proof up\` again.`,
       );
-    }
+    });
   }
-  return { commit, image, url: `http://127.0.0.1:${scope.port}/health` };
+  return { commit, image: tag, url };
 }
 
-export async function lanesProofDown(scope: LanesProofScope): Promise<void> {
-  const { root, runner } = scope;
-  await runner.run(composeBinary, [
+export async function lanesProofDown(scope: LanesProofScope) {
+  const { runner } = scope;
+  const file = join(scope.root, "tools/kore/src/lanes-proof/compose.yaml");
+  await runner.run(compose, [
     "-p",
     project,
     "-f",
-    composeFile(root),
+    file,
     "down",
     "--volumes",
     "--remove-orphans",
@@ -84,14 +97,11 @@ export async function lanesProofDown(scope: LanesProofScope): Promise<void> {
   const listed = await runner.run("docker", [
     "image",
     "ls",
-    "--quiet",
+    "-q",
     "--filter",
-    `reference=${imageName}`,
+    `reference=${image}`,
   ]);
-  const ids = listed.stdout
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
+  const ids = listed.stdout.split("\n").filter((id) => id.trim() !== "");
   if (ids.length > 0) {
     await runner.run("docker", ["image", "rm", "--force", ...ids]);
   }
@@ -99,12 +109,12 @@ export async function lanesProofDown(scope: LanesProofScope): Promise<void> {
 
 export async function lanesProofCommand(input: {
   action: string | undefined;
-  root: string;
+  repository: { root: string };
   runner: Runner;
 }): Promise<number> {
-  const scope = { root: input.root, runner: input.runner };
+  const scope = { root: input.repository.root, runner: input.runner };
   if (input.action === "up") {
-    const started = await lanesProofUp({ ...scope, port });
+    const started = await lanesProofUp(scope);
     process.stdout.write(`${JSON.stringify(started, null, 2)}\n`);
     return 0;
   }
