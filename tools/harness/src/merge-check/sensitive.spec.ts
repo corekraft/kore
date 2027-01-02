@@ -1,6 +1,41 @@
 import { describe, expect, it } from "vitest";
 import { sensitiveKinds } from "./sensitive.js";
 
+const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
+  ["infra/charts/platform-apis/templates/namespace-rbac.yaml", ["rights"]],
+  ["infra/charts/platform-apis/templates/appproject-rbac.yaml", ["rights"]],
+  [
+    "infra/tofu/stacks/openbao-vault/signin-test-job-policy.hcl",
+    ["secrets", "guards"],
+  ],
+  [
+    "infra/charts/golden-path-workload/templates/service-env-secrets.yaml",
+    ["secrets"],
+  ],
+  [".sops.yaml", ["secrets"]],
+  ["tools/harness/src/judge/activation-entry.ts", ["guards"]],
+  ["tools/harness/src/hook/feedback.ts", ["guards"]],
+  ["tools/harness/src/ruleset/branch-rules.ts", ["guards"]],
+  ["infra/tofu/stacks/openbao-vault/main.tf", ["secrets"]],
+  [
+    "apps/lanes/src/main/kotlin/dev/kore/lanes/credentials/CredentialSource.kt",
+    ["secrets"],
+  ],
+  [
+    "infra/charts/platform-keycloak/templates/agent-runtime-owner-client.yaml",
+    ["rights"],
+  ],
+  [
+    "apps/lanes/src/main/kotlin/dev/kore/lanes/security/LaneGate.kt",
+    ["security"],
+  ],
+  [
+    "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/signin/SecurityConfiguration.kt",
+    ["security"],
+  ],
+  ["apps/grants/src/main/approvers/ApprovalRights.kt", ["rights"]],
+];
+
 describe("sensitiveKinds", () => {
   it("marks a change of a secrets folder as sensitive", () => {
     expect(sensitiveKinds(["apps/secrets-api/src/main/kotlin/App.kt"])).toEqual(
@@ -23,7 +58,7 @@ describe("sensitiveKinds", () => {
   });
 
   it("marks a change of security code as security", () => {
-    expect(sensitiveKinds(["tools/kore/src/security/Vault.ts"])).toEqual([
+    expect(sensitiveKinds(["tools/kore/src/security/Signer.ts"])).toEqual([
       "security",
     ]);
   });
@@ -53,26 +88,8 @@ describe("sensitiveKinds", () => {
     ).toEqual(["security", "secrets", "workflows"]);
   });
 
-  it.each([
-    ["infra/charts/platform-apis/templates/namespace-rbac.yaml", "rights"],
-    ["infra/charts/platform-apis/templates/appproject-rbac.yaml", "rights"],
-    ["infra/tofu/stacks/openbao-vault/signin-test-job-policy.hcl", "guards"],
-    [
-      "infra/charts/golden-path-workload/templates/service-env-secrets.yaml",
-      "secrets",
-    ],
-    [".sops.yaml", "secrets"],
-    [
-      "apps/lanes/src/main/kotlin/dev/kore/lanes/security/LaneGate.kt",
-      "security",
-    ],
-    [
-      "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/signin/SecurityConfiguration.kt",
-      "security",
-    ],
-    ["apps/grants/src/main/approvers/ApprovalRights.kt", "rights"],
-  ])("marks %s as %s", (path, kind) => {
-    expect(sensitiveKinds([path])).toEqual([kind]);
+  it.each(REAL_PATHS)("marks %s as %j", (path, kinds) => {
+    expect(sensitiveKinds([path])).toEqual(kinds);
   });
 
   it("marks nothing for an empty change", () => {

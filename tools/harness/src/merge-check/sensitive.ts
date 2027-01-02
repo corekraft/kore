@@ -10,7 +10,15 @@ export type SensitiveKind = (typeof SENSITIVE_KINDS)[number];
 
 const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
   security: new Set(["security"]),
-  secrets: new Set(["secret", "secrets", "sops"]),
+  secrets: new Set([
+    "secret",
+    "secrets",
+    "sops",
+    "openbao",
+    "vault",
+    "credential",
+    "credentials",
+  ]),
   rights: new Set([
     "access",
     "right",
@@ -19,6 +27,7 @@ const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
     "permissions",
     "rbac",
     "identity",
+    "keycloak",
     "grant",
     "grants",
   ]),
@@ -39,7 +48,16 @@ const SENSITIVE_FOLDERS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> =
     security: new Set(),
     secrets: new Set(),
     rights: new Set(),
-    guards: new Set([".husky", ".claude", "merge-check"]),
+    guards: new Set([
+      ".husky",
+      ".claude",
+      "merge-check",
+      "judge",
+      "hook",
+      "hooks",
+      "ruleset",
+      "rulesets",
+    ]),
     workflows: new Set([".github"]),
   };
 
