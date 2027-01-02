@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Runner } from "../runtime/index.js";
-import { exampleSql, exampleStep, loadExample } from "./example.js";
+import { exampleSql, loadExample, writeExample } from "./example.js";
 import { lanesProofCommand } from "./up.js";
 
 vi.mock("../runtime/index.js", async (importOriginal) => ({
@@ -102,15 +102,14 @@ test("an apostrophe in a value is doubled, so the statement stores the value who
   expect(sql).toContain(`'{"title":"Don''t stop"}'::jsonb`);
 });
 
-test("the example step writes the changes through psql, and adds no step without changes", async () => {
-  const run = vi.fn(async () => undefined);
-  expect(exampleStep(run, undefined, "2027-01-02T10:00:00Z")).toEqual([]);
-  const steps = exampleStep(run, [{ kind: "goal-created", body: {} }], "2027-01-02T10:00:00Z");
-  expect(steps.map(([name]) => name)).toEqual(["the example"]);
-  await steps[0]?.[1]();
-  expect(run).toHaveBeenCalledWith(expect.arrayContaining(["exec", "-T", "db", "psql"]), {
-    input: expect.stringContaining("INSERT INTO wayfinder_changes"),
-  });
+test("writeExample runs psql with the changes as one statement, and runs nothing without changes", async () => {
+  const run = vi.fn(async (_args: string[]) => undefined);
+  await writeExample(run, undefined, "2027-01-02T10:00:00Z");
+  expect(run).not.toHaveBeenCalled();
+  await writeExample(run, [{ kind: "goal-created", body: {} }], "2027-01-02T10:00:00Z");
+  const args = run.mock.calls[0]?.[0] ?? [];
+  expect(args.slice(0, 4)).toEqual(["exec", "-T", "db", "psql"]);
+  expect(args.at(-1)).toContain("INSERT INTO wayfinder_changes");
 });
 
 const withExample = new Map([["example", true]]);

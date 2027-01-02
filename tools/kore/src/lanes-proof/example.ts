@@ -34,16 +34,12 @@ export function exampleSql(changes: ExampleChange[], recordedAt: string): string
   return `BEGIN;\nINSERT INTO wayfinder_changes (version, kind, body, caller, recorded_at) VALUES\n${rows.join(",\n")};\nCOMMIT;\n`;
 }
 
-export type ExampleRun = (args: string[], options: { input: string }) => Promise<unknown>;
+const psql = ["exec", "-T", "db", "psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "lanes", "-d", "lanes", "-c"];
 
-const psql = ["exec", "-T", "db", "psql", "-v", "ON_ERROR_STOP=1", "-q", "-U", "lanes", "-d", "lanes"];
-
-export function exampleStep(
-  run: ExampleRun,
+export function writeExample(
+  run: (args: string[]) => Promise<unknown>,
   changes: ExampleChange[] | undefined,
   recordedAt: string,
-): [string, () => Promise<unknown>][] {
-  return changes === undefined
-    ? []
-    : [["the example", () => run(psql, { input: exampleSql(changes, recordedAt) })]];
+): Promise<unknown> {
+  return changes === undefined ? Promise.resolve() : run([...psql, exampleSql(changes, recordedAt)]);
 }
