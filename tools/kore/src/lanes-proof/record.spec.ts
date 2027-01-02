@@ -19,7 +19,7 @@ const { insideToken, outsideToken } = vi.hoisted(() => ({
   ].join("."),
 }));
 
-vi.mock("./up.js", () => ({
+vi.mock("./token.js", () => ({
   lanesProofToken: async ({ user }: { user: string }) =>
     user === "inside-user" ? insideToken : outsideToken,
 }));
