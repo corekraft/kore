@@ -106,6 +106,7 @@ class ListReviewsTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(error.code).isEqualTo("unreadable-change")
         assertThat(error.message).contains("why").contains("version 1")
+        assertThat(error.next).contains("`why`").contains("a text")
     }
 
     private fun review(issue: Int, why: String) {

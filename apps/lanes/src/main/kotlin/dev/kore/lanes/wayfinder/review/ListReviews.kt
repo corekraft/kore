@@ -84,8 +84,10 @@ class ListReviewsController(
     private fun unreadableChange(unreadable: UnreadableChange) = ErrorBody(
         code = "unreadable-change",
         message = "Lanes cannot read the field `${unreadable.field}` of change version ${unreadable.version} of kind `${unreadable.kind}`, so it lists no reviews until that row reads.",
-        next = "Fix the field `${unreadable.field}` of row ${unreadable.version} in the table wayfinder_changes of the Lanes database, then call GET ${PATH} again. Only an operator with database access to Lanes can do this.",
+        next = "Set the field `${unreadable.field}` of row ${unreadable.version} in the table wayfinder_changes of the Lanes database to ${expectedTypeOf(unreadable.field)}, then call GET ${PATH} again. Only an operator with database access to Lanes can do this.",
     )
+
+    private fun expectedTypeOf(field: String): String = if (field == "issue") "a whole number" else "a text"
 
     companion object {
         const val PATH = "/wayfinder/reviews"
