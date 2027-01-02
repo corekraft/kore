@@ -16,11 +16,8 @@ import org.mockito.Mockito.verifyNoInteractions
 import org.springframework.http.HttpStatus
 
 private fun writeTo(changes: ChangeLog) = SliceWrite { _, kind, body, caller, expectedVersion ->
-    if (changes.lastVersion() != expectedVersion) {
-        KeyedAppend.Refused(ErrorBody(code = "version-stale", message = "m", next = "n"))
-    } else {
-        KeyedAppend.Stored(changes.append(kind, body, caller))
-    }
+    if (changes.lastVersion() != expectedVersion) KeyedAppend.Refused(ErrorBody(code = "version-stale", message = "m", next = "n"))
+    else KeyedAppend.Stored(changes.append(kind, body, caller))
 }
 
 class StartSliceTest {

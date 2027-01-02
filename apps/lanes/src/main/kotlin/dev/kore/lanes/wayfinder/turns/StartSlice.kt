@@ -169,7 +169,7 @@ class StartSliceController(
         if (verdict is GateVerdict.Refused) return ResponseEntity.status(verdict.status).body(verdict.error)
         val caller = (verdict as GateVerdict.Admitted).identity
         if (idempotencyKey.isNullOrEmpty() || idempotencyKey.length > MAX_KEY_CHARACTERS) {
-            return ResponseEntity.badRequest().body(badKey(idempotencyKey))
+            return ResponseEntity.badRequest().body(badKey())
         }
         return try {
             when (val outcome = starts.start(slice, idempotencyKey, caller)) {
@@ -184,14 +184,10 @@ class StartSliceController(
         }
     }
 
-    private fun badKey(key: String?) =
+    private fun badKey() =
         ErrorBody(
             code = "bad-request",
-            message = if (key == null) {
-                "The call has no Idempotency-Key header. Send the header Idempotency-Key with a key of 1 to $MAX_KEY_CHARACTERS characters."
-            } else {
-                "The Idempotency-Key is empty or longer than $MAX_KEY_CHARACTERS characters. Nothing was stored."
-            },
+            message = "The call has no Idempotency-Key header, or its key is empty or longer than $MAX_KEY_CHARACTERS characters. Nothing was stored.",
             next = "Send the call again with an Idempotency-Key header of 1 to $MAX_KEY_CHARACTERS characters. Use the same key on each retry of the same start.",
         )
 
