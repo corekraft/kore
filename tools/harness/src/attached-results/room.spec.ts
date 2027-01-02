@@ -103,12 +103,14 @@ describe("checkRoom reads the machine through its ports", () => {
     expect(freeBytes).toHaveBeenCalledExactlyOnceWith();
   });
 
-  it("gives no room when the machine gives no load reading", () => {
+  it("gives no room when the machine gives no load reading, and names that cause and its action", () => {
     vi.mocked(loadavg).mockReturnValueOnce([]);
 
     expect(checkRoom(machinePorts)).toMatchObject({
       room: false,
       exit: NO_ROOM_EXIT,
+      reason:
+        "No room: the load reading is missing. The 1-minute load is not readable on 32 processors, and the limit is 24.00. Free memory is 12.0 GiB, and the minimum is 8.0 GiB. Check that the host load can be read, such as /proc/loadavg on Linux, then run harness harness room again.",
     });
   });
 

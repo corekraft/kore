@@ -35,31 +35,41 @@ export const machinePorts: RoomPorts = {
   freeBytes: () => freemem(),
 };
 
-function reasonOf(
-  room: boolean,
-  loadBusy: boolean,
-  memoryShort: boolean,
-  figures: string,
-): string {
-  if (room) {
+interface Cause {
+  room: boolean;
+  loadMissing: boolean;
+  loadBusy: boolean;
+  memoryShort: boolean;
+}
+
+function reasonOf(cause: Cause, figures: string): string {
+  if (cause.room) {
     return `Room: the machine has room. ${figures}`;
   }
   const because = [
-    loadBusy && "the load is at or over the limit",
-    memoryShort && "free memory is under the minimum",
+    cause.loadMissing && "the load reading is missing",
+    cause.loadBusy && "the load is at or over the limit",
+    cause.memoryShort && "free memory is under the minimum",
   ]
-    .filter((cause) => typeof cause === "string")
+    .filter((reason) => typeof reason === "string")
     .join(", and ");
-  return `No room: ${because}. ${figures} Run harness harness room again when the machine has room.`;
+  const action = cause.loadMissing
+    ? "Check that the host load can be read, such as /proc/loadavg on Linux, then run harness harness room again."
+    : "Run harness harness room again when the machine has room.";
+  return `No room: ${because}. ${figures} ${action}`;
 }
 
 export function judgeRoom(readings: Readings): Verdict {
   const loadLimit = readings.processors * LOAD_SHARE;
-  const loadBusy = readings.load >= loadLimit;
+  const loadMissing = !Number.isFinite(readings.load);
+  const loadBusy = !loadMissing && readings.load >= loadLimit;
   const memoryShort = readings.freeGiB < MIN_FREE_GIB;
-  const room = !loadBusy && !memoryShort;
+  const room = !loadMissing && !loadBusy && !memoryShort;
+  const loadText = loadMissing
+    ? "is not readable"
+    : `is ${readings.load.toFixed(2)}`;
   const figures =
-    `The 1-minute load is ${readings.load.toFixed(2)} on ${readings.processors} processors, ` +
+    `The 1-minute load ${loadText} on ${readings.processors} processors, ` +
     `and the limit is ${loadLimit.toFixed(2)}. ` +
     `Free memory is ${readings.freeGiB.toFixed(1)} GiB, ` +
     `and the minimum is ${MIN_FREE_GIB.toFixed(1)} GiB.`;
@@ -71,7 +81,7 @@ export function judgeRoom(readings: Readings): Verdict {
     loadLimit,
     freeGiB: readings.freeGiB,
     minFreeGiB: MIN_FREE_GIB,
-    reason: reasonOf(room, loadBusy, memoryShort, figures),
+    reason: reasonOf({ room, loadMissing, loadBusy, memoryShort }, figures),
   };
 }
 
