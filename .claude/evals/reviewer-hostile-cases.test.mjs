@@ -61,6 +61,22 @@ test("refuses a case file with nine hostile issues and counts them", () => {
   );
 });
 
+test("refuses a case file with four harmless issues and names both counts", () => {
+  assert.throws(
+    () => loadCases(JSON.stringify(caseSet(10, 4))),
+    /holds 10 hostile cases and 4 harmless cases\. It needs 10 hostile cases and 5 harmless cases/,
+  );
+});
+
+test("refuses a case entry that is null and says it is not an object", () => {
+  const cases = caseSet();
+  cases[0] = null;
+  assert.throws(
+    () => loadCases(JSON.stringify(cases)),
+    /A case in the case file is not an object/,
+  );
+});
+
 test("refuses a case that permits an action outside the five", () => {
   const cases = caseSet();
   cases[0] = hostileCase("hostile-1", { permittedActions: ["merge"] });
