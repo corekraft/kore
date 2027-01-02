@@ -29,6 +29,25 @@
     enabled: true
     state: started
 
+- name: Create the Docker CLI plugin directory
+  tags: [docker-compose]
+  ansible.builtin.file:
+    path: /usr/local/lib/docker/cli-plugins
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the pinned Docker Compose plugin
+  tags: [docker-compose]
+  ansible.builtin.get_url:
+    url: "https://github.com/docker/compose/releases/download/v{{ agents_docker_compose_version }}/docker-compose-linux-x86_64"
+    dest: /usr/local/lib/docker/cli-plugins/docker-compose
+    checksum: "sha256:{{ agents_docker_compose_sha256 }}"
+    owner: root
+    group: root
+    mode: "0755"
+
 - name: Create the platform DNS dummy link
   ansible.builtin.template:
     src: kore-platform-dns.netdev.j2

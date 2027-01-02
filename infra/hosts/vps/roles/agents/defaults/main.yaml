@@ -13,6 +13,9 @@ agents_drill_s3_read_file: ""
 agents_mise_version: "2026.11.16"
 agents_mise_sha256: "06f901c1f85ba68e2d91f395e0484007caa03cc9306995a5bf6e207efea8242c"
 
+agents_docker_compose_version: "5.8.1"
+agents_docker_compose_sha256: "cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359"
+
 agents_tools:
   node: "26.14.0"
   gh: "2.106.0"
