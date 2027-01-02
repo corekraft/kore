@@ -44,13 +44,27 @@ async function readRecord(
     }
     throw error;
   }
-  try {
-    return JSON.parse(raw) as HandoffRecord;
-  } catch (error) {
+  const record = parseRecord(raw);
+  if (!record) {
     throw new Error(
       `the handoff of slice ${slice} at ${file} is not a handoff record. Remove the file, then keep the handoff again. ${issueLink(slice)}`,
-      { cause: error },
     );
+  }
+  return record;
+}
+
+function parseRecord(raw: string): HandoffRecord | undefined {
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (typeof parsed !== "object" || parsed === null) {
+      return undefined;
+    }
+    const { turn, text } = parsed as Partial<HandoffRecord>;
+    return Number.isInteger(turn) && typeof text === "string"
+      ? (parsed as HandoffRecord)
+      : undefined;
+  } catch {
+    return undefined;
   }
 }
 

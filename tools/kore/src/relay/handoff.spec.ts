@@ -75,6 +75,21 @@ test("keeps the stored handoff when the write fails part way", async () => {
   expect(rename).not.toHaveBeenCalled();
 });
 
+test("finishes the same handoff when a stopped write is run again", async () => {
+  vi.mocked(writeFile).mockRejectedValueOnce(withCode("ENOSPC"));
+
+  await expect(keepHandoff(root, slice, 3, "h")).rejects.toThrow("ENOSPC");
+  await keepHandoff(root, slice, 3, "h");
+
+  expect(rename).toHaveBeenCalledTimes(1);
+  expect(writeFile).toHaveBeenLastCalledWith(
+    tempWritten(1),
+    stored(3, "h"),
+    "utf8",
+  );
+  expect(rename).toHaveBeenCalledWith(tempWritten(1), handoffFile);
+});
+
 test("counts an emoji as one character, so 1,000 of them are kept", async () => {
   const text = "😀".repeat(1000);
 
@@ -148,13 +163,12 @@ test("passes on a read error that is not a permission problem", async () => {
 });
 
 test("names the file when the stored handoff is not a record", async () => {
-  vi.mocked(readFile).mockResolvedValue("plain text, not a record");
-
-  const failure = readHandoff(root, slice);
-  await expect(failure).rejects.toThrow(
-    `the handoff of slice 10046 at ${handoffFile} is not a handoff record`,
-  );
-  await expect(failure).rejects.toThrow(link);
+  for (const raw of ["plain text, not a record", "{}"]) {
+    vi.mocked(readFile).mockResolvedValue(raw);
+    await expect(readHandoff(root, slice)).rejects.toThrow(
+      `the handoff of slice 10046 at ${handoffFile} is not a handoff record. Remove the file, then keep the handoff again. ${link}`,
+    );
+  }
 });
 
 test("refuses a slice that is not a whole positive number", async () => {
