@@ -19,6 +19,7 @@ type Step = {
   env?: Record<string, string>;
 };
 type Job = {
+  name?: string;
   needs?: string | string[];
   steps?: Step[];
 };
@@ -38,6 +39,26 @@ const rangeSteps = steps.filter(
   (step) => step.name === "Resolve the range of the change",
 );
 const jobsThatStartFirst = jobs.filter(([, job]) => job.needs === undefined);
+
+function expectRefusalInEachStartingJob(): void {
+  expect(jobsThatStartFirst.map(([name]) => name)).toEqual(
+    expect.arrayContaining(["scan", "changes", "knowledge-base"]),
+  );
+  for (const [name, job] of jobsThatStartFirst) {
+    const refusal = (job.steps ?? []).filter(
+      (step) => step.if === NAMED_IS_ON_MAIN_IF,
+    );
+    expect(refusal, `job ${name}`).toHaveLength(1);
+    const refusalStep = refusal[0];
+    expect(refusalStep?.run, `job ${name}`).toContain(
+      'git merge-base --is-ancestor "$SHA" origin/main',
+    );
+    expect(refusalStep?.env, `job ${name}`).toEqual({
+      REF_NAME: "${{ github.ref_name }}",
+      SHA: "${{ inputs.sha }}",
+    });
+  }
+}
 
 describe("check.yml runs the check set on one commit that a dispatch names", () => {
   it("takes an optional full-commit sha input on a dispatch, and no workflow_call", () => {
@@ -73,23 +94,14 @@ describe("check.yml runs the check set on one commit that a dispatch names", () 
     );
   });
 
-  it("refuses a named commit that is not on main, in each job that starts without needs", () => {
-    expect(jobsThatStartFirst.map(([name]) => name)).toEqual(
-      expect.arrayContaining(["scan", "changes", "knowledge-base"]),
+  it("names the check job for the named commit, so its result never posts under the plain check name", () => {
+    expect(workflow.jobs.check?.name).toBe(
+      "${{ inputs.sha && format('check {0}', inputs.sha) || 'check' }}",
     );
-    for (const [name, job] of jobsThatStartFirst) {
-      const refusal = (job.steps ?? []).filter(
-        (step) => step.if === NAMED_IS_ON_MAIN_IF,
-      );
-      expect(refusal, `job ${name}`).toHaveLength(1);
-      const refusalStep = refusal[0];
-      expect(refusalStep?.run, `job ${name}`).toContain(
-        'git merge-base --is-ancestor "$SHA" origin/main',
-      );
-      expect(refusalStep?.env, `job ${name}`).toEqual({
-        SHA: "${{ inputs.sha }}",
-      });
-    }
+  });
+
+  it("puts the named-commit refusal in each job that starts without needs", () => {
+    expectRefusalInEachStartingJob();
   });
 
   it("runs that refusal after a checkout with full history, so origin/main exists", () => {

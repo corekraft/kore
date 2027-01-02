@@ -47,8 +47,13 @@ jobs:
       - name: Refuse a named commit that is not on main
         if: github.event_name == 'workflow_dispatch' && inputs.sha != ''
         env:
+          REF_NAME: ${{ github.ref_name }}
           SHA: ${{ inputs.sha }}
         run: |
+          if [ "$REF_NAME" != main ]; then
+            echo "::error::check runs a named commit only on a dispatch on main, and this dispatch is on $REF_NAME. Dispatch check on main with the commit as sha, or leave sha empty to check the branch." >&2
+            exit 1
+          fi
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::check takes one full 40-character commit, and this input is $SHA. Name a commit from git rev-parse origin/main." >&2
             exit 1
@@ -123,8 +128,13 @@ jobs:
       - name: Refuse a named commit that is not on main
         if: github.event_name == 'workflow_dispatch' && inputs.sha != ''
         env:
+          REF_NAME: ${{ github.ref_name }}
           SHA: ${{ inputs.sha }}
         run: |
+          if [ "$REF_NAME" != main ]; then
+            echo "::error::check runs a named commit only on a dispatch on main, and this dispatch is on $REF_NAME. Dispatch check on main with the commit as sha, or leave sha empty to check the branch." >&2
+            exit 1
+          fi
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::check takes one full 40-character commit, and this input is $SHA. Name a commit from git rev-parse origin/main." >&2
             exit 1
@@ -945,8 +955,13 @@ jobs:
       - name: Refuse a named commit that is not on main
         if: github.event_name == 'workflow_dispatch' && inputs.sha != ''
         env:
+          REF_NAME: ${{ github.ref_name }}
           SHA: ${{ inputs.sha }}
         run: |
+          if [ "$REF_NAME" != main ]; then
+            echo "::error::check runs a named commit only on a dispatch on main, and this dispatch is on $REF_NAME. Dispatch check on main with the commit as sha, or leave sha empty to check the branch." >&2
+            exit 1
+          fi
           if [[ ! "$SHA" =~ ^[0-9a-f]{40}$ ]]; then
             echo "::error::check takes one full 40-character commit, and this input is $SHA. Name a commit from git rev-parse origin/main." >&2
             exit 1
@@ -1014,6 +1029,7 @@ jobs:
           exit "$code"
 
   check:
+    name: ${{ inputs.sha && format('check {0}', inputs.sha) || 'check' }}
     needs:
       - scan
       - changes
