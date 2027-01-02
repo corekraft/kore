@@ -424,6 +424,8 @@ is the source of truth.
 
 `kore delivery-pass` decides one delivery pass for one app from its facts file, passed with `--input <facts.json>`, and prints the decision as JSON. It is read-only: it runs no command, pushes, merges and writes no file. The facts file is one JSON object with `app`, `queueItems`, `queueState`, `pullRequest`, the optional `flagState` and `revert`, and `facts`, the answers each check reads, such as `registryHolds` and `signature`. Each part reports `skipped` while its flag is off, and the command reads no network or cluster.
 
+`kore relay` runs with `kore relay run --goal <issue> --owner <login> [--limit <n>]`, and it reads the slices of one goal each minute. It starts one writer turn, through `session spawn` on `claude-haiku-5-5`, for each free slice, within `--limit` live terminals (default 8). It closes no issue, and it prints each tick as JSON.
+
 `kore app-secret` refuses to write anything. An application secret never enters git, not even encrypted, and the secrets API has no route yet, so no other way to enter one exists. It names the runbook and touches nothing. See [Enter an application secret](docs/domains/secrets/runbooks/enter-an-application-secret.md).
 
 `kore app-images` is read-only; pass it the application directory. It validates an application's `VERSION` (its semver) and `images.json` (the images its platform workflow builds, evaluates and signs) and prints the plan as JSON. It exits 1 and names every problem it finds, so the workflow builds only what is declared ([App images are trusted by the platform workflow's identity and three attestations](docs/domains/images/decisions/0170-app-images-are-trusted-by-the-platform-workflow-identity-and-three-attestations.md)).
