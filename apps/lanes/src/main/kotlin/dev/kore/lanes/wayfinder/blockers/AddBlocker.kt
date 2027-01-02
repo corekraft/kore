@@ -37,13 +37,11 @@ data class BlockerAdded(val slice: String, val blocker: Any, val version: Long)
 
 sealed interface AddOutcome {
     data class Added(val slice: String, val blocker: Any, val version: Long) : AddOutcome
-
     data class Refused(val error: ErrorBody) : AddOutcome
 }
 
 sealed interface LinksOutcome {
     data class Found(val links: SliceLinks) : LinksOutcome
-
     data class UnknownSlice(val error: ErrorBody) : LinksOutcome
 }
 
@@ -52,8 +50,7 @@ class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeW
         val log = changes.read(changes.lastVersion())
         if (!isAccepted(slice, log)) return AddOutcome.Refused(unknownSlice(slice))
         if (!isAccepted(blocker.toString(), log)) return AddOutcome.Refused(unknownSlice(blocker.toString()))
-        val body = linkedMapOf<String, Any?>("slice" to slice, "blocker" to blocker)
-        return when (val answer = keyed.append(key, BLOCKER_ADDED, body, caller, version)) {
+        return when (val answer = keyed.append(key, BLOCKER_ADDED, linkedMapOf("slice" to slice, "blocker" to blocker), caller, version)) {
             is KeyedAppend.Stored -> AddOutcome.Added(slice, blocker, answer.change.version)
             is KeyedAppend.Replayed -> AddOutcome.Added(slice, blocker, answer.change.version)
             is KeyedAppend.Refused -> AddOutcome.Refused(answer.error)
@@ -68,8 +65,7 @@ class AddBlocker(private val changes: ChangeLog, private val keyed: KeyedChangeW
         return LinksOutcome.Found(SliceLinks(slice, log.lastOrNull()?.version ?: 0L, blockers, waiting))
     }
 
-    private fun isAccepted(slice: String, log: List<StoredChange>): Boolean =
-        log.any { it.kind == SLICE_ACCEPTED && it.body["slice"]?.toString() == slice }
+    private fun isAccepted(slice: String, log: List<StoredChange>): Boolean = log.any { it.kind == SLICE_ACCEPTED && it.body["slice"]?.toString() == slice }
 
     private fun unknownSlice(slice: String) =
         ErrorBody(
