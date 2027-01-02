@@ -46,6 +46,8 @@ const SENSITIVE_WORDS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> = {
     "policy",
     "policies",
     "gatekeeper",
+    "gate",
+    "gates",
   ]),
   workflows: new Set(["workflow", "workflows"]),
 };
@@ -71,10 +73,15 @@ const SENSITIVE_FOLDERS: Readonly<Record<SensitiveKind, ReadonlySet<string>>> =
   };
 
 function words(path: string): string[] {
-  return path
+  const parts = path
     .split(/[/\\_.-]|(?<=[a-z0-9])(?=[A-Z])/)
-    .filter((word) => word.length > 0)
-    .map((word) => word.toLowerCase());
+    .filter((part) => part.length > 0)
+    .map((part) => part.toLowerCase());
+  return parts.flatMap((part, index) =>
+    part === "sign" && parts[index + 1] === "in"
+      ? [part, "in", "signin"]
+      : [part],
+  );
 }
 
 function touches(kind: SensitiveKind, path: string): boolean {

@@ -27,7 +27,7 @@ const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
   ],
   [
     "apps/lanes/src/main/kotlin/dev/kore/lanes/security/LaneGate.kt",
-    ["security"],
+    ["security", "guards"],
   ],
   [
     "apps/undercurrent/bff/src/main/kotlin/dev/kore/bff/signin/SecurityConfiguration.kt",
@@ -36,6 +36,18 @@ const REAL_PATHS: ReadonlyArray<readonly [string, string[]]> = [
   ["apps/grants/src/main/approvers/ApprovalRights.kt", ["rights"]],
   ["tools/harness/src/approve/approver.ts", ["guards"]],
   ["tools/harness/src/sender/index.ts", ["guards"]],
+  [
+    "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/sandbox/CommandSignIn.kt",
+    ["rights"],
+  ],
+  [
+    "apps/agent-runtime/src/main/kotlin/dev/kore/agentruntime/sandbox/SignInPort.kt",
+    ["rights"],
+  ],
+  ["tools/kore/src/testing/proof-person-sign-in.ts", ["rights"]],
+  ["infra/charts/admission-gate/values.yaml", ["guards"]],
+  ["tools/kore/src/platform/admission-gate.ts", ["guards"]],
+  ["tools/harness/src/flag/activation-gate.ts", ["guards"]],
 ];
 
 describe("sensitiveKinds", () => {
@@ -104,6 +116,10 @@ describe("sensitiveKinds", () => {
     for (const path of paths) {
       expect(sensitiveKinds([path])).toEqual(["rights"]);
     }
+  });
+
+  it("does not mark a gateway folder as a gate", () => {
+    expect(sensitiveKinds(["infra/charts/gateway/values.yaml"])).toEqual([]);
   });
 
   it("marks nothing for an empty change", () => {
