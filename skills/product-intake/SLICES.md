@@ -11,7 +11,7 @@ Where this file and `/to-tickets` disagree, this file wins. Three points differ:
 ## A slice
 
 - **Size:** one behavior, one new source file with its test, and at most 300 changed lines. A Haiku agent finishes it in a few turns.
-- **Files:** it names the exact files or the narrow folder that it changes. A whole service folder, such as `apps/lanes`, stops all parallel work. Cut such a slice again.
+- **Files:** it names the exact files or the narrow folder that it changes. A whole service folder, such as `apps/lanes`, stops all parallel work. Cut such a slice again in the same answer. Show each new slice with its behavior, its files and its size, also when another plan has similar slices.
 - **End:** its pull request is on main and holds the proof that the application ran. Green tests alone are not proof. A slice with no runtime effect, such as a decision record, needs green document checks instead.
 - **Finish:** after the merge, the same agent finishes the slice. It closes the ticket and sets each status to the true state.
 - **Proof:** the agent runs the real program and uses the new behavior as its user does. The proof names the commit, the calls, the answers and each mock. The proof rule of the repository adds the details. In kore, read `docs/principles/testing/try-it-then-observe-it.md`.
@@ -42,7 +42,11 @@ The rule is the principle [No agent leads the work](../../docs/principles/platfo
 
 The agent gets its checks green, posts the proof and writes its handoff. The judge merges. Then the agent finishes its slice, and that finish starts the next turn. Write each ticket so that an agent with only these three things can finish it.
 
-Check in stage 5 that the repository has a tool that starts the next turn. If it has none, tell the user, and ask who starts each turn until the tool exists. In kore, the lane leads and the present queue start the work until the flag of Wayfinder is on.
+Check in stage 5 that the repository has a tool that starts the next turn. If it has none, tell the user, and ask who starts each turn until the tool exists.
+
+The one who starts a turn is only a starter, and not a lead. The blocker graph sets the order. The starter starts a new agent for the next slice that has no open blocker. It does not choose, assign, change or explain the work. Write this limit each time that you name a starter.
+
+In kore, the lane lead is the starter until the flag of Wayfinder is on. Give this as the present state, and ask the user to confirm it.
 
 ## A ticket
 

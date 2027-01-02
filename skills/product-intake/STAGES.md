@@ -9,6 +9,8 @@ Call the Skill tool for `grilling` and `domain-modeling` now. They control the r
 - **One plan file.** Keep one plan file outside the main checkout. Its first lines give the current stage and the full path of this skill. After each answer, update it before you ask the next question. After a context summary, read this skill and the plan file again before you act. When stage 5 puts the plan into the repository, that copy becomes the one plan file.
 - **The message stands alone.** Put the problem, the findings and every question in the message itself. The user may not open the plan file.
 - **Only a clear answer passes a gate.** A go-ahead that answers no question, such as "start the plan", is not a yes to the open questions. If an answer is unclear or cut off, say how you read it and ask that one question again. Messages from helpers can land in the middle of an answer.
+  - After such a go-ahead, say that the questions are still open. Show the problem and each question again in the message.
+  - If you do not have that text, read the plan file. If the plan file does not have it, show the same parts and mark each gap.
 - **Say what changed.** After each round, state what the answers changed. If you were wrong earlier, name the error and correct it.
 - **Helpers run through `hc`.** Where a called skill says "sub-agent" or "background agent", start an `hc` terminal and not the Agent tool. Call the `hc` skill first.
   - Tell the user the model of each helper. Split the work so that Haiku can finish each part in a few turns. Run at most three helpers of the intake at once.
