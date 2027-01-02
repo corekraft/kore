@@ -39,6 +39,26 @@ function commandFailed(call: Call, stderr: string): CommandError {
   return new CommandError(call.command, call.args, result);
 }
 
+function repoAnswer(worktrees: Map<string, string>): (call: Call) => string {
+  return (call) => {
+    if (call.command !== "git") {
+      return hcAnswer(call);
+    }
+    if (call.args[1] === "list") {
+      return [...worktrees]
+        .map(([folder, branch]) => `worktree ${folder}\nHEAD 0\nbranch refs/heads/${branch}\n`)
+        .join("\n");
+    }
+    const branch = String(call.args[3]);
+    const folder = String(call.args[4]);
+    if (worktrees.has(folder) || [...worktrees.values()].includes(branch)) {
+      throw commandFailed(call, `fatal: a branch named '${branch}' already exists`);
+    }
+    worktrees.set(folder, branch);
+    return "";
+  };
+}
+
 const FOLDER = "/repo/.claude/worktrees/wayfinder-10045";
 const BRANCH = "wayfinder/slice-10045";
 const MODEL = "claude-haiku-5-5";
@@ -61,10 +81,59 @@ describe("startTurn starts one turn of a slice", () => {
     const lines = calls.map((call) => [call.command, ...call.args].join(" "));
     expect(lines).toEqual([
       "hc ls --json --label kore-slice=10045",
+      "git worktree list --porcelain",
       `git worktree add -b ${BRANCH} ${FOLDER} origin/main`,
       `hc run --json --bg --name wayfinder-10045 --cwd ${FOLDER} --label kore-slice=10045 --label model=${MODEL} -- claude --model ${MODEL} ${PACKET}`,
     ]);
-    expect(calls[1]?.options).toEqual({ cwd: "/repo" });
+    expect(calls[2]?.options).toEqual({ cwd: "/repo" });
+  });
+});
+
+describe("startTurn reuses the worktree of a slice", () => {
+  it("reuses the worktree and branch a finished turn left, and makes no new worktree", async () => {
+    const worktrees = new Map([[FOLDER, BRANCH]]);
+    const { runner, calls } = fakeRunner(repoAnswer(worktrees));
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toMatchObject({ terminal: "t7", folder: FOLDER, branch: BRANCH });
+    expect(calls.map((call) => [call.command, ...call.args].join(" "))).toEqual([
+      "hc ls --json --label kore-slice=10045",
+      "git worktree list --porcelain",
+      expect.stringMatching(/^hc run --json --bg /),
+    ]);
+  });
+
+  it("refuses a folder that holds another branch, and runs no hc run", async () => {
+    const worktrees = new Map([[FOLDER, "other/branch"]]);
+    const { runner, calls } = fakeRunner(repoAnswer(worktrees));
+
+    const result = await startTurn(INPUT, runner);
+
+    expect(result).toEqual({
+      error: expect.stringContaining(`${FOLDER} holds branch other/branch, not ${BRANCH}`),
+    });
+    expect(calls.map((call) => call.command)).toEqual(["hc", "git"]);
+  });
+
+  it("restarts after an hc run that failed: the second start reuses the worktree", async () => {
+    const worktrees = new Map<string, string>();
+    const answer = repoAnswer(worktrees);
+    let runFails = true;
+    const { runner, calls } = fakeRunner((call) => {
+      if (call.args[0] === "run" && runFails) {
+        runFails = false;
+        throw commandFailed(call, "hc: the daemon is not running");
+      }
+      return answer(call);
+    });
+
+    const failed = await startTurn(INPUT, runner);
+    const restarted = await startTurn(INPUT, runner);
+
+    expect(failed).toEqual({ error: expect.stringContaining("daemon is not running") });
+    expect(restarted).toMatchObject({ terminal: "t7", folder: FOLDER, branch: BRANCH });
+    expect(calls.filter((call) => call.args[1] === "add")).toHaveLength(1);
   });
 });
 
@@ -108,7 +177,7 @@ describe("startTurn reports each failure it meets", () => {
     expect(result).toEqual({
       error: expect.stringContaining("Check git worktree list"),
     });
-    expect(calls.map((call) => call.command)).toEqual(["hc", "git"]);
+    expect(calls.map((call) => call.command)).toEqual(["hc", "git", "git"]);
   });
 
   it("keeps the worktree when hc cannot start the turn, and names it", async () => {
