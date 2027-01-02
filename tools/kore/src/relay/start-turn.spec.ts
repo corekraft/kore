@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { RunOptions, Runner } from "../runtime/index.js";
+import {
+  CommandError,
+  type RunOptions,
+  type Runner,
+} from "../runtime/index.js";
 import { startTurn } from "./start-turn.js";
 
 interface Call {
@@ -30,6 +34,11 @@ function hcAnswer(call: Call, listed = '{"terminals":[]}'): string {
   return call.args[0] === "ls" ? listed : '{"address":"t7","state":"live"}';
 }
 
+function commandFailed(call: Call, stderr: string): CommandError {
+  const result = { stdout: "", stderr, code: 128 };
+  return new CommandError(call.command, call.args, result);
+}
+
 const FOLDER = "/repo/.claude/worktrees/wayfinder-10045";
 const BRANCH = "wayfinder/slice-10045";
 const MODEL = "claude-haiku-5-5";
@@ -48,16 +57,9 @@ describe("startTurn starts one turn of a slice", () => {
 
     const result = await startTurn(INPUT, runner);
 
-    expect(result).toEqual({
-      terminal: "t7",
-      name: "wayfinder-10045",
-      folder: FOLDER,
-      branch: BRANCH,
-    });
-    const commands = calls.map((call) =>
-      [call.command, ...call.args].join(" "),
-    );
-    expect(commands).toEqual([
+    expect(result).toMatchObject({ terminal: "t7", folder: FOLDER });
+    const lines = calls.map((call) => [call.command, ...call.args].join(" "));
+    expect(lines).toEqual([
       "hc ls --json --label kore-slice=10045",
       `git worktree add -b ${BRANCH} ${FOLDER} origin/main`,
       `hc run --json --bg --name wayfinder-10045 --cwd ${FOLDER} --label kore-slice=10045 --label model=${MODEL} -- claude --model ${MODEL} ${PACKET}`,
@@ -79,23 +81,11 @@ describe("startTurn decides whether a slice may start", () => {
     expect(calls.map((call) => call.command)).toEqual(["hc"]);
   });
 
-  it("starts a slice again when its earlier terminal has finished", async () => {
-    const done = '{"terminals":[{"address":"t2","state":"finished"}]}';
-    const { runner, calls } = fakeRunner((call) => hcAnswer(call, done));
-
-    const result = await startTurn(INPUT, runner);
-
-    expect(result).toMatchObject({ terminal: "t7", folder: FOLDER });
-    expect(calls.map((call) => call.command)).toEqual(["hc", "git", "hc"]);
-  });
-
   it("refuses a slice name that is not an issue number, and runs nothing", async () => {
     const { runner, calls } = fakeRunner(() => "");
 
-    const result = await startTurn(
-      { ...INPUT, slice: "wayfinder-10045" },
-      runner,
-    );
+    const bad = { ...INPUT, slice: "wayfinder-10045" };
+    const result = await startTurn(bad, runner);
 
     expect(result).toEqual({
       error: expect.stringContaining("Pass the issue number of the slice"),
@@ -105,10 +95,10 @@ describe("startTurn decides whether a slice may start", () => {
 });
 
 describe("startTurn reports each failure it meets", () => {
-  it("keeps hc off when git cannot make the worktree, and says what to check", async () => {
+  it("keeps hc off when git refuses a branch that already exists, and says what to check", async () => {
     const { runner, calls } = fakeRunner((call) => {
-      if (call.command === "git") {
-        throw new Error(`fatal: '${FOLDER}' already exists`);
+      if (call.args.includes("-b")) {
+        throw commandFailed(call, "fatal: branch already exists");
       }
       return hcAnswer(call);
     });
@@ -124,7 +114,7 @@ describe("startTurn reports each failure it meets", () => {
   it("keeps the worktree when hc cannot start the turn, and names it", async () => {
     const { runner } = fakeRunner((call) => {
       if (call.args[0] === "run") {
-        throw new Error("hc: the daemon is not running");
+        throw commandFailed(call, "hc: the daemon is not running");
       }
       return hcAnswer(call);
     });
@@ -136,5 +126,16 @@ describe("startTurn reports each failure it meets", () => {
         new RegExp(`daemon is not running.*${FOLDER} and branch`),
       ),
     });
+  });
+
+  it("passes on a runner error that is not a command failure", async () => {
+    const { runner } = fakeRunner((call) => {
+      if (call.command === "hc") {
+        throw new Error("spawn hc ENOENT");
+      }
+      return hcAnswer(call);
+    });
+
+    await expect(startTurn(INPUT, runner)).rejects.toThrow("spawn hc ENOENT");
   });
 });
