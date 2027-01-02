@@ -1897,4 +1897,14 @@
       "home": "factory",
       "why": "The gh wrapper in the agents role refuses the watch commands and logs each call, which are the factory's delivery and agent tooling.",
     },
+  "0523":
+    {
+      "home": "factory",
+      "why": "The factory's merge flow runs the group run on main and sets the 15-minute rule for a red main.",
+    },
+  "0524":
+    {
+      "home": "platform-releases",
+      "why": "The release gate reads the group run on the release commit, which is the release rule of platform releases.",
+    },
 }
