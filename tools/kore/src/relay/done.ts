@@ -5,6 +5,7 @@ const REPOSITORY = "corekraft/kore";
 const PROOF_LOGINS = ["kore-writer"];
 const TRUSTED = ["OWNER", "MEMBER", "COLLABORATOR"];
 const PROOF_LINE = /^Runtime proof of head ([0-9a-f]{40})$/;
+const SENDER_PREFIX = "sender: ";
 
 export interface FinishSliceInput {
   readonly slice: number;
@@ -62,14 +63,18 @@ function parse(text: string): unknown {
   }
 }
 
+function firstLine(comment: Comment): string {
+  const lines = (comment.body ?? "").split(/\r?\n/).map((line) => line.trim());
+  return (lines[0]?.startsWith(SENDER_PREFIX) ? lines[1] : lines[0]) ?? "";
+}
+
 function findProof(pull: Pull): Comment | undefined {
   return pull.comments.find((comment) => {
     const login = comment.author?.login ?? "";
     const association = comment.authorAssociation ?? "";
-    const first = (comment.body ?? "").split(/\r?\n/, 1)[0] ?? "";
     return (
       (TRUSTED.includes(association) || PROOF_LOGINS.includes(login)) &&
-      PROOF_LINE.exec(first.trim())?.[1] === pull.headRefOid
+      PROOF_LINE.exec(firstLine(comment))?.[1] === pull.headRefOid
     );
   });
 }

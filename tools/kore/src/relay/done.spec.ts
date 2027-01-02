@@ -142,6 +142,18 @@ it("a retry after the comment was posted closes the issue and posts no second co
   expect(writes(calls).map((args) => args[1])).toEqual(["close"]);
 });
 
+it("accepts a proof that opens with its sender line, and its proof line after it", async () => {
+  vi.mocked(readHandoff).mockResolvedValue(HANDOFF);
+  const signed = {
+    ...WRITER,
+    url: PROOF_URL,
+    body: `sender: writer relay-done\nRuntime proof of head ${HEAD}\n\nWorks.`,
+  };
+  const { runner } = runnerWith([pull([signed])]);
+
+  expect(await finish(runner)).toMatchObject({ finished: true, head: HEAD });
+});
+
 it("refuses a slice number that is not a whole issue number, before any call to GitHub", async () => {
   const { runner, calls } = runnerWith([]);
 
