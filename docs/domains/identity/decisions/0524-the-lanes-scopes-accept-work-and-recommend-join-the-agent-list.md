@@ -5,7 +5,7 @@ date: 2027-01-02
 last-verified: 2027-01-02
 ---
 
-# ADR 0520: The Lanes scopes accept-work and recommend join the agent list
+# ADR 0524: The Lanes scopes accept-work and recommend join the agent list
 
 Source: [`infra/plans/29-wayfinder.md` § 1. What we build](../../../../infra/plans/29-wayfinder.md#1-what-we-build)
 
@@ -27,7 +27,7 @@ The list of Lanes scopes gains two scopes: `accept-work` and `recommend`. The ch
 
 This record refines the two records named above. The list now holds eleven scopes, not nine.
 
-The chart does not yet enforce who holds each scope. A client gets a scope only when its declaration names it. The owner's grant of `accept-work` is a later slice.
+The chart does not yet enforce who holds each scope. A client gets a scope only when its declaration names it. The owner's grant of `accept-work` is a later slice, in [Wayfinder Identity: let the owner sign in to Lanes](https://github.com/corekraft/kore/issues/10051), which gives the owner the Lanes scopes through a sign-in client.
 
 ## Consequences
 

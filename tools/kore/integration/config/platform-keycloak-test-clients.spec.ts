@@ -35,7 +35,7 @@ test("with lanes-token-scopes on, the local render holds the three test clients 
   );
 });
 
-test("with lanes-token-scopes on, the local overlay gives the envoy accept-work, and the reviewer recommend and not accept-work", async () => {
+test("with lanes-token-scopes on, the local overlay gives the envoy accept-work and no recommend, the reviewer recommend alone, and the worker neither", async () => {
   const scopesByClient = Object.fromEntries(
     documentsOf(await render(flagOn), "ClientOptionalScopes").map((document) => [
       /^  name: (.+)-lanes-scopes$/m.exec(document)![1],
@@ -43,7 +43,10 @@ test("with lanes-token-scopes on, the local overlay gives the envoy accept-work,
     ]),
   );
   assert.ok(scopesByClient["test-lanes-envoy"]!.includes("accept-work"));
+  assert.ok(!scopesByClient["test-lanes-envoy"]!.includes("recommend"));
   assert.deepEqual(scopesByClient["test-lanes-reviewer"], ["recommend"]);
+  assert.ok(!scopesByClient["test-lanes-session"]!.includes("accept-work"));
+  assert.ok(!scopesByClient["test-lanes-session"]!.includes("recommend"));
 });
 
 test("with lanes-token-scopes on, the local render holds one Kubernetes identity provider for the test clients", async () => {
