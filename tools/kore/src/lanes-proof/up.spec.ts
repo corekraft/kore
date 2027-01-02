@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { expect, test, vi } from "vitest";
 import type { Runner, RunResult } from "../runtime/index.js";
 import { withEnvironmentLock } from "../runtime/index.js";
-import { lanesProofCommand, lanesProofDown, lanesProofUp } from "./up.js";
+import { lanesProofCommand, lanesProofDown, lanesProofToken, lanesProofUp } from "./up.js";
 import { lanesProofJdbcUrl } from "./up.js";
 
 const commit = "3f9a1c2d4e5f60718293a4b5c6d7e8f901234567";
@@ -72,6 +72,7 @@ test("up starts clean, builds, starts the database, migrates, starts Lanes, chec
     "down --volumes",
     "jibDockerBuild",
     "up -d --wait db",
+    "up -d --wait identity",
     "run --rm migrate",
     "up -d --wait lanes",
     "curl",
@@ -258,12 +259,61 @@ test("down removes the containers, network and volumes, then the images of the r
   );
 });
 
-test("the command refuses an action it does not know, and names the two it has", async () => {
+test("the command refuses an action it does not know, and names the actions it has", async () => {
   const { runner, calls } = fakeRunner();
   await expect(
     lanesProofCommand({ action: "start", repository: { root }, runner }),
   ).rejects.toThrow(
-    'No action named "start". Run `kore lanes-proof up` or `kore lanes-proof down`.',
+    'No action named "start". Run `kore lanes-proof up`, `kore lanes-proof down` or `kore lanes-proof token`.',
   );
   expect(calls).toEqual([]);
+});
+
+const runnerAnswering = (stdout: string, calls: string[] = []) =>
+  ({ run: vi.fn(async (command: string, args: readonly string[]) => { calls.push([command, ...args].join(" ")); return { stdout, stderr: "", code: 0 }; }) }) as Runner;
+const runnerFailing = (code: number, stdout = "") =>
+  ({ run: vi.fn(async () => { throw Object.assign(new Error(`curl failed (${code})`), { result: { code, stdout } }); }) }) as Runner;
+
+test("token asks the identity mock for the scopes and user, and prints that token alone", async () => {
+  const calls: string[] = [];
+  const runner = runnerAnswering("header.payload.signature\n", calls);
+  expect(await lanesProofToken({ runner, scopes: "read write", user: "inside-user" })).toBe(
+    "header.payload.signature",
+  );
+  expect(calls).toEqual([
+    "curl --fail-with-body --silent --show-error --max-time 2 http://127.0.0.1:18081/token?scope=read+write&user=inside-user",
+  ]);
+});
+
+test("token refuses a call with no scopes, and names the command that gives one", async () => {
+  await expect(lanesProofToken({ runner: runnerAnswering(""), scopes: undefined })).rejects.toThrow(
+    "No scopes were given. Run `kore lanes-proof token --scopes read` to get a token that holds the scope read.",
+  );
+});
+
+test("token names kore lanes-proof up when the identity mock does not answer", async () => {
+  await expect(lanesProofToken({ runner: runnerFailing(7), scopes: "read" })).rejects.toThrow(
+    "The identity mock did not answer at http://127.0.0.1:18081: curl failed (7). Run `kore lanes-proof up` first, then run this command again.",
+  );
+});
+
+test("token passes on the identity mock's own refusal, which names the scope to send", async () => {
+  const refusal = "No scope was given. Send the query scope=read.\n";
+  await expect(lanesProofToken({ runner: runnerFailing(22, refusal), scopes: "," })).rejects.toThrow(
+    "No scope was given. Send the query scope=read.",
+  );
+});
+
+test("the token action prints the token and a newline, for the scopes and user it was given", async () => {
+  const calls: string[] = [];
+  const flags = new Map<string, string | boolean>([["scopes", "read"], ["user", "inside-user"]]);
+  const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+  try {
+    const runner = runnerAnswering("header.payload.signature\n", calls);
+    expect(await lanesProofCommand({ action: "token", repository: { root }, runner, parsed: { flags } })).toBe(0);
+    expect(write).toHaveBeenCalledWith("header.payload.signature\n");
+    expect(calls[0]).toContain("scope=read&user=inside-user");
+  } finally {
+    write.mockRestore();
+  }
 });

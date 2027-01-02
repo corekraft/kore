@@ -1,29 +1,28 @@
-import { dirname, join } from "node:path";
-import { DEFAULT_LIMIT, fileState, readHandoff, relayRun } from "../relay/index.js";
-import { withEnvironmentLock, type Runner } from "../runtime/index.js";
+import { startJudge } from "../relay/index.js";
 import type { CommandContext } from "./context.js";
 import { stringFlag } from "./flags.js";
 import { print } from "./output.js";
 
-export async function mainCheckoutOf(runner: Runner, cwd: string): Promise<string> {
-  const { stdout } = await runner.run("git", ["rev-parse", "--path-format=absolute", "--git-common-dir"], { cwd });
-  return dirname(stdout.trim());
-}
-
 export async function relayCommand(context: CommandContext): Promise<number> {
-  const usage = "Usage: kore relay run --goal <issue> --owner <login> [--limit <n>]";
-  const goal = Number(stringFlag(context.parsed, "goal"));
-  const owner = stringFlag(context.parsed, "owner");
-  const limit = Number(stringFlag(context.parsed, "limit") ?? DEFAULT_LIMIT);
-  if (context.action !== "run") {
-    throw new Error(`kore relay has one action, run, and got ${context.action ?? "none"}. ${usage}`);
+  const { action, parsed, repository, runner, json } = context;
+  if (action === "run") {
+    return (await import("./commands-relay-run.js")).relayRunCommand(context);
   }
-  if (!Number.isInteger(goal) || goal < 1 || owner === undefined || !Number.isInteger(limit) || limit < 1) {
-    throw new Error(`kore relay run needs --goal <issue number> and --owner <login>, and --limit as a whole number from 1, default ${DEFAULT_LIMIT}. ${usage}`);
+  if (action !== "judge") {
+    throw new Error(
+      `No relay action named ${JSON.stringify(action ?? "")}. Run kore relay judge --pr <number> to start the judge of a pull request, or kore relay run --goal <issue> --owner <login> to start the turns of a goal.`,
+    );
   }
-  const root = await mainCheckoutOf(context.runner, context.repository.root);
-  const state = fileState(join(root, ".kore", "state", "relay", `run-${goal}.json`));
-  const locked = <T>(name: string, work: () => Promise<T>) => withEnvironmentLock(root, name, work);
-  await relayRun({ goal, owner, limit, repoRoot: root }, { runner: context.runner, state, locked, readHandoff: (slice, title) => readHandoff(root, slice, title) }, (tick) => print(tick, true));
-  return 0;
+  const pr = stringFlag(parsed, "pr");
+  if (pr === undefined) {
+    throw new Error(
+      "relay judge needs --pr <number>, the pull request whose runtime proof starts its judge: kore relay judge --pr <number>",
+    );
+  }
+  const result = await startJudge({ pr, repoRoot: repository.root }, runner);
+  if ("error" in result) {
+    throw new Error(result.error);
+  }
+  print(result, json);
+  return result.started ? 0 : 1;
 }

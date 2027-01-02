@@ -124,7 +124,8 @@ export const COMMANDS: ReadonlyMap<string, CommandSpec> = new Map<
     "relay",
     {
       mutations: [],
-      run: async (context) => (await import("./commands-relay.js")).relayCommand(context),
+      run: async (context) =>
+        (await import("./commands-relay.js")).relayCommand(context),
     },
   ],
 ]);
