@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 
@@ -26,7 +27,7 @@ export async function keepHandoff(
     );
   }
   await mkdir(dirname(file), { recursive: true });
-  const temp = `${file}.tmp`;
+  const temp = `${file}.${randomUUID()}.tmp`;
   await writeFile(temp, text, "utf8");
   await rename(temp, file);
 }

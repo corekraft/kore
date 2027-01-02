@@ -8,11 +8,14 @@ vi.mock("node:fs/promises");
 const root = "/repo";
 const slice = 10046;
 const handoffFile = join(root, ".kore", "state", "relay", "10046.txt");
-const handoffTemp = `${handoffFile}.tmp`;
 const handoffFolder = join(root, ".kore", "state", "relay");
 
 function withCode(code: string): NodeJS.ErrnoException {
   return Object.assign(new Error(code), { code });
+}
+
+function tempWritten(call: number): string {
+  return String(vi.mocked(writeFile).mock.calls[call]?.[0]);
 }
 
 beforeEach(() => {
@@ -34,8 +37,8 @@ test("keeps a handoff of 1,000 characters and reads the same text back", async (
 
   await keepHandoff(root, slice, text);
   expect(mkdir).toHaveBeenCalledWith(handoffFolder, { recursive: true });
-  expect(writeFile).toHaveBeenCalledWith(handoffTemp, text, "utf8");
-  expect(rename).toHaveBeenCalledWith(handoffTemp, handoffFile);
+  expect(writeFile).toHaveBeenCalledWith(tempWritten(0), text, "utf8");
+  expect(rename).toHaveBeenCalledWith(tempWritten(0), handoffFile);
 
   await expect(readHandoff(root, slice)).resolves.toBe(text);
   expect(readFile).toHaveBeenCalledWith(handoffFile, "utf8");
@@ -62,8 +65,17 @@ test("counts an emoji as one character, so 1,000 of them are kept", async () => 
 
   await keepHandoff(root, slice, text);
 
-  expect(writeFile).toHaveBeenCalledWith(handoffTemp, text, "utf8");
-  expect(rename).toHaveBeenCalledWith(handoffTemp, handoffFile);
+  expect(writeFile).toHaveBeenCalledWith(tempWritten(0), text, "utf8");
+  expect(rename).toHaveBeenCalledWith(tempWritten(0), handoffFile);
+});
+
+test("gives each write its own temporary file, so two calls never share one", async () => {
+  await keepHandoff(root, slice, "f");
+  await keepHandoff(root, slice, "g");
+
+  expect(tempWritten(0)).not.toBe(tempWritten(1));
+  expect(tempWritten(1)).toMatch(/\.tmp$/);
+  expect(rename).toHaveBeenLastCalledWith(tempWritten(1), handoffFile);
 });
 
 test("reads no handoff before the first turn of a slice", async () => {
