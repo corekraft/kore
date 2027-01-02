@@ -69,8 +69,12 @@ async function render(set: string[] = []): Promise<string> {
 
 const enabled = ["--set", "flagServiceClients.enabled=true"];
 
+const personClient = /^  name: kore-lanes-person$/m;
+
 const clientDocuments = (rendered: string): string[] =>
-  rendered.split(/^---$/m).filter((part) => /^kind: Client$/m.test(part));
+  rendered
+    .split(/^---$/m)
+    .filter((part) => /^kind: Client$/m.test(part) && !personClient.test(part));
 
 const fieldOf = (document: string, field: string): string | undefined =>
   new RegExp(`^[ \\t]+${field}: (.+)$`, "m").exec(document)?.[1]?.trim();
