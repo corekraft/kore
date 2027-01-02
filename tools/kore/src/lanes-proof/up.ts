@@ -79,8 +79,7 @@ export async function lanesProofUp(scope: LanesProofScope) {
 async function startLanes(scope: LanesProofScope) {
   const { root, runner } = scope;
   const file = join(root, "tools/kore/src/lanes-proof/compose.yaml");
-  const git = async (args: string[]) =>
-    (await runner.run("git", args, { cwd: root })).stdout.trim();
+  const git = async (args: string[]) => (await runner.run("git", args, { cwd: root })).stdout.trim();
   const dirty = await git(["status", "--porcelain"]);
   if (dirty !== "") {
     throw new Error(
