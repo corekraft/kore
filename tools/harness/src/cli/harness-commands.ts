@@ -1,6 +1,7 @@
 import pkg from "../../package.json" with { type: "json" };
 import type { Command, CommandHelp } from "../runtime/index.js";
 import { bundleCommands } from "./bundle-build.js";
+import { roomCheck } from "./room-commands.js";
 import { harnessWait } from "./wait-command.js";
 
 const versionHelp: CommandHelp = {
@@ -93,6 +94,7 @@ const waitHelp: CommandHelp = {
 export const harnessCommands: Record<string, Command> = {
   version,
   wait: { ...harnessWait, help: waitHelp },
+  room: roomCheck,
 };
 
 export const harnessDomains = {

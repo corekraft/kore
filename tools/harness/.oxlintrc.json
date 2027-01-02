@@ -73,6 +73,13 @@
             "message": "import from the approve barrel (approve/index.js), not one of its files"
           },
           {
+            "group": [
+              "**/attached-results/**",
+              "!**/attached-results/index.js"
+            ],
+            "message": "import from the attached-results barrel (attached-results/index.js), not one of its files"
+          },
+          {
             "group": ["**/canary/**", "!**/canary/index.js"],
             "message": "import from the canary barrel (canary/index.js), not one of its files"
           },
@@ -284,6 +291,13 @@
               {
                 "group": ["**/approve/**", "!**/approve/index.js"],
                 "message": "import from the approve barrel (approve/index.js), not one of its files"
+              },
+              {
+                "group": [
+                  "**/attached-results/**",
+                  "!**/attached-results/index.js"
+                ],
+                "message": "import from the attached-results barrel (attached-results/index.js), not one of its files"
               },
               {
                 "group": ["**/canary/**", "!**/canary/index.js"],
